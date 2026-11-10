@@ -1,0 +1,28 @@
+[package]
+name = "rt-gpu"
+description = "jsrex compute-only WebGPU: a plain-Rust async facade over wgpu"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+# Compute-only: no window, no surface, no canvas. Vulkan is the only backend
+# compiled in: its linear, externally-exportable images are what the dma-buf
+# surface needs. `default-features = false` also keeps dx12, metal, webgpu, the
+# GL/EGL backend and the naga-ir/glsl/spirv frontends out of the tree.
+[dependencies]
+rt-plugin.workspace = true
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+# `wgsl` is not a backend: it gates `ShaderSource::Wgsl`, without which the
+# compute surface cannot exist.
+wgpu = { version = "=30.0.1", default-features = false, features = [
+    "std",
+    "vulkan",
+    "wgsl",
+] }
+# Raw Vulkan entry points for the dma-buf export path: wgpu-hal already pulls
+# `ash` 0.38 in, and reusing the same version keeps handle types identical.
+ash = "0.38"

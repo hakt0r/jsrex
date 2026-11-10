@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 782" width="1000" height="782" role="img" aria-label="jsrex speedup over the fastest competitor by protocol">
+  <rect width="100%" height="100%" fill="#0b0d10"/>
+  <rect x="1" y="1" width="998" height="780" fill="#0f1319" stroke="#1d232c" rx="16"/>
+  <text x="36" y="56" fill="#f3f5f8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="27" font-weight="700">Protocol headroom</text>
+  <text x="36" y="83" fill="#8b95a5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14">jsrex through the same client, against the fastest Deno/Bun peer · 2026-10-20</text>
+  
+      <line x1="250" y1="122" x2="250" y2="698" stroke="#1d232c" stroke-dasharray="3 6"/>
+      <text x="250" y="114" text-anchor="middle" fill="#697383" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">0×</text>
+      <line x1="394.62410694545815" y1="122" x2="394.62410694545815" y2="698" stroke="#ffb07a" stroke-dasharray="4 4"/>
+      <text x="394.62410694545815" y="114" text-anchor="middle" fill="#ffb07a" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">1×</text>
+      <line x1="539.2482138909163" y1="122" x2="539.2482138909163" y2="698" stroke="#1d232c" stroke-dasharray="3 6"/>
+      <text x="539.2482138909163" y="114" text-anchor="middle" fill="#697383" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">2×</text>
+  
+        <text x="36" y="154" fill="#f3f5f8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700">H1</text>
+        <text x="36" y="174" fill="#8b95a5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">HTTP/1.1</text>
+        <rect x="250" y="138" width="500.0" height="28" rx="5" fill="#ff7a3d" fill-opacity="0.9"/>
+        <text x="762" y="158" fill="#ff7a3d" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14">3.46× faster than Deno</text>
+        <text x="250" y="184" fill="#697383" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11">jsrex 1.32M · best Deno/Bun peer 382.0k (Deno)</text>
+        <text x="36" y="236" fill="#f3f5f8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700">H2C</text>
+        <text x="36" y="256" fill="#8b95a5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">HTTP/2 cleartext (h2c)</text>
+        <rect x="250" y="220" width="164.2" height="28" rx="5" fill="#ff7a3d" fill-opacity="0.9"/>
+        <text x="426.2032107830757" y="240" fill="#ff7a3d" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14">1.14× faster than Deno</text>
+        <text x="250" y="266" fill="#697383" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11">jsrex 84.7k · best Deno/Bun peer 74.6k (Deno)</text>
+        <text x="36" y="318" fill="#f3f5f8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700">H2</text>
+        <text x="36" y="338" fill="#8b95a5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">HTTP/2 over TLS</text>
+        <rect x="250" y="302" width="169.1" height="28" rx="5" fill="#ff7a3d" fill-opacity="0.9"/>
+        <text x="431.0909556797255" y="322" fill="#ff7a3d" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14">1.17× faster than Deno</text>
+        <text x="250" y="348" fill="#697383" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11">jsrex 76.7k · best Deno/Bun peer 65.6k (Deno)</text>
+        <text x="36" y="400" fill="#f3f5f8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700">TLS</text>
+        <text x="36" y="420" fill="#8b95a5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">HTTPS over TLS (HTTP/1.1)</text>
+        <rect x="250" y="384" width="144.1" height="28" rx="5" fill="#e0b341" fill-opacity="0.9"/>
+        <text x="406.0723282241803" y="404" fill="#e0b341" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14">parity with Deno (1.00×)</text>
+        <text x="250" y="430" fill="#697383" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11">jsrex 24.8k · best Deno/Bun peer 24.9k (Deno)</text>
+          <text x="36" y="482" fill="#f3f5f8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700">H3</text>
+          <text x="36" y="502" fill="#8b95a5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">only runtime with this protocol</text>
+        <text x="36" y="564" fill="#f3f5f8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700">WS</text>
+        <text x="36" y="584" fill="#8b95a5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">WebSocket</text>
+        <rect x="250" y="548" width="145.9" height="28" rx="5" fill="#e0b341" fill-opacity="0.9"/>
+        <text x="407.8842714878198" y="568" fill="#e0b341" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14">parity with Deno (1.01×)</text>
+        <text x="250" y="594" fill="#697383" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11">jsrex 212.8k · best Deno/Bun peer 210.9k (Deno)</text>
+        <text x="36" y="646" fill="#f3f5f8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700">WSS</text>
+        <text x="36" y="666" fill="#8b95a5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">WebSocket over TLS</text>
+        <rect x="250" y="630" width="123.3" height="28" rx="5" fill="#f2555a" fill-opacity="0.9"/>
+        <text x="385.2847143736323" y="650" fill="#f2555a" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14">1.17× behind Bun</text>
+        <text x="250" y="676" fill="#697383" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11">jsrex 306.8k · best Deno/Bun peer 359.9k (Bun)</text>
+  
+  <text x="36" y="756" fill="#697383" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">1× is parity with the fastest Deno or Bun peer (within 5% is shown as parity). Node is a reference peer. performance governor · 0 errors required.</text>
+</svg>

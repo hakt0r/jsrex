@@ -1,0 +1,20 @@
+[package]
+name = "rt-io"
+description = "jsrex fs & env API: openat/read/write/statx, fileSignal (inotify), envSignal"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# Track E. Exact pins, mirroring the workspace pins in the root `Cargo.toml`
+# and `contracts.md` §5. `libc` is taken directly for `inotify_*`, `openat`
+# flag values and the `statx`/`inotify_event` layouts. `tokio` is a *dev*
+# dependency only: the crate itself submits every kernel op through `rt-ring`
+# and never touches tokio, but its tests need a runtime to host the ring's
+# `AsyncFd`.
+[dependencies]
+rt-ring.workspace = true
+rt-signals.workspace = true
+libc = "=0.2.190"
+
+[dev-dependencies]
+tokio = { version = "=1.53.3", default-features = false, features = ["rt", "net", "io-util", "time"] }

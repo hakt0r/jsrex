@@ -1,0 +1,15 @@
+[package]
+name = "rt-net-common"
+description = "Shared HTTP/1.1, WebSocket and socket framing for rt-net"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+rt-ring.workspace = true
+rt-signals.workspace = true
+libc = "=0.2.190"
+httparse = "=1.10.1"
+sha1 = "=0.11.0"
+base64 = "=0.23.1"
+flate2 = { version = "=1.1.10", default-features = false, features = ["rust_backend"] }

@@ -1,0 +1,26 @@
+[package]
+name = "rt-cells"
+description = "jsrex durable cells: redb-backed KV, SQLite SQL cells, commit deltas, replication log"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = []
+sqlite = ["dep:rusqlite", "dep:libsqlite3-sys"]
+
+[dependencies]
+rt-paths.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+redb = "=4.4.0"
+libc = "=0.2.190"
+rusqlite = { version = "=0.40.2", default-features = false, features = [
+    "bundled",
+    "session",
+], optional = true }
+libsqlite3-sys = { version = "=0.38.2", default-features = false, features = [
+    "bundled",
+], optional = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["sync", "rt", "macros", "time"] }

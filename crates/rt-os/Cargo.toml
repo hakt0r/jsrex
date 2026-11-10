@@ -1,0 +1,46 @@
+[package]
+name = "rt-os"
+description = "jsrex OS API: timeSignal, procSignal (pidfd), OS signals, runtime metrics"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+# Track F. Exact pins. `rt-ring` is the only door to the kernel; `rt-signals`
+# is how every change reaches JS (one batch per tick, CONTRACTS §4). `tokio` is
+# taken directly only so tests can stand up a runtime around the reactor; the
+# library itself never uses it. `libc` supplies the raw syscalls the frozen ring
+# op set cannot express: `pidfd_open`, `signalfd`, `epoll`/`eventfd`, and the
+# signal constants.
+#
+# The desktop surface (`desktop.rs`) adds one shallow, pure-Rust pin: `arboard`
+# for the clipboard. It links no OpenSSL or C umbrella. The XDG-portal D-Bus
+# calls use the crate's own minimal client (`desktop/dbus`), so no D-Bus crate is
+# pinned. See contracts.md §5.
+[features]
+default = []
+# Export the `rt:desktop` module table. Off by default because a `#[no_mangle]`
+# table in an rlib is pulled into every cdylib that links it, and `rt-systemd`
+# links this crate: two tables would collide at link time. Only the `rt-desktop`
+# artifact build enables it.
+plugin = ["dep:rt-plugin"]
+# Desktop integration: clipboard support through `arboard`. The pure D-Bus
+# portal client needs no feature and stays in-tree; without this profile every
+# desktop call returns `io::ErrorKind::Unsupported` instead of disappearing.
+desktop = ["dep:arboard"]
+
+[dependencies]
+rt-ring.workspace = true
+rt-signals.workspace = true
+rt-plugin = { workspace = true, optional = true }
+libc = "=0.2.190"
+# Clipboard: `default-features = false` drops arboard's `image-data` bundle
+# (`image`, `png`, …); we only read/write text.
+arboard = { version = "=3.7.0", default-features = false, optional = true }
+
+[dev-dependencies]
+tokio = { version = "=1.53.3", default-features = false, features = ["rt", "net", "io-util", "time"] }
+# The end-to-end tests raise a real signal and spawn a real child.
+libc = "=0.2.190"

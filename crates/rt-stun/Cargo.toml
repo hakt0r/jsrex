@@ -1,0 +1,23 @@
+[package]
+name = "rt-stun"
+description = "jsrex STUN (RFC 5389/8489) and TURN (RFC 5766/8656): codec, client, minimal server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# Engine-free like every API crate. STUN/TURN datagrams ride `rt-net`'s UDP
+# socket, which is `rt-ring`'s `RecvMsg`/`SendTo` — there is no second socket
+# stack. Exact pins mirror contracts.md §5; no C and no OpenSSL.
+[dependencies]
+rt-ring.workspace = true
+rt-net.workspace = true
+hmac = "=0.13.0"
+sha1 = "=0.11.0"
+sha2 = "=0.11.1"
+md-5 = "=0.11.0"
+crc32fast = "=1.5.2"
+getrandom = "=0.4.3"
+tokio = { workspace = true, features = ["time", "sync", "macros"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt", "net", "time", "io-util", "macros"] }

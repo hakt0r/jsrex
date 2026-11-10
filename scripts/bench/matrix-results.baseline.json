@@ -1,0 +1,1705 @@
+{
+  "date": "2026-10-19",
+  "governor": "powersave",
+  "machine": "AMD Ryzen 9 9950X3D 16-Core Processor · 32 threads · Linux 7.2.8-1-siduction-amd64",
+  "method": "same external client per protocol · 1 server core · 2500 ms · 2 reps · best of 64/256/512 conns · 0 errors",
+  "serverCore": "2",
+  "loadCores": "3-15",
+  "protocols": {
+    "h1": {
+      "label": "HTTP/1.1",
+      "client": "h1",
+      "runtimes": {
+        "jsrex": {
+          "supported": true,
+          "rps": 1062416,
+          "errors": 0,
+          "conns": 64,
+          "p50_us": 0,
+          "p99_us": 0,
+          "client": "",
+          "cells": [
+            {
+              "conns": 64,
+              "rps": 1034447,
+              "errors": 0,
+              "p50_us": 0,
+              "p99_us": 0,
+              "seconds": 2.501,
+              "client": "",
+              "raw": "requests=2586712 seconds=2.501 rps=1034447 errors=0 mode=pipeline depth=8 threads=8"
+            },
+            {
+              "conns": 64,
+              "rps": 1062416,
+              "errors": 0,
+              "p50_us": 0,
+              "p99_us": 0,
+              "seconds": 2.5,
+              "client": "",
+              "raw": "requests=2656512 seconds=2.500 rps=1062416 errors=0 mode=pipeline depth=8 threads=8"
+            },
+            {
+              "conns": 256,
+              "rps": 1028104,
+              "errors": 0,
+              "p50_us": 0,
+              "p99_us": 0,
+              "seconds": 2.502,
+              "client": "",
+              "raw": "requests=2572464 seconds=2.502 rps=1028104 errors=0 mode=pipeline depth=8 threads=8"
+            },
+            {
+              "conns": 256,
+              "rps": 1029380,
+              "errors": 0,
+              "p50_us": 0,
+              "p99_us": 0,
+              "seconds": 2.501,
+              "client": "",
+              "raw": "requests=2574248 seconds=2.501 rps=1029380 errors=0 mode=pipeline depth=8 threads=8"
+            },
+            {
+              "conns": 512,
+              "rps": 1017464,
+              "errors": 0,
+              "p50_us": 0,
+              "p99_us": 0,
+              "seconds": 2.57,
+              "client": "",
+              "raw": "requests=2615104 seconds=2.570 rps=1017464 errors=0 mode=pipeline depth=8 threads=8"
+            },
+            {
+              "conns": 512,
+              "rps": 1037798,
+              "errors": 0,
+              "p50_us": 0,
+              "p99_us": 0,
+              "seconds": 2.502,
+              "client": "",
+              "raw": "requests=2596744 seconds=2.502 rps=1037798 errors=0 mode=pipeline depth=8 threads=8"
+            }
+          ]
+        },
+        "deno": {
+          "supported": true,
+          "rps": 265575,
+          "errors": 0,
+          "conns": 512,
+          "p50_us": 0,
+          "p99_us": 0,
+          "client": "",
+          "cells": [
+            {
+              "conns": 64,
+              "rps": 262510,
+              "errors": 0,
+              "p50_us": 0,
+              "p99_us": 0,
+              "seconds": 2.5,
+              "client": "",
+              "raw": "requests=656389 seconds=2.500 rps=262510 errors=0 mode=pipeline depth=8 threads=8"
+            },
+            {
+              "conns": 64,
+              "rps": 264249,
+              "errors": 0,
+              "p50_us": 0,
+              "p99_us": 0,
+              "seconds": 2.5,
+              "client": "",
+              "raw": "requests=660743 seconds=2.500 rps=264249 errors=0 mode=pipeline depth=8 threads=8"
+            },
+            {
+              "conns": 256,
+              "rps": 261569,
+              "errors": 0,
+              "p50_us": 0,
+              "p99_us": 0,
+              "seconds": 2.501,
+              "client": "",
+              "raw": "requests=654240 seconds=2.501 rps=261569 errors=0 mode=pipeline depth=8 threads=8"
+            },
+            {
+              "conns": 256,
+              "rps": 265200,
+              "errors": 0,
+              "p50_us": 0,
+              "p99_us": 0,
+              "seconds": 2.501,
+              "client": "",
+              "raw": "requests=663161 seconds=2.501 rps=265200 errors=0 mode=pipeline depth=8 threads=8"
+            },
+            {
+              "conns": 512,
+              "rps": 262177,
+              "errors": 0,
+              "p50_us": 0,
+              "p99_us": 0,
+              "seconds": 2.501,
+              "client": "",
+              "raw": "requests=655659 seconds=2.501 rps=262177 errors=0 mode=pipeline depth=8 threads=8"
+            },
+            {
+              "conns": 512,
+              "rps": 265575,
+              "errors": 0,
+              "p50_us": 0,
+              "p99_us": 0,
+              "seconds": 2.503,
+              "client": "",
+              "raw": "requests=664630 seconds=2.503 rps=265575 errors=0 mode=pipeline depth=8 threads=8"
+            }
+          ]
+        },
+        "bun": {
+          "supported": true,
+          "rps": 239552,
+          "errors": 0,
+          "conns": 64,
+          "p50_us": 0,
+          "p99_us": 0,
+          "client": "",
+          "cells": [
+            {
+              "conns": 64,
+              "rps": 239552,
+              "errors": 0,
+              "p50_us": 0,
+              "p99_us": 0,
+              "seconds": 2.501,
+              "client": "",
+              "raw": "requests=599124 seconds=2.501 rps=239552 errors=0 mode=pipeline depth=8 threads=8"
+            },
+            {
+              "conns": 64,
+              "rps": 233260,
+              "errors": 0,
+              "p50_us": 0,
+              "p99_us": 0,
+              "seconds": 2.501,
+              "client": "",
+              "raw": "requests=583322 seconds=2.501 rps=233260 errors=0 mode=pipeline depth=8 threads=8"
+            },
+            {
+              "conns": 256,
+              "rps": 237460,
+              "errors": 0,
+              "p50_us": 0,
+              "p99_us": 0,
+              "seconds": 2.502,
+              "client": "",
+              "raw": "requests=594192 seconds=2.502 rps=237460 errors=0 mode=pipeline depth=8 threads=8"
+            },
+            {
+              "conns": 256,
+              "rps": 236780,
+              "errors": 0,
+              "p50_us": 0,
+              "p99_us": 0,
+              "seconds": 2.502,
+              "client": "",
+              "raw": "requests=592495 seconds=2.502 rps=236780 errors=0 mode=pipeline depth=8 threads=8"
+            },
+            {
+              "conns": 512,
+              "rps": 234308,
+              "errors": 0,
+              "p50_us": 0,
+              "p99_us": 0,
+              "seconds": 2.505,
+              "client": "",
+              "raw": "requests=587056 seconds=2.505 rps=234308 errors=0 mode=pipeline depth=8 threads=8"
+            },
+            {
+              "conns": 512,
+              "rps": 224832,
+              "errors": 0,
+              "p50_us": 0,
+              "p99_us": 0,
+              "seconds": 2.502,
+              "client": "",
+              "raw": "requests=562604 seconds=2.502 rps=224832 errors=0 mode=pipeline depth=8 threads=8"
+            }
+          ]
+        },
+        "node": {
+          "supported": true,
+          "rps": 149500,
+          "errors": 0,
+          "conns": 512,
+          "p50_us": 0,
+          "p99_us": 0,
+          "client": "",
+          "cells": [
+            {
+              "conns": 64,
+              "rps": 138237,
+              "errors": 0,
+              "p50_us": 0,
+              "p99_us": 0,
+              "seconds": 2.505,
+              "client": "",
+              "raw": "requests=346305 seconds=2.505 rps=138237 errors=0 mode=pipeline depth=8 threads=8"
+            },
+            {
+              "conns": 64,
+              "rps": 144079,
+              "errors": 0,
+              "p50_us": 0,
+              "p99_us": 0,
+              "seconds": 2.504,
+              "client": "",
+              "raw": "requests=360779 seconds=2.504 rps=144079 errors=0 mode=pipeline depth=8 threads=8"
+            },
+            {
+              "conns": 256,
+              "rps": 148777,
+              "errors": 0,
+              "p50_us": 0,
+              "p99_us": 0,
+              "seconds": 2.508,
+              "client": "",
+              "raw": "requests=373176 seconds=2.508 rps=148777 errors=0 mode=pipeline depth=8 threads=8"
+            },
+            {
+              "conns": 256,
+              "rps": 148152,
+              "errors": 0,
+              "p50_us": 0,
+              "p99_us": 0,
+              "seconds": 2.514,
+              "client": "",
+              "raw": "requests=372504 seconds=2.514 rps=148152 errors=0 mode=pipeline depth=8 threads=8"
+            },
+            {
+              "conns": 512,
+              "rps": 149500,
+              "errors": 0,
+              "p50_us": 0,
+              "p99_us": 0,
+              "seconds": 2.504,
+              "client": "",
+              "raw": "requests=374395 seconds=2.504 rps=149500 errors=0 mode=pipeline depth=8 threads=8"
+            },
+            {
+              "conns": 512,
+              "rps": 145938,
+              "errors": 0,
+              "p50_us": 0,
+              "p99_us": 0,
+              "seconds": 2.51,
+              "client": "",
+              "raw": "requests=366277 seconds=2.510 rps=145938 errors=0 mode=pipeline depth=8 threads=8"
+            }
+          ]
+        }
+      }
+    },
+    "h2c": {
+      "label": "HTTP/2 cleartext (h2c)",
+      "client": "curl",
+      "runtimes": {
+        "jsrex": {
+          "supported": true,
+          "rps": 60375,
+          "errors": 0,
+          "conns": 512,
+          "p50_us": 2243,
+          "p99_us": 8063,
+          "client": "curl",
+          "cells": [
+            {
+              "conns": 64,
+              "rps": 659,
+              "errors": 0,
+              "p50_us": 1840,
+              "p99_us": 752094,
+              "seconds": 3.11,
+              "client": "curl",
+              "raw": "protocol=h2c requests=2048 seconds=3.110 rps=659 errors=0 p50_us=1840 p99_us=752094 concurrency=64 batch=1024 samples=2048 client=curl"
+            },
+            {
+              "conns": 64,
+              "rps": 1025,
+              "errors": 0,
+              "p50_us": 1197,
+              "p99_us": 759409,
+              "seconds": 2.996,
+              "client": "curl",
+              "raw": "protocol=h2c requests=3072 seconds=2.996 rps=1025 errors=0 p50_us=1197 p99_us=759409 concurrency=64 batch=1024 samples=3072 client=curl"
+            },
+            {
+              "conns": 256,
+              "rps": 33825,
+              "errors": 0,
+              "p50_us": 1235,
+              "p99_us": 5026,
+              "seconds": 2.543,
+              "client": "curl",
+              "raw": "protocol=h2c requests=86016 seconds=2.543 rps=33825 errors=0 p50_us=1235 p99_us=5026 concurrency=256 batch=4096 samples=86016 client=curl"
+            },
+            {
+              "conns": 256,
+              "rps": 47211,
+              "errors": 0,
+              "p50_us": 1248,
+              "p99_us": 3704,
+              "seconds": 2.516,
+              "client": "curl",
+              "raw": "protocol=h2c requests=118784 seconds=2.516 rps=47211 errors=0 p50_us=1248 p99_us=3704 concurrency=256 batch=4096 samples=118784 client=curl"
+            },
+            {
+              "conns": 512,
+              "rps": 59750,
+              "errors": 0,
+              "p50_us": 2261,
+              "p99_us": 8077,
+              "seconds": 2.605,
+              "client": "curl",
+              "raw": "protocol=h2c requests=155648 seconds=2.605 rps=59750 errors=0 p50_us=2261 p99_us=8077 concurrency=512 batch=8192 samples=155648 client=curl"
+            },
+            {
+              "conns": 512,
+              "rps": 60375,
+              "errors": 0,
+              "p50_us": 2243,
+              "p99_us": 8063,
+              "seconds": 2.578,
+              "client": "curl",
+              "raw": "protocol=h2c requests=155648 seconds=2.578 rps=60375 errors=0 p50_us=2243 p99_us=8063 concurrency=512 batch=8192 samples=155648 client=curl"
+            }
+          ]
+        },
+        "deno": {
+          "supported": true,
+          "rps": 73399,
+          "errors": 0,
+          "conns": 512,
+          "p50_us": 5048,
+          "p99_us": 8724,
+          "client": "curl",
+          "cells": [
+            {
+              "conns": 64,
+              "rps": 61098,
+              "errors": 0,
+              "p50_us": 549,
+              "p99_us": 1103,
+              "seconds": 2.514,
+              "client": "curl",
+              "raw": "protocol=h2c requests=153600 seconds=2.514 rps=61098 errors=0 p50_us=549 p99_us=1103 concurrency=64 batch=1024 samples=153600 client=curl"
+            },
+            {
+              "conns": 64,
+              "rps": 61505,
+              "errors": 0,
+              "p50_us": 532,
+              "p99_us": 900,
+              "seconds": 2.514,
+              "client": "curl",
+              "raw": "protocol=h2c requests=154624 seconds=2.514 rps=61505 errors=0 p50_us=532 p99_us=900 concurrency=64 batch=1024 samples=154624 client=curl"
+            },
+            {
+              "conns": 256,
+              "rps": 70254,
+              "errors": 0,
+              "p50_us": 2457,
+              "p99_us": 4129,
+              "seconds": 2.507,
+              "client": "curl",
+              "raw": "protocol=h2c requests=176128 seconds=2.507 rps=70254 errors=0 p50_us=2457 p99_us=4129 concurrency=256 batch=4096 samples=176128 client=curl"
+            },
+            {
+              "conns": 256,
+              "rps": 67916,
+              "errors": 0,
+              "p50_us": 2551,
+              "p99_us": 5644,
+              "seconds": 2.533,
+              "client": "curl",
+              "raw": "protocol=h2c requests=172032 seconds=2.533 rps=67916 errors=0 p50_us=2551 p99_us=5644 concurrency=256 batch=4096 samples=172032 client=curl"
+            },
+            {
+              "conns": 512,
+              "rps": 73399,
+              "errors": 0,
+              "p50_us": 5048,
+              "p99_us": 8724,
+              "seconds": 2.567,
+              "client": "curl",
+              "raw": "protocol=h2c requests=188416 seconds=2.567 rps=73399 errors=0 p50_us=5048 p99_us=8724 concurrency=512 batch=8192 samples=188416 client=curl"
+            },
+            {
+              "conns": 512,
+              "rps": 73285,
+              "errors": 0,
+              "p50_us": 5158,
+              "p99_us": 8925,
+              "seconds": 2.571,
+              "client": "curl",
+              "raw": "protocol=h2c requests=188416 seconds=2.571 rps=73285 errors=0 p50_us=5158 p99_us=8925 concurrency=512 batch=8192 samples=188416 client=curl"
+            }
+          ]
+        },
+        "bun": {
+          "supported": false,
+          "reason": "Bun.serve has no HTTP/2 server"
+        },
+        "node": {
+          "supported": true,
+          "rps": 98393,
+          "errors": 0,
+          "conns": 512,
+          "p50_us": 1915,
+          "p99_us": 6919,
+          "client": "curl",
+          "cells": [
+            {
+              "conns": 64,
+              "rps": 66552,
+              "errors": 0,
+              "p50_us": 242,
+              "p99_us": 2432,
+              "seconds": 2.508,
+              "client": "curl",
+              "raw": "protocol=h2c requests=166912 seconds=2.508 rps=66552 errors=0 p50_us=242 p99_us=2432 concurrency=64 batch=1024 samples=166912 client=curl"
+            },
+            {
+              "conns": 64,
+              "rps": 69549,
+              "errors": 0,
+              "p50_us": 237,
+              "p99_us": 596,
+              "seconds": 2.503,
+              "client": "curl",
+              "raw": "protocol=h2c requests=174080 seconds=2.503 rps=69549 errors=0 p50_us=237 p99_us=596 concurrency=64 batch=1024 samples=174080 client=curl"
+            },
+            {
+              "conns": 256,
+              "rps": 88973,
+              "errors": 0,
+              "p50_us": 1099,
+              "p99_us": 2633,
+              "seconds": 2.532,
+              "client": "curl",
+              "raw": "protocol=h2c requests=225280 seconds=2.532 rps=88973 errors=0 p50_us=1099 p99_us=2633 concurrency=256 batch=4096 samples=225280 client=curl"
+            },
+            {
+              "conns": 256,
+              "rps": 91810,
+              "errors": 0,
+              "p50_us": 1062,
+              "p99_us": 2905,
+              "seconds": 2.543,
+              "client": "curl",
+              "raw": "protocol=h2c requests=233472 seconds=2.543 rps=91810 errors=0 p50_us=1062 p99_us=2905 concurrency=256 batch=4096 samples=233472 client=curl"
+            },
+            {
+              "conns": 512,
+              "rps": 95108,
+              "errors": 0,
+              "p50_us": 1953,
+              "p99_us": 7322,
+              "seconds": 2.584,
+              "client": "curl",
+              "raw": "protocol=h2c requests=245760 seconds=2.584 rps=95108 errors=0 p50_us=1953 p99_us=7322 concurrency=512 batch=8192 samples=245760 client=curl"
+            },
+            {
+              "conns": 512,
+              "rps": 98393,
+              "errors": 0,
+              "p50_us": 1915,
+              "p99_us": 6919,
+              "seconds": 2.581,
+              "client": "curl",
+              "raw": "protocol=h2c requests=253952 seconds=2.581 rps=98393 errors=0 p50_us=1915 p99_us=6919 concurrency=512 batch=8192 samples=253952 client=curl"
+            }
+          ]
+        }
+      }
+    },
+    "h2": {
+      "label": "HTTP/2 over TLS",
+      "client": "curl",
+      "runtimes": {
+        "jsrex": {
+          "supported": true,
+          "rps": 78236,
+          "errors": 0,
+          "conns": 512,
+          "p50_us": 2334,
+          "p99_us": 8554,
+          "client": "curl",
+          "cells": [
+            {
+              "conns": 64,
+              "rps": 53938,
+              "errors": 0,
+              "p50_us": 282,
+              "p99_us": 2033,
+              "seconds": 2.506,
+              "client": "curl",
+              "raw": "protocol=h2 requests=135168 seconds=2.506 rps=53938 errors=0 p50_us=282 p99_us=2033 concurrency=64 batch=1024 samples=135168 client=curl"
+            },
+            {
+              "conns": 64,
+              "rps": 57230,
+              "errors": 0,
+              "p50_us": 276,
+              "p99_us": 1900,
+              "seconds": 2.505,
+              "client": "curl",
+              "raw": "protocol=h2 requests=143360 seconds=2.505 rps=57230 errors=0 p50_us=276 p99_us=1900 concurrency=64 batch=1024 samples=143360 client=curl"
+            },
+            {
+              "conns": 256,
+              "rps": 74385,
+              "errors": 0,
+              "p50_us": 1204,
+              "p99_us": 5311,
+              "seconds": 2.533,
+              "client": "curl",
+              "raw": "protocol=h2 requests=188416 seconds=2.533 rps=74385 errors=0 p50_us=1204 p99_us=5311 concurrency=256 batch=4096 samples=188416 client=curl"
+            },
+            {
+              "conns": 256,
+              "rps": 71179,
+              "errors": 0,
+              "p50_us": 1236,
+              "p99_us": 5703,
+              "seconds": 2.532,
+              "client": "curl",
+              "raw": "protocol=h2 requests=180224 seconds=2.532 rps=71179 errors=0 p50_us=1236 p99_us=5703 concurrency=256 batch=4096 samples=180224 client=curl"
+            },
+            {
+              "conns": 512,
+              "rps": 76980,
+              "errors": 0,
+              "p50_us": 2387,
+              "p99_us": 8791,
+              "seconds": 2.554,
+              "client": "curl",
+              "raw": "protocol=h2 requests=196608 seconds=2.554 rps=76980 errors=0 p50_us=2387 p99_us=8791 concurrency=512 batch=8192 samples=196608 client=curl"
+            },
+            {
+              "conns": 512,
+              "rps": 78236,
+              "errors": 0,
+              "p50_us": 2334,
+              "p99_us": 8554,
+              "seconds": 2.513,
+              "client": "curl",
+              "raw": "protocol=h2 requests=196608 seconds=2.513 rps=78236 errors=0 p50_us=2334 p99_us=8554 concurrency=512 batch=8192 samples=196608 client=curl"
+            }
+          ]
+        },
+        "deno": {
+          "supported": true,
+          "rps": 63528,
+          "errors": 0,
+          "conns": 512,
+          "p50_us": 4711,
+          "p99_us": 15562,
+          "client": "curl",
+          "cells": [
+            {
+              "conns": 64,
+              "rps": 50854,
+              "errors": 0,
+              "p50_us": 569,
+              "p99_us": 2147,
+              "seconds": 2.517,
+              "client": "curl",
+              "raw": "protocol=h2 requests=128000 seconds=2.517 rps=50854 errors=0 p50_us=569 p99_us=2147 concurrency=64 batch=1024 samples=128000 client=curl"
+            },
+            {
+              "conns": 64,
+              "rps": 52649,
+              "errors": 0,
+              "p50_us": 580,
+              "p99_us": 1935,
+              "seconds": 2.509,
+              "client": "curl",
+              "raw": "protocol=h2 requests=132096 seconds=2.509 rps=52649 errors=0 p50_us=580 p99_us=1935 concurrency=64 batch=1024 samples=132096 client=curl"
+            },
+            {
+              "conns": 256,
+              "rps": 55572,
+              "errors": 0,
+              "p50_us": 2365,
+              "p99_us": 6017,
+              "seconds": 2.506,
+              "client": "curl",
+              "raw": "protocol=h2 requests=139264 seconds=2.506 rps=55572 errors=0 p50_us=2365 p99_us=6017 concurrency=256 batch=4096 samples=139264 client=curl"
+            },
+            {
+              "conns": 256,
+              "rps": 61863,
+              "errors": 0,
+              "p50_us": 2275,
+              "p99_us": 5411,
+              "seconds": 2.516,
+              "client": "curl",
+              "raw": "protocol=h2 requests=155648 seconds=2.516 rps=61863 errors=0 p50_us=2275 p99_us=5411 concurrency=256 batch=4096 samples=155648 client=curl"
+            },
+            {
+              "conns": 512,
+              "rps": 62249,
+              "errors": 0,
+              "p50_us": 4841,
+              "p99_us": 14540,
+              "seconds": 2.632,
+              "client": "curl",
+              "raw": "protocol=h2 requests=163840 seconds=2.632 rps=62249 errors=0 p50_us=4841 p99_us=14540 concurrency=512 batch=8192 samples=163840 client=curl"
+            },
+            {
+              "conns": 512,
+              "rps": 63528,
+              "errors": 0,
+              "p50_us": 4711,
+              "p99_us": 15562,
+              "seconds": 2.579,
+              "client": "curl",
+              "raw": "protocol=h2 requests=163840 seconds=2.579 rps=63528 errors=0 p50_us=4711 p99_us=15562 concurrency=512 batch=8192 samples=163840 client=curl"
+            }
+          ]
+        },
+        "bun": {
+          "supported": false,
+          "reason": "Bun.serve has no HTTP/2 server"
+        },
+        "node": {
+          "supported": true,
+          "rps": 85997,
+          "errors": 0,
+          "conns": 512,
+          "p50_us": 2145,
+          "p99_us": 7971,
+          "client": "curl",
+          "cells": [
+            {
+              "conns": 64,
+              "rps": 55758,
+              "errors": 0,
+              "p50_us": 270,
+              "p99_us": 2612,
+              "seconds": 2.516,
+              "client": "curl",
+              "raw": "protocol=h2 requests=140288 seconds=2.516 rps=55758 errors=0 p50_us=270 p99_us=2612 concurrency=64 batch=1024 samples=140288 client=curl"
+            },
+            {
+              "conns": 64,
+              "rps": 58433,
+              "errors": 0,
+              "p50_us": 259,
+              "p99_us": 1970,
+              "seconds": 2.506,
+              "client": "curl",
+              "raw": "protocol=h2 requests=146432 seconds=2.506 rps=58433 errors=0 p50_us=259 p99_us=1970 concurrency=64 batch=1024 samples=146432 client=curl"
+            },
+            {
+              "conns": 256,
+              "rps": 78205,
+              "errors": 0,
+              "p50_us": 1109,
+              "p99_us": 5181,
+              "seconds": 2.514,
+              "client": "curl",
+              "raw": "protocol=h2 requests=196608 seconds=2.514 rps=78205 errors=0 p50_us=1109 p99_us=5181 concurrency=256 batch=4096 samples=196608 client=curl"
+            },
+            {
+              "conns": 256,
+              "rps": 78677,
+              "errors": 0,
+              "p50_us": 1107,
+              "p99_us": 5176,
+              "seconds": 2.551,
+              "client": "curl",
+              "raw": "protocol=h2 requests=200704 seconds=2.551 rps=78677 errors=0 p50_us=1107 p99_us=5176 concurrency=256 batch=4096 samples=200704 client=curl"
+            },
+            {
+              "conns": 512,
+              "rps": 85202,
+              "errors": 0,
+              "p50_us": 2141,
+              "p99_us": 8542,
+              "seconds": 2.596,
+              "client": "curl",
+              "raw": "protocol=h2 requests=221184 seconds=2.596 rps=85202 errors=0 p50_us=2141 p99_us=8542 concurrency=512 batch=8192 samples=221184 client=curl"
+            },
+            {
+              "conns": 512,
+              "rps": 85997,
+              "errors": 0,
+              "p50_us": 2145,
+              "p99_us": 7971,
+              "seconds": 2.572,
+              "client": "curl",
+              "raw": "protocol=h2 requests=221184 seconds=2.572 rps=85997 errors=0 p50_us=2145 p99_us=7971 concurrency=512 batch=8192 samples=221184 client=curl"
+            }
+          ]
+        }
+      }
+    },
+    "tls": {
+      "label": "HTTPS over TLS (HTTP/1.1)",
+      "client": "curl",
+      "runtimes": {
+        "jsrex": {
+          "supported": true,
+          "rps": 19245,
+          "errors": 0,
+          "conns": 256,
+          "p50_us": 1301,
+          "p99_us": 161824,
+          "client": "curl",
+          "cells": [
+            {
+              "conns": 64,
+              "rps": 13091,
+              "errors": 0,
+              "p50_us": 116,
+              "p99_us": 68656,
+              "seconds": 2.503,
+              "client": "curl",
+              "raw": "protocol=tls requests=32768 seconds=2.503 rps=13091 errors=0 p50_us=116 p99_us=68656 concurrency=64 batch=1024 samples=32768 client=curl"
+            },
+            {
+              "conns": 64,
+              "rps": 13154,
+              "errors": 0,
+              "p50_us": 148,
+              "p99_us": 69158,
+              "seconds": 2.569,
+              "client": "curl",
+              "raw": "protocol=tls requests=33792 seconds=2.569 rps=13154 errors=0 p50_us=148 p99_us=69158 concurrency=64 batch=1024 samples=33792 client=curl"
+            },
+            {
+              "conns": 256,
+              "rps": 19215,
+              "errors": 0,
+              "p50_us": 1319,
+              "p99_us": 159235,
+              "seconds": 2.558,
+              "client": "curl",
+              "raw": "protocol=tls requests=49152 seconds=2.558 rps=19215 errors=0 p50_us=1319 p99_us=159235 concurrency=256 batch=4096 samples=49152 client=curl"
+            },
+            {
+              "conns": 256,
+              "rps": 19245,
+              "errors": 0,
+              "p50_us": 1301,
+              "p99_us": 161824,
+              "seconds": 2.554,
+              "client": "curl",
+              "raw": "protocol=tls requests=49152 seconds=2.554 rps=19245 errors=0 p50_us=1301 p99_us=161824 concurrency=256 batch=4096 samples=49152 client=curl"
+            },
+            {
+              "conns": 512,
+              "rps": 7587,
+              "errors": 11063,
+              "p50_us": 4903,
+              "p99_us": 192271,
+              "seconds": 2.861,
+              "client": "curl",
+              "raw": "protocol=tls requests=21705 seconds=2.861 rps=7587 errors=11063 p50_us=4903 p99_us=192271 concurrency=512 batch=8192 samples=21705 client=curl"
+            },
+            {
+              "conns": 512,
+              "rps": 7269,
+              "errors": 11224,
+              "p50_us": 5268,
+              "p99_us": 190259,
+              "seconds": 2.964,
+              "client": "curl",
+              "raw": "protocol=tls requests=21544 seconds=2.964 rps=7269 errors=11224 p50_us=5268 p99_us=190259 concurrency=512 batch=8192 samples=21544 client=curl"
+            }
+          ]
+        },
+        "deno": {
+          "supported": true,
+          "rps": 24028,
+          "errors": 0,
+          "conns": 256,
+          "p50_us": 1420,
+          "p99_us": 106763,
+          "client": "curl",
+          "cells": [
+            {
+              "conns": 64,
+              "rps": 15101,
+              "errors": 0,
+              "p50_us": 200,
+              "p99_us": 57891,
+              "seconds": 2.509,
+              "client": "curl",
+              "raw": "protocol=tls requests=37888 seconds=2.509 rps=15101 errors=0 p50_us=200 p99_us=57891 concurrency=64 batch=1024 samples=37888 client=curl"
+            },
+            {
+              "conns": 64,
+              "rps": 15266,
+              "errors": 0,
+              "p50_us": 206,
+              "p99_us": 57861,
+              "seconds": 2.549,
+              "client": "curl",
+              "raw": "protocol=tls requests=38912 seconds=2.549 rps=15266 errors=0 p50_us=206 p99_us=57861 concurrency=64 batch=1024 samples=38912 client=curl"
+            },
+            {
+              "conns": 256,
+              "rps": 24028,
+              "errors": 0,
+              "p50_us": 1420,
+              "p99_us": 106763,
+              "seconds": 2.557,
+              "client": "curl",
+              "raw": "protocol=tls requests=61440 seconds=2.557 rps=24028 errors=0 p50_us=1420 p99_us=106763 concurrency=256 batch=4096 samples=61440 client=curl"
+            },
+            {
+              "conns": 256,
+              "rps": 23424,
+              "errors": 0,
+              "p50_us": 1536,
+              "p99_us": 106463,
+              "seconds": 2.623,
+              "client": "curl",
+              "raw": "protocol=tls requests=61440 seconds=2.623 rps=23424 errors=0 p50_us=1536 p99_us=106463 concurrency=256 batch=4096 samples=61440 client=curl"
+            },
+            {
+              "conns": 512,
+              "rps": 21954,
+              "errors": 0,
+              "p50_us": 4296,
+              "p99_us": 200563,
+              "seconds": 2.612,
+              "client": "curl",
+              "raw": "protocol=tls requests=57344 seconds=2.612 rps=21954 errors=0 p50_us=4296 p99_us=200563 concurrency=512 batch=8192 samples=57344 client=curl"
+            },
+            {
+              "conns": 512,
+              "rps": 21542,
+              "errors": 0,
+              "p50_us": 4456,
+              "p99_us": 202282,
+              "seconds": 2.662,
+              "client": "curl",
+              "raw": "protocol=tls requests=57344 seconds=2.662 rps=21542 errors=0 p50_us=4456 p99_us=202282 concurrency=512 batch=8192 samples=57344 client=curl"
+            }
+          ]
+        },
+        "bun": {
+          "supported": true,
+          "rps": 24610,
+          "errors": 0,
+          "conns": 256,
+          "p50_us": 1850,
+          "p99_us": 105639,
+          "client": "curl",
+          "cells": [
+            {
+              "conns": 64,
+              "rps": 21147,
+              "errors": 0,
+              "p50_us": 338,
+              "p99_us": 28293,
+              "seconds": 2.518,
+              "client": "curl",
+              "raw": "protocol=tls requests=53248 seconds=2.518 rps=21147 errors=0 p50_us=338 p99_us=28293 concurrency=64 batch=1024 samples=53248 client=curl"
+            },
+            {
+              "conns": 64,
+              "rps": 21426,
+              "errors": 0,
+              "p50_us": 351,
+              "p99_us": 28933,
+              "seconds": 2.533,
+              "client": "curl",
+              "raw": "protocol=tls requests=54272 seconds=2.533 rps=21426 errors=0 p50_us=351 p99_us=28933 concurrency=64 batch=1024 samples=54272 client=curl"
+            },
+            {
+              "conns": 256,
+              "rps": 24610,
+              "errors": 0,
+              "p50_us": 1850,
+              "p99_us": 105639,
+              "seconds": 2.663,
+              "client": "curl",
+              "raw": "protocol=tls requests=65536 seconds=2.663 rps=24610 errors=0 p50_us=1850 p99_us=105639 concurrency=256 batch=4096 samples=65536 client=curl"
+            },
+            {
+              "conns": 256,
+              "rps": 24199,
+              "errors": 0,
+              "p50_us": 1814,
+              "p99_us": 107420,
+              "seconds": 2.539,
+              "client": "curl",
+              "raw": "protocol=tls requests=61440 seconds=2.539 rps=24199 errors=0 p50_us=1814 p99_us=107420 concurrency=256 batch=4096 samples=61440 client=curl"
+            },
+            {
+              "conns": 512,
+              "rps": 23397,
+              "errors": 0,
+              "p50_us": 4012,
+              "p99_us": 211966,
+              "seconds": 2.801,
+              "client": "curl",
+              "raw": "protocol=tls requests=65536 seconds=2.801 rps=23397 errors=0 p50_us=4012 p99_us=211966 concurrency=512 batch=8192 samples=65536 client=curl"
+            },
+            {
+              "conns": 512,
+              "rps": 23566,
+              "errors": 0,
+              "p50_us": 4027,
+              "p99_us": 210750,
+              "seconds": 2.781,
+              "client": "curl",
+              "raw": "protocol=tls requests=65536 seconds=2.781 rps=23566 errors=0 p50_us=4027 p99_us=210750 concurrency=512 batch=8192 samples=65536 client=curl"
+            }
+          ]
+        },
+        "node": {
+          "supported": true,
+          "rps": 23604,
+          "errors": 0,
+          "conns": 256,
+          "p50_us": 1491,
+          "p99_us": 103309,
+          "client": "curl",
+          "cells": [
+            {
+              "conns": 64,
+              "rps": 20553,
+              "errors": 0,
+              "p50_us": 339,
+              "p99_us": 26530,
+              "seconds": 2.541,
+              "client": "curl",
+              "raw": "protocol=tls requests=52224 seconds=2.541 rps=20553 errors=0 p50_us=339 p99_us=26530 concurrency=64 batch=1024 samples=52224 client=curl"
+            },
+            {
+              "conns": 64,
+              "rps": 21367,
+              "errors": 0,
+              "p50_us": 313,
+              "p99_us": 26682,
+              "seconds": 2.54,
+              "client": "curl",
+              "raw": "protocol=tls requests=54272 seconds=2.540 rps=21367 errors=0 p50_us=313 p99_us=26682 concurrency=64 batch=1024 samples=54272 client=curl"
+            },
+            {
+              "conns": 256,
+              "rps": 22892,
+              "errors": 0,
+              "p50_us": 1564,
+              "p99_us": 103946,
+              "seconds": 2.505,
+              "client": "curl",
+              "raw": "protocol=tls requests=57344 seconds=2.505 rps=22892 errors=0 p50_us=1564 p99_us=103946 concurrency=256 batch=4096 samples=57344 client=curl"
+            },
+            {
+              "conns": 256,
+              "rps": 23604,
+              "errors": 0,
+              "p50_us": 1491,
+              "p99_us": 103309,
+              "seconds": 2.603,
+              "client": "curl",
+              "raw": "protocol=tls requests=61440 seconds=2.603 rps=23604 errors=0 p50_us=1491 p99_us=103309 concurrency=256 batch=4096 samples=61440 client=curl"
+            },
+            {
+              "conns": 512,
+              "rps": 22141,
+              "errors": 0,
+              "p50_us": 4024,
+              "p99_us": 202504,
+              "seconds": 2.59,
+              "client": "curl",
+              "raw": "protocol=tls requests=57344 seconds=2.590 rps=22141 errors=0 p50_us=4024 p99_us=202504 concurrency=512 batch=8192 samples=57344 client=curl"
+            },
+            {
+              "conns": 512,
+              "rps": 22132,
+              "errors": 0,
+              "p50_us": 4229,
+              "p99_us": 200293,
+              "seconds": 2.591,
+              "client": "curl",
+              "raw": "protocol=tls requests=57344 seconds=2.591 rps=22132 errors=0 p50_us=4229 p99_us=200293 concurrency=512 batch=8192 samples=57344 client=curl"
+            }
+          ]
+        }
+      }
+    },
+    "h3": {
+      "label": "HTTP/3 over QUIC",
+      "client": "curl",
+      "runtimes": {
+        "jsrex": {
+          "supported": true,
+          "rps": 65837,
+          "errors": 0,
+          "conns": 512,
+          "p50_us": 3342,
+          "p99_us": 10797,
+          "client": "curl",
+          "cells": [
+            {
+              "conns": 64,
+              "rps": 49305,
+              "errors": 0,
+              "p50_us": 294,
+              "p99_us": 2189,
+              "seconds": 2.513,
+              "client": "curl",
+              "raw": "protocol=h3 requests=123904 seconds=2.513 rps=49305 errors=0 p50_us=294 p99_us=2189 concurrency=64 batch=1024 samples=123904 client=curl"
+            },
+            {
+              "conns": 64,
+              "rps": 50613,
+              "errors": 0,
+              "p50_us": 287,
+              "p99_us": 2107,
+              "seconds": 2.529,
+              "client": "curl",
+              "raw": "protocol=h3 requests=128000 seconds=2.529 rps=50613 errors=0 p50_us=287 p99_us=2107 concurrency=64 batch=1024 samples=128000 client=curl"
+            },
+            {
+              "conns": 256,
+              "rps": 65093,
+              "errors": 0,
+              "p50_us": 1401,
+              "p99_us": 4921,
+              "seconds": 2.517,
+              "client": "curl",
+              "raw": "protocol=h3 requests=163840 seconds=2.517 rps=65093 errors=0 p50_us=1401 p99_us=4921 concurrency=256 batch=4096 samples=163840 client=curl"
+            },
+            {
+              "conns": 256,
+              "rps": 65754,
+              "errors": 0,
+              "p50_us": 1394,
+              "p99_us": 4610,
+              "seconds": 2.554,
+              "client": "curl",
+              "raw": "protocol=h3 requests=167936 seconds=2.554 rps=65754 errors=0 p50_us=1394 p99_us=4610 concurrency=256 batch=4096 samples=167936 client=curl"
+            },
+            {
+              "conns": 512,
+              "rps": 65837,
+              "errors": 0,
+              "p50_us": 3342,
+              "p99_us": 10797,
+              "seconds": 2.613,
+              "client": "curl",
+              "raw": "protocol=h3 requests=172032 seconds=2.613 rps=65837 errors=0 p50_us=3342 p99_us=10797 concurrency=512 batch=8192 samples=172032 client=curl"
+            },
+            {
+              "conns": 512,
+              "rps": 65362,
+              "errors": 0,
+              "p50_us": 3372,
+              "p99_us": 10734,
+              "seconds": 2.632,
+              "client": "curl",
+              "raw": "protocol=h3 requests=172032 seconds=2.632 rps=65362 errors=0 p50_us=3372 p99_us=10734 concurrency=512 batch=8192 samples=172032 client=curl"
+            }
+          ]
+        },
+        "deno": {
+          "supported": false,
+          "reason": "Deno has no built-in HTTP/3 server"
+        },
+        "bun": {
+          "supported": false,
+          "reason": "Bun has no built-in HTTP/3 server"
+        },
+        "node": {
+          "supported": false,
+          "reason": "Node has no built-in HTTP/3 server API"
+        }
+      }
+    },
+    "ws": {
+      "label": "WebSocket",
+      "client": "ws",
+      "runtimes": {
+        "jsrex": {
+          "supported": true,
+          "rps": 4685,
+          "errors": 0,
+          "conns": 64,
+          "p50_us": 4148,
+          "p99_us": 10119,
+          "client": "node",
+          "cells": [
+            {
+              "conns": 64,
+              "rps": 3977,
+              "errors": 0,
+              "p50_us": 5889,
+              "p99_us": 10554,
+              "seconds": 2.504,
+              "client": "node",
+              "raw": "protocol=ws requests=9960 seconds=2.504 rps=3977 errors=0 p50_us=5889 p99_us=10554 concurrency=64 depth=8 samples=9960 client=node"
+            },
+            {
+              "conns": 64,
+              "rps": 4685,
+              "errors": 0,
+              "p50_us": 4148,
+              "p99_us": 10119,
+              "seconds": 2.505,
+              "client": "node",
+              "raw": "protocol=ws requests=11735 seconds=2.505 rps=4685 errors=0 p50_us=4148 p99_us=10119 concurrency=64 depth=8 samples=11735 client=node"
+            },
+            {
+              "conns": 256,
+              "rps": 1392,
+              "errors": 0,
+              "p50_us": 6470,
+              "p99_us": 28997,
+              "seconds": 2.509,
+              "client": "node",
+              "raw": "protocol=ws requests=3492 seconds=2.509 rps=1392 errors=0 p50_us=6470 p99_us=28997 concurrency=256 depth=8 samples=3492 client=node"
+            },
+            {
+              "conns": 256,
+              "rps": 3774,
+              "errors": 0,
+              "p50_us": 22776,
+              "p99_us": 41660,
+              "seconds": 2.509,
+              "client": "node",
+              "raw": "protocol=ws requests=9469 seconds=2.509 rps=3774 errors=0 p50_us=22776 p99_us=41660 concurrency=256 depth=8 samples=9469 client=node"
+            },
+            {
+              "conns": 512,
+              "rps": 0,
+              "errors": 512,
+              "p50_us": 0,
+              "p99_us": 0,
+              "seconds": 2.514,
+              "client": "node",
+              "raw": "protocol=ws requests=0 seconds=2.514 rps=0 errors=512 p50_us=0 p99_us=0 concurrency=512 depth=8 samples=0 client=node first_error=\"socket error\""
+            },
+            {
+              "conns": 512,
+              "rps": 0,
+              "errors": 512,
+              "p50_us": 0,
+              "p99_us": 0,
+              "seconds": 2.513,
+              "client": "node",
+              "raw": "protocol=ws requests=0 seconds=2.513 rps=0 errors=512 p50_us=0 p99_us=0 concurrency=512 depth=8 samples=0 client=node first_error=\"socket error\""
+            }
+          ]
+        },
+        "deno": {
+          "supported": true,
+          "rps": 213977,
+          "errors": 0,
+          "conns": 512,
+          "p50_us": 19347,
+          "p99_us": 30611,
+          "client": "node",
+          "cells": [
+            {
+              "conns": 64,
+              "rps": 186522,
+              "errors": 0,
+              "p50_us": 2693,
+              "p99_us": 4393,
+              "seconds": 2.503,
+              "client": "node",
+              "raw": "protocol=ws requests=466786 seconds=2.503 rps=186522 errors=0 p50_us=2693 p99_us=4393 concurrency=64 depth=8 samples=200000 client=node"
+            },
+            {
+              "conns": 64,
+              "rps": 182660,
+              "errors": 0,
+              "p50_us": 2679,
+              "p99_us": 3743,
+              "seconds": 2.503,
+              "client": "node",
+              "raw": "protocol=ws requests=457121 seconds=2.503 rps=182660 errors=0 p50_us=2679 p99_us=3743 concurrency=64 depth=8 samples=200000 client=node"
+            },
+            {
+              "conns": 256,
+              "rps": 192760,
+              "errors": 0,
+              "p50_us": 10473,
+              "p99_us": 14851,
+              "seconds": 2.506,
+              "client": "node",
+              "raw": "protocol=ws requests=483089 seconds=2.506 rps=192760 errors=0 p50_us=10473 p99_us=14851 concurrency=256 depth=8 samples=200000 client=node"
+            },
+            {
+              "conns": 256,
+              "rps": 193902,
+              "errors": 0,
+              "p50_us": 10661,
+              "p99_us": 14446,
+              "seconds": 2.507,
+              "client": "node",
+              "raw": "protocol=ws requests=486104 seconds=2.507 rps=193902 errors=0 p50_us=10661 p99_us=14446 concurrency=256 depth=8 samples=200000 client=node"
+            },
+            {
+              "conns": 512,
+              "rps": 207459,
+              "errors": 0,
+              "p50_us": 19494,
+              "p99_us": 31364,
+              "seconds": 2.511,
+              "client": "node",
+              "raw": "protocol=ws requests=520883 seconds=2.511 rps=207459 errors=0 p50_us=19494 p99_us=31364 concurrency=512 depth=8 samples=200000 client=node"
+            },
+            {
+              "conns": 512,
+              "rps": 213977,
+              "errors": 0,
+              "p50_us": 19347,
+              "p99_us": 30611,
+              "seconds": 2.508,
+              "client": "node",
+              "raw": "protocol=ws requests=536750 seconds=2.508 rps=213977 errors=0 p50_us=19347 p99_us=30611 concurrency=512 depth=8 samples=200000 client=node"
+            }
+          ]
+        },
+        "bun": {
+          "supported": true,
+          "rps": 193528,
+          "errors": 0,
+          "conns": 256,
+          "p50_us": 10406,
+          "p99_us": 14868,
+          "client": "node",
+          "cells": [
+            {
+              "conns": 64,
+              "rps": 186515,
+              "errors": 0,
+              "p50_us": 2681,
+              "p99_us": 3679,
+              "seconds": 2.502,
+              "client": "node",
+              "raw": "protocol=ws requests=466578 seconds=2.502 rps=186515 errors=0 p50_us=2681 p99_us=3679 concurrency=64 depth=8 samples=200000 client=node"
+            },
+            {
+              "conns": 64,
+              "rps": 186865,
+              "errors": 0,
+              "p50_us": 2645,
+              "p99_us": 3448,
+              "seconds": 2.503,
+              "client": "node",
+              "raw": "protocol=ws requests=467638 seconds=2.503 rps=186865 errors=0 p50_us=2645 p99_us=3448 concurrency=64 depth=8 samples=200000 client=node"
+            },
+            {
+              "conns": 256,
+              "rps": 193528,
+              "errors": 0,
+              "p50_us": 10406,
+              "p99_us": 14868,
+              "seconds": 2.506,
+              "client": "node",
+              "raw": "protocol=ws requests=484920 seconds=2.506 rps=193528 errors=0 p50_us=10406 p99_us=14868 concurrency=256 depth=8 samples=200000 client=node"
+            },
+            {
+              "conns": 256,
+              "rps": 189532,
+              "errors": 0,
+              "p50_us": 10603,
+              "p99_us": 14698,
+              "seconds": 2.507,
+              "client": "node",
+              "raw": "protocol=ws requests=475080 seconds=2.507 rps=189532 errors=0 p50_us=10603 p99_us=14698 concurrency=256 depth=8 samples=200000 client=node"
+            },
+            {
+              "conns": 512,
+              "rps": 178139,
+              "errors": 0,
+              "p50_us": 22584,
+              "p99_us": 35539,
+              "seconds": 2.508,
+              "client": "node",
+              "raw": "protocol=ws requests=446769 seconds=2.508 rps=178139 errors=0 p50_us=22584 p99_us=35539 concurrency=512 depth=8 samples=200000 client=node"
+            },
+            {
+              "conns": 512,
+              "rps": 178072,
+              "errors": 0,
+              "p50_us": 22398,
+              "p99_us": 38257,
+              "seconds": 2.509,
+              "client": "node",
+              "raw": "protocol=ws requests=446698 seconds=2.509 rps=178072 errors=0 p50_us=22398 p99_us=38257 concurrency=512 depth=8 samples=200000 client=node"
+            }
+          ]
+        },
+        "node": {
+          "supported": true,
+          "rps": 204275,
+          "errors": 0,
+          "conns": 256,
+          "p50_us": 9466,
+          "p99_us": 14927,
+          "client": "node",
+          "cells": [
+            {
+              "conns": 64,
+              "rps": 197037,
+              "errors": 0,
+              "p50_us": 2557,
+              "p99_us": 3734,
+              "seconds": 2.503,
+              "client": "node",
+              "raw": "protocol=ws requests=493111 seconds=2.503 rps=197037 errors=0 p50_us=2557 p99_us=3734 concurrency=64 depth=8 samples=200000 client=node"
+            },
+            {
+              "conns": 64,
+              "rps": 191430,
+              "errors": 0,
+              "p50_us": 2633,
+              "p99_us": 3749,
+              "seconds": 2.503,
+              "client": "node",
+              "raw": "protocol=ws requests=479066 seconds=2.503 rps=191430 errors=0 p50_us=2633 p99_us=3749 concurrency=64 depth=8 samples=200000 client=node"
+            },
+            {
+              "conns": 256,
+              "rps": 202703,
+              "errors": 0,
+              "p50_us": 10045,
+              "p99_us": 15002,
+              "seconds": 2.507,
+              "client": "node",
+              "raw": "protocol=ws requests=508135 seconds=2.507 rps=202703 errors=0 p50_us=10045 p99_us=15002 concurrency=256 depth=8 samples=200000 client=node"
+            },
+            {
+              "conns": 256,
+              "rps": 204275,
+              "errors": 0,
+              "p50_us": 9466,
+              "p99_us": 14927,
+              "seconds": 2.508,
+              "client": "node",
+              "raw": "protocol=ws requests=512355 seconds=2.508 rps=204275 errors=0 p50_us=9466 p99_us=14927 concurrency=256 depth=8 samples=200000 client=node"
+            },
+            {
+              "conns": 512,
+              "rps": 187518,
+              "errors": 0,
+              "p50_us": 21156,
+              "p99_us": 35517,
+              "seconds": 2.51,
+              "client": "node",
+              "raw": "protocol=ws requests=470723 seconds=2.510 rps=187518 errors=0 p50_us=21156 p99_us=35517 concurrency=512 depth=8 samples=200000 client=node"
+            },
+            {
+              "conns": 512,
+              "rps": 187942,
+              "errors": 0,
+              "p50_us": 21334,
+              "p99_us": 40476,
+              "seconds": 2.509,
+              "client": "node",
+              "raw": "protocol=ws requests=471457 seconds=2.509 rps=187942 errors=0 p50_us=21334 p99_us=40476 concurrency=512 depth=8 samples=200000 client=node"
+            }
+          ]
+        }
+      }
+    },
+    "wss": {
+      "label": "WebSocket over TLS",
+      "client": "ws",
+      "runtimes": {
+        "jsrex": {
+          "supported": true,
+          "rps": 60694,
+          "errors": 0,
+          "conns": 64,
+          "p50_us": 6934,
+          "p99_us": 10270,
+          "client": "node",
+          "cells": [
+            {
+              "conns": 64,
+              "rps": 60124,
+              "errors": 0,
+              "p50_us": 6278,
+              "p99_us": 9895,
+              "seconds": 2.511,
+              "client": "node",
+              "raw": "protocol=wss requests=150986 seconds=2.511 rps=60124 errors=0 p50_us=6278 p99_us=9895 concurrency=64 depth=8 samples=150986 client=node"
+            },
+            {
+              "conns": 64,
+              "rps": 60694,
+              "errors": 0,
+              "p50_us": 6934,
+              "p99_us": 10270,
+              "seconds": 2.51,
+              "client": "node",
+              "raw": "protocol=wss requests=152336 seconds=2.510 rps=60694 errors=0 p50_us=6934 p99_us=10270 concurrency=64 depth=8 samples=152336 client=node"
+            },
+            {
+              "conns": 256,
+              "rps": 26477,
+              "errors": 37,
+              "p50_us": 41480,
+              "p99_us": 56851,
+              "seconds": 2.538,
+              "client": "node",
+              "raw": "protocol=wss requests=67204 seconds=2.538 rps=26477 errors=37 p50_us=41480 p99_us=56851 concurrency=256 depth=8 samples=67204 client=node first_error=\"socket error\""
+            },
+            {
+              "conns": 256,
+              "rps": 30858,
+              "errors": 76,
+              "p50_us": 35556,
+              "p99_us": 53318,
+              "seconds": 2.537,
+              "client": "node",
+              "raw": "protocol=wss requests=78293 seconds=2.537 rps=30858 errors=76 p50_us=35556 p99_us=53318 concurrency=256 depth=8 samples=78293 client=node first_error=\"socket error\""
+            },
+            {
+              "conns": 512,
+              "rps": 27715,
+              "errors": 311,
+              "p50_us": 42504,
+              "p99_us": 57533,
+              "seconds": 2.561,
+              "client": "node",
+              "raw": "protocol=wss requests=70969 seconds=2.561 rps=27715 errors=311 p50_us=42504 p99_us=57533 concurrency=512 depth=8 samples=70969 client=node first_error=\"socket error\""
+            },
+            {
+              "conns": 512,
+              "rps": 28303,
+              "errors": 313,
+              "p50_us": 42353,
+              "p99_us": 60438,
+              "seconds": 2.557,
+              "client": "node",
+              "raw": "protocol=wss requests=72380 seconds=2.557 rps=28303 errors=313 p50_us=42353 p99_us=60438 concurrency=512 depth=8 samples=72380 client=node first_error=\"socket error\""
+            }
+          ]
+        },
+        "deno": {
+          "supported": true,
+          "rps": 204964,
+          "errors": 0,
+          "conns": 64,
+          "p50_us": 2514,
+          "p99_us": 4072,
+          "client": "node",
+          "cells": [
+            {
+              "conns": 64,
+              "rps": 204964,
+              "errors": 0,
+              "p50_us": 2514,
+              "p99_us": 4072,
+              "seconds": 2.51,
+              "client": "node",
+              "raw": "protocol=wss requests=514378 seconds=2.510 rps=204964 errors=0 p50_us=2514 p99_us=4072 concurrency=64 depth=8 samples=200000 client=node"
+            },
+            {
+              "conns": 64,
+              "rps": 204247,
+              "errors": 0,
+              "p50_us": 2554,
+              "p99_us": 3968,
+              "seconds": 2.511,
+              "client": "node",
+              "raw": "protocol=wss requests=512787 seconds=2.511 rps=204247 errors=0 p50_us=2554 p99_us=3968 concurrency=64 depth=8 samples=200000 client=node"
+            },
+            {
+              "conns": 256,
+              "rps": 185979,
+              "errors": 0,
+              "p50_us": 10716,
+              "p99_us": 18584,
+              "seconds": 2.533,
+              "client": "node",
+              "raw": "protocol=wss requests=471163 seconds=2.533 rps=185979 errors=0 p50_us=10716 p99_us=18584 concurrency=256 depth=8 samples=200000 client=node"
+            },
+            {
+              "conns": 256,
+              "rps": 180297,
+              "errors": 0,
+              "p50_us": 11177,
+              "p99_us": 21021,
+              "seconds": 2.534,
+              "client": "node",
+              "raw": "protocol=wss requests=456920 seconds=2.534 rps=180297 errors=0 p50_us=11177 p99_us=21021 concurrency=256 depth=8 samples=200000 client=node"
+            },
+            {
+              "conns": 512,
+              "rps": 146401,
+              "errors": 0,
+              "p50_us": 26850,
+              "p99_us": 45399,
+              "seconds": 2.553,
+              "client": "node",
+              "raw": "protocol=wss requests=373832 seconds=2.553 rps=146401 errors=0 p50_us=26850 p99_us=45399 concurrency=512 depth=8 samples=200000 client=node"
+            },
+            {
+              "conns": 512,
+              "rps": 149029,
+              "errors": 0,
+              "p50_us": 26077,
+              "p99_us": 46786,
+              "seconds": 2.556,
+              "client": "node",
+              "raw": "protocol=wss requests=380984 seconds=2.556 rps=149029 errors=0 p50_us=26077 p99_us=46786 concurrency=512 depth=8 samples=200000 client=node"
+            }
+          ]
+        },
+        "bun": {
+          "supported": true,
+          "rps": 352805,
+          "errors": 0,
+          "conns": 64,
+          "p50_us": 1385,
+          "p99_us": 2861,
+          "client": "node",
+          "cells": [
+            {
+              "conns": 64,
+              "rps": 352805,
+              "errors": 0,
+              "p50_us": 1385,
+              "p99_us": 2861,
+              "seconds": 2.51,
+              "client": "node",
+              "raw": "protocol=wss requests=885392 seconds=2.510 rps=352805 errors=0 p50_us=1385 p99_us=2861 concurrency=64 depth=8 samples=200000 client=node"
+            },
+            {
+              "conns": 64,
+              "rps": 349833,
+              "errors": 0,
+              "p50_us": 1364,
+              "p99_us": 2845,
+              "seconds": 2.511,
+              "client": "node",
+              "raw": "protocol=wss requests=878398 seconds=2.511 rps=349833 errors=0 p50_us=1364 p99_us=2845 concurrency=64 depth=8 samples=200000 client=node"
+            },
+            {
+              "conns": 256,
+              "rps": 305016,
+              "errors": 0,
+              "p50_us": 6124,
+              "p99_us": 13228,
+              "seconds": 2.537,
+              "client": "node",
+              "raw": "protocol=wss requests=773673 seconds=2.537 rps=305016 errors=0 p50_us=6124 p99_us=13228 concurrency=256 depth=8 samples=200000 client=node"
+            },
+            {
+              "conns": 256,
+              "rps": 306508,
+              "errors": 0,
+              "p50_us": 5937,
+              "p99_us": 14655,
+              "seconds": 2.535,
+              "client": "node",
+              "raw": "protocol=wss requests=777082 seconds=2.535 rps=306508 errors=0 p50_us=5937 p99_us=14655 concurrency=256 depth=8 samples=200000 client=node"
+            },
+            {
+              "conns": 512,
+              "rps": 230388,
+              "errors": 0,
+              "p50_us": 14982,
+              "p99_us": 25632,
+              "seconds": 2.558,
+              "client": "node",
+              "raw": "protocol=wss requests=589320 seconds=2.558 rps=230388 errors=0 p50_us=14982 p99_us=25632 concurrency=512 depth=8 samples=200000 client=node"
+            },
+            {
+              "conns": 512,
+              "rps": 221238,
+              "errors": 0,
+              "p50_us": 14776,
+              "p99_us": 28841,
+              "seconds": 2.557,
+              "client": "node",
+              "raw": "protocol=wss requests=565682 seconds=2.557 rps=221238 errors=0 p50_us=14776 p99_us=28841 concurrency=512 depth=8 samples=200000 client=node"
+            }
+          ]
+        },
+        "node": {
+          "supported": true,
+          "rps": 324341,
+          "errors": 0,
+          "conns": 64,
+          "p50_us": 1463,
+          "p99_us": 2430,
+          "client": "node",
+          "cells": [
+            {
+              "conns": 64,
+              "rps": 317550,
+              "errors": 0,
+              "p50_us": 1525,
+              "p99_us": 3302,
+              "seconds": 2.51,
+              "client": "node",
+              "raw": "protocol=wss requests=797049 seconds=2.510 rps=317550 errors=0 p50_us=1525 p99_us=3302 concurrency=64 depth=8 samples=200000 client=node"
+            },
+            {
+              "conns": 64,
+              "rps": 324341,
+              "errors": 0,
+              "p50_us": 1463,
+              "p99_us": 2430,
+              "seconds": 2.511,
+              "client": "node",
+              "raw": "protocol=wss requests=814474 seconds=2.511 rps=324341 errors=0 p50_us=1463 p99_us=2430 concurrency=64 depth=8 samples=200000 client=node"
+            },
+            {
+              "conns": 256,
+              "rps": 272460,
+              "errors": 0,
+              "p50_us": 6585,
+              "p99_us": 13559,
+              "seconds": 2.534,
+              "client": "node",
+              "raw": "protocol=wss requests=690344 seconds=2.534 rps=272460 errors=0 p50_us=6585 p99_us=13559 concurrency=256 depth=8 samples=200000 client=node"
+            },
+            {
+              "conns": 256,
+              "rps": 276569,
+              "errors": 0,
+              "p50_us": 6884,
+              "p99_us": 15883,
+              "seconds": 2.534,
+              "client": "node",
+              "raw": "protocol=wss requests=700691 seconds=2.534 rps=276569 errors=0 p50_us=6884 p99_us=15883 concurrency=256 depth=8 samples=200000 client=node"
+            },
+            {
+              "conns": 512,
+              "rps": 230968,
+              "errors": 0,
+              "p50_us": 14632,
+              "p99_us": 67708,
+              "seconds": 2.556,
+              "client": "node",
+              "raw": "protocol=wss requests=590387 seconds=2.556 rps=230968 errors=0 p50_us=14632 p99_us=67708 concurrency=512 depth=8 samples=200000 client=node"
+            },
+            {
+              "conns": 512,
+              "rps": 238981,
+              "errors": 0,
+              "p50_us": 15064,
+              "p99_us": 43912,
+              "seconds": 2.554,
+              "client": "node",
+              "raw": "protocol=wss requests=610263 seconds=2.554 rps=238981 errors=0 p50_us=15064 p99_us=43912 concurrency=512 depth=8 samples=200000 client=node"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

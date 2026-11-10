@@ -1,0 +1,20 @@
+[package]
+name = "rt-net"
+description = "jsrex networking: HTTP/1.1 server, fetch, Web APIs, SSE bridge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# The facade over the split `rt-net-common`, `rt-net-client` and `rt-net-server`
+# crates. It owns the frozen `op_net_*` namespace and re-exports the union so
+# existing `rt_net::…` paths keep resolving.
+[dependencies]
+rt-net-common.workspace = true
+rt-net-client.workspace = true
+rt-net-server.workspace = true
+rt-ring.workspace = true
+rt-signals.workspace = true
+
+[dev-dependencies]
+rt-net-client = { workspace = true, features = ["test-hooks"] }
+tokio = { version = "=1.53.3", default-features = false, features = ["rt", "net", "time", "io-util", "macros"] }

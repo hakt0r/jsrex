@@ -1,0 +1,16 @@
+[package]
+name = "rt-dev"
+description = "Local development certificates and ACME CSRs as a runtime capability"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+# This crate is an API layer: plain Rust, no `deno_core`. `rcgen` is the same
+# exact pin `rt-core` used for the development certificate path.
+[dependencies]
+rt-plugin.workspace = true
+rcgen = "=0.14.10"
+serde_json = "=1.0.154"

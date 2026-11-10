@@ -1,0 +1,18 @@
+[package]
+name = "rt-ring"
+description = "jsrex io_uring reactor: one ring per runtime thread"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# Track B, Day 1. Exact pins, mirroring the workspace pins in the root
+# `Cargo.toml` and `contracts.md` §5. `tokio` is used only for `AsyncFd` around
+# the raw ring fd so an external event loop can await ring readiness.
+#
+# This crate is a BASE layer: it has NO internal (rt-*) dependencies.
+[dependencies]
+io-uring = "=0.7.15"
+tokio = { version = "=1.53.3", default-features = false, features = ["rt", "net", "io-util", "time", "sync", "macros"] }
+# Already a transitive dependency of `io-uring`; taken directly for `errno`
+# constants and `sockaddr`/`statx`/`openat` flag values used by the op builders.
+libc = "=0.2.190"

@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 460" width="880" height="460" role="img" aria-label="Release binary size: V8 versus QuickJS">
+  <rect width="100%" height="100%" fill="#0b0d10"/>
+  <rect x="1" y="1" width="878" height="458" fill="#0f1319" stroke="#1d232c" rx="16"/>
+  <text x="36" y="52" fill="#f3f5f8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="27" font-weight="700">One codebase, two engines</text>
+  <text x="36" y="78" fill="#8b95a5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5">stripped release binary · same ops, same JavaScript · symbol bytes by crate</text>
+
+  <text x="36" y="112" fill="#ffa26b" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="700">V8</text>
+  <text x="74" y="112" fill="#c9d1dc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">67.7 MiB</text>
+  <text x="196" y="112" fill="#697383" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">186.7 MiB on disk</text>
+
+  <text x="336" y="112" fill="#5eead4" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="700">QuickJS</text>
+  <text x="400" y="112" fill="#c9d1dc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">27.0 MiB</text>
+  <text x="486" y="112" fill="#697383" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">130.6 MiB on disk</text>
+
+  <text x="636" y="112" fill="#7ee787" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="700">−40.8 MiB</text>
+  <text x="722" y="112" fill="#7ee787" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">−60.2% stripped</text>
+
+  <rect x="176" y="134" width="11" height="11" rx="2" fill="#ffa26b" fill-opacity="0.9"/>
+  <text x="194" y="144" fill="#8b95a5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">V8</text>
+  <rect x="234" y="134" width="11" height="11" rx="2" fill="#5eead4" fill-opacity="0.9"/>
+  <text x="252" y="144" fill="#8b95a5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">QuickJS</text>
+
+  <text x="162" y="188" text-anchor="end" fill="#aeb7c4" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">v8</text>
+<rect x="176" y="176" width="372.0" height="10" rx="3" fill="#ffa26b" fill-opacity="0.9"/>
+<text x="558.0" y="185" fill="#8b95a5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">19.9 MiB</text>
+<rect x="176" y="189" width="11.2" height="10" rx="3" fill="#5eead4" fill-opacity="0.9"/>
+<text x="197.2" y="198" fill="#8b95a5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">0.60 MiB</text>
+<text x="162" y="214" text-anchor="end" fill="#aeb7c4" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">icu</text>
+<rect x="176" y="202" width="221.5" height="10" rx="3" fill="#ffa26b" fill-opacity="0.9"/>
+<text x="407.5" y="211" fill="#8b95a5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">11.8 MiB</text>
+<rect x="176" y="215" width="1.7" height="10" rx="3" fill="#5eead4" fill-opacity="0.9"/>
+<text x="187.7" y="224" fill="#8b95a5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">0.09 MiB</text>
+<text x="162" y="240" text-anchor="end" fill="#aeb7c4" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">quickjs</text>
+<rect x="176" y="228" width="1.2" height="10" rx="3" fill="#ffa26b" fill-opacity="0.9"/>
+<text x="186.0" y="237" fill="#8b95a5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">—</text>
+<rect x="176" y="241" width="14.1" height="10" rx="3" fill="#5eead4" fill-opacity="0.9"/>
+<text x="200.1" y="250" fill="#8b95a5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">0.75 MiB</text>
+<text x="162" y="266" text-anchor="end" fill="#aeb7c4" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">other</text>
+<rect x="176" y="254" width="136.3" height="10" rx="3" fill="#ffa26b" fill-opacity="0.9"/>
+<text x="322.3" y="263" fill="#8b95a5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">7.3 MiB</text>
+<rect x="176" y="267" width="39.3" height="10" rx="3" fill="#5eead4" fill-opacity="0.9"/>
+<text x="225.3" y="276" fill="#8b95a5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">2.1 MiB</text>
+<text x="162" y="292" text-anchor="end" fill="#aeb7c4" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">oxc</text>
+<rect x="176" y="280" width="31.1" height="10" rx="3" fill="#ffa26b" fill-opacity="0.9"/>
+<text x="217.1" y="289" fill="#8b95a5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">1.7 MiB</text>
+<rect x="176" y="293" width="31.1" height="10" rx="3" fill="#5eead4" fill-opacity="0.9"/>
+<text x="217.1" y="302" fill="#8b95a5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">1.7 MiB</text>
+<text x="162" y="318" text-anchor="end" fill="#aeb7c4" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">aws-lc</text>
+<rect x="176" y="306" width="27.1" height="10" rx="3" fill="#ffa26b" fill-opacity="0.9"/>
+<text x="213.1" y="315" fill="#8b95a5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">1.4 MiB</text>
+<rect x="176" y="319" width="27.1" height="10" rx="3" fill="#5eead4" fill-opacity="0.9"/>
+<text x="213.1" y="328" fill="#8b95a5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">1.4 MiB</text>
+<text x="162" y="344" text-anchor="end" fill="#aeb7c4" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">rt_core</text>
+<rect x="176" y="332" width="26.6" height="10" rx="3" fill="#ffa26b" fill-opacity="0.9"/>
+<text x="212.6" y="341" fill="#8b95a5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">1.4 MiB</text>
+<rect x="176" y="345" width="26.7" height="10" rx="3" fill="#5eead4" fill-opacity="0.9"/>
+<text x="212.7" y="354" fill="#8b95a5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">1.4 MiB</text>
+<text x="162" y="370" text-anchor="end" fill="#aeb7c4" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">deno_core</text>
+<rect x="176" y="358" width="13.9" height="10" rx="3" fill="#ffa26b" fill-opacity="0.9"/>
+<text x="199.9" y="367" fill="#8b95a5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">0.74 MiB</text>
+<rect x="176" y="371" width="15.0" height="10" rx="3" fill="#5eead4" fill-opacity="0.9"/>
+<text x="201.0" y="380" fill="#8b95a5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">0.80 MiB</text>
+
+  <line x1="596" y1="168" x2="596" y2="350" stroke="#1d232c"/>
+  <text x="620" y="180" fill="#8b95a5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="600">TOTALS</text>
+  <text x="746" y="180" text-anchor="end" fill="#ffa26b" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="600">V8</text>
+  <text x="824" y="180" text-anchor="end" fill="#5eead4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="600">QuickJS</text>
+  <text x="620" y="198" fill="#8b95a5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">stripped</text>
+    <text x="746" y="198" text-anchor="end" fill="#e8cbb8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">67.7 MiB</text>
+    <text x="824" y="198" text-anchor="end" fill="#9ce8dc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">27.0 MiB</text>
+<text x="620" y="220" fill="#8b95a5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">on disk</text>
+    <text x="746" y="220" text-anchor="end" fill="#e8cbb8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">186.7 MiB</text>
+    <text x="824" y="220" text-anchor="end" fill="#9ce8dc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">130.6 MiB</text>
+<text x="620" y="242" fill="#8b95a5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">engine</text>
+    <text x="746" y="242" text-anchor="end" fill="#e8cbb8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">31.7 MiB</text>
+    <text x="824" y="242" text-anchor="end" fill="#9ce8dc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">1.4 MiB</text>
+<text x="620" y="264" fill="#8b95a5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">engine/str</text>
+    <text x="746" y="264" text-anchor="end" fill="#e8cbb8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">46.8%</text>
+    <text x="824" y="264" text-anchor="end" fill="#9ce8dc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">5.3%</text>
+<text x="620" y="286" fill="#8b95a5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">engine/sym</text>
+    <text x="746" y="286" text-anchor="end" fill="#e8cbb8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">51.9%</text>
+    <text x="824" y="286" text-anchor="end" fill="#9ce8dc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">6.7%</text>
+<text x="620" y="308" fill="#8b95a5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">.text</text>
+    <text x="746" y="308" text-anchor="end" fill="#e8cbb8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">43.2 MiB</text>
+    <text x="824" y="308" text-anchor="end" fill="#9ce8dc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">18.1 MiB</text>
+<text x="620" y="330" fill="#8b95a5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">.rodata</text>
+    <text x="746" y="330" text-anchor="end" fill="#e8cbb8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">15.8 MiB</text>
+    <text x="824" y="330" text-anchor="end" fill="#9ce8dc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">4.9 MiB</text>
+
+  <text x="36" y="404" fill="#8b95a5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">engine 31.7 MiB → 1.4 MiB · everything else 36.1 MiB → 25.5 MiB · 56.2 MiB less on disk</text>
+  <text x="36" y="428" fill="#697383" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11">commit 173e01d1 · same source tree, two engine backends · symbol attribution is approximate</text>
+</svg>

@@ -1,0 +1,15 @@
+{
+  "date": "2026-10-17",
+  "governor": "performance",
+  "machine": "Ryzen 9 9950X3D · 32 threads · Linux 7.2.8",
+  "method": "rt-bench (io_uring client) · 1 server core · 8 client threads · 4s · keep-alive · 0 errors",
+  "depths": {
+    "1": { "jsrex": 253385, "deno": 237941, "node": 134800, "bun": 349320 },
+    "8": { "jsrex": 1092043, "deno": 304630, "node": 162234, "bun": 423065 },
+    "16": { "jsrex": 1429104, "deno": 307419, "node": 164842, "bun": 270399 }
+  },
+  "repeat": {
+    "8": { "reps": 5, "min": 1080427, "median": 1091692, "max": 1110093 },
+    "16": { "reps": 5, "min": 1412157, "median": 1438182, "max": 1462558 }
+  }
+}

@@ -1,0 +1,15 @@
+[package]
+name = "rt-ui-webview"
+description = "jsrex WebKitGTK webview host, shipped as the rt:ui/webview module"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+rt-plugin.workspace = true
+rt-ui = { path = "../rt-ui", features = ["webview"] }
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"

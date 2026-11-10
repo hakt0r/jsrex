@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 856" width="1000" height="856" role="img" aria-label="p99 latency — where the tail is decided">
+  <rect width="100%" height="100%" fill="#0b0d10"/>
+  <rect x="1" y="1" width="998" height="854" fill="#0f1319" stroke="#1d232c" rx="16"/>
+  <text x="36" y="56" fill="#f3f5f8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="27" font-weight="700">p99 latency — where the tail is decided</text>
+  <text x="36" y="83" fill="#8b95a5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14">same runs as the throughput cell; lower is better</text>
+  
+        <text x="36" y="140" fill="#f3f5f8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700">12B GET</text>
+        <text x="36" y="159" fill="#8b95a5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">64 conns/proc · hello</text>
+        
+            <text x="218" y="176" text-anchor="end" fill="#ff7a3d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">jsrex</text>
+            <rect x="232" y="162" width="440.3" height="20" rx="4" fill="#ff7a3d" fill-opacity="0.42"/>
+            <text x="682.3" y="176" fill="#b6bfcc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">305 µs</text>
+            <text x="218" y="205" text-anchor="end" fill="#a78bfa" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Bun</text>
+            <rect x="232" y="191" width="664.0" height="20" rx="4" fill="#a78bfa" fill-opacity="0.42"/>
+            <text x="906.0" y="205" fill="#b6bfcc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">460 µs</text>
+            <text x="218" y="234" text-anchor="end" fill="#e5e7eb" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700">Deno</text>
+            <rect x="232" y="220" width="437.4" height="20" rx="4" fill="#e5e7eb" fill-opacity="0.95"/>
+            <text x="679.4" y="234" fill="#f3f5f8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">303 µs</text>
+            <text x="218" y="263" text-anchor="end" fill="#7c8798" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Node</text>
+            <rect x="232" y="249" width="513.9" height="20" rx="4" fill="#7c8798" fill-opacity="0.42"/>
+            <text x="755.9" y="263" fill="#b6bfcc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">356 µs</text>
+        <text x="36" y="308" fill="#f3f5f8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700">1MiB GET</text>
+        <text x="36" y="327" fill="#8b95a5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">32 conns/proc · file</text>
+        
+            <text x="218" y="344" text-anchor="end" fill="#ff7a3d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700">jsrex</text>
+            <rect x="232" y="330" width="332.5" height="20" rx="4" fill="#ff7a3d" fill-opacity="0.95"/>
+            <text x="574.5" y="344" fill="#f3f5f8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">10.0 ms</text>
+            <text x="218" y="373" text-anchor="end" fill="#a78bfa" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Bun</text>
+            <rect x="232" y="359" width="385.4" height="20" rx="4" fill="#a78bfa" fill-opacity="0.42"/>
+            <text x="627.4" y="373" fill="#b6bfcc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">11.6 ms</text>
+            <text x="218" y="402" text-anchor="end" fill="#e5e7eb" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Deno</text>
+            <rect x="232" y="388" width="664.0" height="20" rx="4" fill="#e5e7eb" fill-opacity="0.42"/>
+            <text x="906.0" y="402" fill="#b6bfcc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">20.0 ms</text>
+            <text x="218" y="431" text-anchor="end" fill="#7c8798" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Node</text>
+            <rect x="232" y="417" width="661.1" height="20" rx="4" fill="#7c8798" fill-opacity="0.42"/>
+            <text x="903.1" y="431" fill="#b6bfcc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">19.9 ms</text>
+        <text x="36" y="476" fill="#f3f5f8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700">64KiB POST</text>
+        <text x="36" y="495" fill="#8b95a5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">32 conns/proc · echo</text>
+        
+            <text x="218" y="512" text-anchor="end" fill="#ff7a3d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700">jsrex</text>
+            <rect x="232" y="498" width="177.3" height="20" rx="4" fill="#ff7a3d" fill-opacity="0.95"/>
+            <text x="419.3" y="512" fill="#f3f5f8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">626 µs</text>
+            <text x="218" y="541" text-anchor="end" fill="#a78bfa" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Bun</text>
+            <rect x="232" y="527" width="371.7" height="20" rx="4" fill="#a78bfa" fill-opacity="0.42"/>
+            <text x="613.7" y="541" fill="#b6bfcc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">1.3 ms</text>
+            <text x="218" y="570" text-anchor="end" fill="#e5e7eb" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Deno</text>
+            <rect x="232" y="556" width="664.0" height="20" rx="4" fill="#e5e7eb" fill-opacity="0.42"/>
+            <text x="906.0" y="570" fill="#b6bfcc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">2.3 ms</text>
+            <text x="218" y="599" text-anchor="end" fill="#7c8798" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Node</text>
+            <rect x="232" y="585" width="349.6" height="20" rx="4" fill="#7c8798" fill-opacity="0.42"/>
+            <text x="591.6" y="599" fill="#b6bfcc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">1.2 ms</text>
+        <text x="36" y="644" fill="#f3f5f8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700">1MiB POST</text>
+        <text x="36" y="663" fill="#8b95a5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">16 conns/proc · echo</text>
+        
+            <text x="218" y="680" text-anchor="end" fill="#ff7a3d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">jsrex</text>
+            <rect x="232" y="666" width="342.3" height="20" rx="4" fill="#ff7a3d" fill-opacity="0.42"/>
+            <text x="584.3" y="680" fill="#b6bfcc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">10.8 ms</text>
+            <text x="218" y="709" text-anchor="end" fill="#a78bfa" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Bun</text>
+            <rect x="232" y="695" width="377.0" height="20" rx="4" fill="#a78bfa" fill-opacity="0.42"/>
+            <text x="619.0" y="709" fill="#b6bfcc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">11.9 ms</text>
+            <text x="218" y="738" text-anchor="end" fill="#e5e7eb" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Deno</text>
+            <rect x="232" y="724" width="664.0" height="20" rx="4" fill="#e5e7eb" fill-opacity="0.42"/>
+            <text x="906.0" y="738" fill="#b6bfcc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">21.0 ms</text>
+            <text x="218" y="767" text-anchor="end" fill="#7c8798" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700">Node</text>
+            <rect x="232" y="753" width="318.8" height="20" rx="4" fill="#7c8798" fill-opacity="0.95"/>
+            <text x="560.8" y="767" fill="#f3f5f8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">10.1 ms</text>
+  
+  <text x="36" y="830" fill="#697383" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">Shorter is better; bars are scaled per cell, absolute values are printed at the end. 32 threads · Ryzen 9 9950X3D · 2026-10-26 · 16 server procs × 2 clients × 8 threads · 3 reps, best.</text>
+</svg>

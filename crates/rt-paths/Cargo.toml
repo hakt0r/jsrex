@@ -1,0 +1,15 @@
+[package]
+name = "rt-paths"
+description = "jsrex config and state roots: the only two directories the runtime resolves"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# The only two jsrex-specific environment variables live here. Everything else
+# is derived from these roots or read from `<config>/config.json`. `libc`
+# supplies `geteuid` so a system service resolves `/etc` and `/var/lib` without
+# a HOME; `serde_json` reads the config file with the same pinned version the
+# workspace already uses.
+[dependencies]
+serde_json = "=1.0.154"
+libc = "=0.2.190"

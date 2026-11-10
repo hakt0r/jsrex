@@ -1,0 +1,9 @@
+# Engine tests boot one V8 isolate each; beyond a handful of concurrent runtimes
+# the reactor starves the sockets and streaming tests truncate. `scripts/test.py`
+# sets its own `--test-threads`, so a plain `cargo test` is the only consumer.
+#
+# No rustflags on purpose: a flag here is part of every crate's fingerprint, so it
+# turns the next release build into a from-scratch LTO rebuild of the whole graph.
+# Dev speed comes from the profiles in `Cargo.toml` instead.
+[env]
+RUST_TEST_THREADS = { value = "8", force = false }

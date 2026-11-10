@@ -1,0 +1,11 @@
+$TTL 300
+. example.com:ns1.example.com:hostmaster.example.com:1:3600:600:86400:60
+& example.com:ns1.example.com
+= ns1.example.com:192.0.2.53
+6 ns1.example.com:2001:db8::53
+= www.example.com:192.0.2.80
+6 www.example.com:2001:db8::80
+C alias.example.com:www.example.com
+@ example.com:mail.example.com:10
+' example.com:"v=spf1 -all"
+S _https._tcp.example.com:www.example.com:443:0:5

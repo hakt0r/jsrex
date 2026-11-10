@@ -1,0 +1,120 @@
+# jsrex — reactive JavaScript runtime.
+# Cargo workspace root. Version pins live in [workspace.dependencies] and are
+# the single source of truth for the frozen engine/reactor contracts.
+# See contracts.md.
+
+[workspace]
+resolver = "2"
+members = [
+    "crates/rt-bless",
+    "crates/rt-core",
+    "crates/rt-paths",
+    "crates/rt-plugin",
+    "crates/rt-ring",
+    "crates/rt-signals",
+    "crates/rt-bus",
+    "crates/rt-cells",
+    "crates/rt-net",
+    "crates/rt-net-common",
+    "crates/rt-net-client",
+    "crates/rt-net-server",
+    "crates/rt-http",
+    "crates/rt-http-common",
+    "crates/rt-http-client",
+    "crates/rt-http-server",
+    "crates/rt-quic",
+    "crates/rt-stun",
+    "crates/rt-io",
+    "crates/rt-secrets",
+    "crates/rt-os",
+    "crates/rt-async",
+    "crates/rt-audio",
+    "crates/rt-gpu",
+    "crates/rt-workers",
+    "crates/rt-ffi",
+    "crates/rt-auth",
+    "crates/rt-systemd",
+    "crates/rt-fcgi",
+    "crates/rt-tokenize",
+    "crates/rt-ui",
+    "crates/rt-ui-webview",
+    "crates/rt-gpui",
+    "crates/rt-web",
+    "crates/rt-dev",
+    "crates/rt-plugin-demo",
+    "crates/rt-cli",
+    "crates/rt-bench",
+]
+# Vendored upstream sources are path dependencies, not workspace members: their
+# own tests reference sibling upstream crates (h3-quinn) we do not vendor.
+exclude = ["vendor/h3"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+
+[workspace.dependencies]
+# --- Track A: engine -------------------------------------------------------
+# Pinned exactly; the engine is behind the `engine` cargo feature (off by
+# default) so the default workspace builds in seconds. deno_core reaches
+# v8 150.4.0 transitively via deno_v8 0.4.0; we do not pin v8 directly.
+#
+# No default features: the JS backend is picked by our own `engine` (V8) or
+# `engine-quickjs` feature, and deno_core's own defaults would force V8 on
+# every downstream crate before we get a say.
+deno_core = { version = "=0.412.0", default-features = false }
+
+# --- Track B: io_uring reactor --------------------------------------------
+# `io-uring` is pinned directly in `rt-ring` (its sole consumer), not here.
+tokio = { version = "=1.53.3", default-features = false, features = ["rt", "net", "io-util", "time"] }
+
+# --- internal crates -------------------------------------------------------
+rt-core = { path = "crates/rt-core" }
+rt-paths = { path = "crates/rt-paths" }
+rt-plugin = { path = "crates/rt-plugin" }
+rt-ring = { path = "crates/rt-ring" }
+rt-signals = { path = "crates/rt-signals" }
+rt-bus = { path = "crates/rt-bus" }
+rt-cells = { path = "crates/rt-cells" }
+rt-net = { path = "crates/rt-net" }
+rt-net-common = { path = "crates/rt-net-common" }
+rt-net-client = { path = "crates/rt-net-client" }
+rt-net-server = { path = "crates/rt-net-server" }
+rt-http = { path = "crates/rt-http" }
+rt-http-common = { path = "crates/rt-http-common" }
+rt-http-client = { path = "crates/rt-http-client" }
+rt-http-server = { path = "crates/rt-http-server" }
+rt-quic = { path = "crates/rt-quic" }
+rt-stun = { path = "crates/rt-stun" }
+rt-io = { path = "crates/rt-io" }
+
+rt-os = { path = "crates/rt-os" }
+rt-async = { path = "crates/rt-async" }
+rt-workers = { path = "crates/rt-workers" }
+rt-dev = { path = "crates/rt-dev" }
+
+# --- Track J: optional native UI ------------------------------------------
+# GPUI is a whole windowing stack (blade/Vulkan, cosmic-text, wayland/x11), so
+# it ships only as the downloadable `rt:gpui` module, never in the core binary.
+gpui = "=0.2.2"
+
+# `gpui_http_client` pulls `xattr 0.2.3`, which predates libc dropping
+# `ENOATTR` on Linux; the vendored copy maps it to `ENODATA` there.
+[patch.crates-io]
+xattr = { path = "vendor/xattr" }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+debug = "line-tables-only"
+strip = "none"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.test]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

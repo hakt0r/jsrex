@@ -1,0 +1,273 @@
+// core/input — pointer position, focus, motion history and keymap queries.
+
+import { CORE, ERROR, EVENT, EVENT_MASK, FOCUS, NOTIFY_DETAIL, NOTIFY_MODE } from '../protocol/opcodes.js'
+import { focus_event } from '../protocol/events.js'
+import { deliver_masked } from '../events.js'
+import { deliver_xi_focus } from '../ext/xinput-events.js'
+import { absolute_position, child_at, is_viewable, root_of } from '../windows.js'
+
+const REVERT = Object.freeze({ None: 0, PointerRoot: 1, Parent: 2 })
+
+const input = (state) => state.hooks.input
+
+const query_pointer = (ctx) => {
+  const { state } = ctx
+  const id = ctx.req.r.u32()
+  const window = ctx.res(id, 'window')
+  if (window === null) return ctx.error(ERROR.Window, id)
+  const root = root_of(state, window)
+  const pointer = state.input.pointer
+  const origin = absolute_position(state, window)
+  const winX = pointer.x - origin.x
+  const winY = pointer.y - origin.y
+  return ctx.reply(1, (w) => {
+    w.u32(root?.id ?? 0).u32(child_at(state, window, winX, winY))
+    w.i16(pointer.x).i16(pointer.y).i16(winX).i16(winY)
+    w.u16(input(state).state_mask(state)).pad(2)
+  })
+}
+
+const get_motion_events = (ctx) => {
+  const { state } = ctx
+  const r = ctx.req.r
+  const id = r.u32()
+  const start = r.u32()
+  const stop = r.u32()
+  if (ctx.res(id, 'window') === null) return ctx.error(ERROR.Window, id)
+  const history = state.motionHistory ?? []
+  const events = history.filter((event) => event.time >= start && event.time <= stop)
+  return ctx.reply(0, (w) => {
+    w.u32(events.length).pad(20)
+    for (const event of events) w.u32(event.time).i16(event.x).i16(event.y)
+  })
+}
+
+const translate_coordinates = (ctx) => {
+  const { state } = ctx
+  const r = ctx.req.r
+  const srcId = r.u32()
+  const dstId = r.u32()
+  const srcX = r.i16()
+  const srcY = r.i16()
+  const src = ctx.res(srcId, 'window')
+  if (src === null) return ctx.error(ERROR.Window, srcId)
+  const dst = ctx.res(dstId, 'window')
+  if (dst === null) return ctx.error(ERROR.Window, dstId)
+  const from = absolute_position(state, src)
+  const to = absolute_position(state, dst)
+  const x = from.x + srcX - to.x
+  const y = from.y + srcY - to.y
+  return ctx.reply(1, (w) => {
+    w.u32(child_at(state, dst, x, y)).i16(x).i16(y)
+  })
+}
+
+const warp_pointer = (ctx) => {
+  const { state } = ctx
+  const r = ctx.req.r
+  const srcId = r.u32()
+  const dstId = r.u32()
+  r.i16()
+  r.i16()
+  r.u16()
+  r.u16()
+  const dstX = r.i16()
+  const dstY = r.i16()
+  if (srcId !== 0 && ctx.res(srcId, 'window') === null) return ctx.error(ERROR.Window, srcId)
+  if (dstId === 0) {
+    input(state).warp(state, dstX, dstY)
+    return null
+  }
+  const dst = ctx.res(dstId, 'window')
+  if (dst === null) return ctx.error(ERROR.Window, dstId)
+  const origin = absolute_position(state, dst)
+  input(state).warp(state, origin.x + dstX, origin.y + dstY)
+  return null
+}
+
+const focus_record = (state, id) => {
+  if (id === FOCUS.None || id === FOCUS.PointerRoot) return null
+  const record = state.resources.get(id)
+  return record?.type === 'window' ? record : null
+}
+
+const parent_of = (state, window) =>
+  window === null || window === undefined || window.parent === 0 ? null : state.resources.get(window.parent) ?? null
+
+const is_ancestor = (state, ancestor, window) => {
+  for (let current = parent_of(state, window); current !== null; current = parent_of(state, current)) {
+    if (current === ancestor) return true
+  }
+  return false
+}
+
+const between_up = (state, child, ancestor) => {
+  const path = []
+  for (let current = parent_of(state, child); current !== null && current !== ancestor; current = parent_of(state, current)) {
+    path.push(current)
+  }
+  return path
+}
+
+const between_down = (state, ancestor, child) => between_up(state, child, ancestor).reverse()
+
+const common_ancestor = (state, left, right) => {
+  const ancestors = new Set()
+  for (let current = left; current !== null; current = parent_of(state, current)) ancestors.add(current)
+  for (let current = right; current !== null; current = parent_of(state, current)) {
+    if (ancestors.has(current)) return current
+  }
+  return null
+}
+
+const window_change = (state, from, to) => {
+  const plan = []
+  const add = (window, type, detail) => plan.push({ window, type, detail })
+  if (is_ancestor(state, to, from)) {
+    add(from, EVENT.FocusOut, NOTIFY_DETAIL.Ancestor)
+    for (const window of between_up(state, from, to)) add(window, EVENT.FocusOut, NOTIFY_DETAIL.Virtual)
+    add(to, EVENT.FocusIn, NOTIFY_DETAIL.Inferior)
+  } else if (is_ancestor(state, from, to)) {
+    add(from, EVENT.FocusOut, NOTIFY_DETAIL.Inferior)
+    for (const window of between_down(state, from, to)) add(window, EVENT.FocusIn, NOTIFY_DETAIL.Virtual)
+    add(to, EVENT.FocusIn, NOTIFY_DETAIL.Ancestor)
+  } else {
+    const common = common_ancestor(state, from, to)
+    add(from, EVENT.FocusOut, NOTIFY_DETAIL.Nonlinear)
+    for (const window of between_up(state, from, common)) add(window, EVENT.FocusOut, NOTIFY_DETAIL.NonlinearVirtual)
+    for (const window of between_down(state, common, to)) add(window, EVENT.FocusIn, NOTIFY_DETAIL.NonlinearVirtual)
+    add(to, EVENT.FocusIn, NOTIFY_DETAIL.Nonlinear)
+  }
+  return plan
+}
+
+const root_change = (state, from, to, root) => {
+  const plan = []
+  const add = (window, type, detail) => plan.push({ window, type, detail })
+  if (focus_record(state, from) === null) {
+    add(root, EVENT.FocusOut, from === FOCUS.None ? NOTIFY_DETAIL.None : NOTIFY_DETAIL.PointerRoot)
+    if (focus_record(state, to) === null) {
+      add(root, EVENT.FocusIn, to === FOCUS.None ? NOTIFY_DETAIL.None : NOTIFY_DETAIL.PointerRoot)
+      return plan
+    }
+    const target = focus_record(state, to)
+    if (target !== root) {
+      add(root, EVENT.FocusIn, NOTIFY_DETAIL.NonlinearVirtual)
+      for (const window of between_down(state, root, target)) add(window, EVENT.FocusIn, NOTIFY_DETAIL.NonlinearVirtual)
+    }
+    add(target, EVENT.FocusIn, NOTIFY_DETAIL.Nonlinear)
+    return plan
+  }
+  const source = focus_record(state, from)
+  add(source, EVENT.FocusOut, NOTIFY_DETAIL.Nonlinear)
+  for (const window of between_up(state, source, null)) add(window, EVENT.FocusOut, NOTIFY_DETAIL.NonlinearVirtual)
+  add(root, EVENT.FocusIn, to === FOCUS.None ? NOTIFY_DETAIL.None : NOTIFY_DETAIL.PointerRoot)
+  return plan
+}
+
+const normalise = (state, id) => {
+  if (id === FOCUS.None || id === FOCUS.PointerRoot) return id
+  return focus_record(state, id) === null ? FOCUS.None : id
+}
+
+const focus_plan = (state, from, to) => {
+  const source = normalise(state, from)
+  const target = normalise(state, to)
+  if (source === target) return []
+  const root = state.resources.get(state.screen.root)
+  if (root === undefined || root === null) return []
+  const sourceWindow = focus_record(state, source)
+  const targetWindow = focus_record(state, target)
+  if (sourceWindow === null || targetWindow === null) return root_change(state, source, target, root)
+  return window_change(state, sourceWindow, targetWindow)
+}
+
+const deliver_plan = (state, plan, mode) => {
+  for (const { window, type, detail } of plan) {
+    deliver_masked(state, window, EVENT_MASK.FocusChange, (client, seq) =>
+      focus_event(type, seq, { detail, event: window.id, mode }, client.little))
+    deliver_xi_focus(state, window, type === EVENT.FocusIn, detail, mode)
+  }
+}
+
+export const notify_focus = (state, from, to, mode = NOTIFY_MODE.Normal) =>
+  deliver_plan(state, focus_plan(state, from, to), mode)
+
+export const notify_focus_in = (state, id, mode = NOTIFY_MODE.Normal) => {
+  const window = focus_record(state, id)
+  if (window !== null) deliver_plan(state, [{ window, type: EVENT.FocusIn, detail: NOTIFY_DETAIL.Nonlinear }], mode)
+}
+
+export const apply_focus = (state, focus, revertTo) => {
+  const previous = state.input.keyboard.focus
+  state.input.keyboard.revertTo = revertTo
+  input(state).set_focus(state, focus, revertTo)
+  notify_focus(state, previous, focus)
+  return null
+}
+
+const viewable_ancestor = (state, window) => {
+  for (let current = parent_of(state, window); current !== null; current = parent_of(state, current)) {
+    if (is_viewable(state, current)) return current
+  }
+  return null
+}
+
+const revert_target = (state, window, revertTo) => {
+  if (revertTo === REVERT.None) return FOCUS.None
+  if (revertTo === REVERT.PointerRoot) return FOCUS.PointerRoot
+  return viewable_ancestor(state, window)?.id ?? FOCUS.None
+}
+
+export const release_focus = (state, window, { force = false } = {}) => {
+  const focus = state.input.keyboard.focus
+  const focused = focus_record(state, focus)
+  if (focused === null) return
+  if (focused !== window && !is_ancestor(state, window, focused)) return
+  if (!force && is_viewable(state, focused)) return
+  const revertTo = state.input.keyboard.revertTo ?? REVERT.None
+  const target = revert_target(state, focused, revertTo)
+  const next = revertTo === REVERT.Parent ? REVERT.None : revertTo
+  state.input.keyboard.revertTo = next
+  input(state).set_focus(state, target, next)
+  notify_focus(state, focus, target)
+}
+
+const set_input_focus = (ctx) => {
+  const revertTo = ctx.req.data
+  const focus = ctx.req.r.u32()
+  ctx.req.r.u32()
+  if (focus !== FOCUS.None && focus !== FOCUS.PointerRoot && ctx.res(focus, 'window') === null)
+    return ctx.error(ERROR.Window, focus)
+  return apply_focus(ctx.state, focus, revertTo)
+}
+
+const get_input_focus = (ctx) => {
+  const keyboard = ctx.state.input.keyboard
+  return ctx.reply(keyboard.revertTo, (w) => w.u32(keyboard.focus))
+}
+
+const query_keymap = (ctx) => {
+  const bits = new Uint8Array(32)
+  for (const code of ctx.state.input.keysDown ?? []) {
+    if (code < 0 || code > 255) continue
+    bits[code >> 3] |= 1 << (code & 7)
+  }
+  return ctx.reply(0, (w) => w.bytes(bits))
+}
+
+const bell = (ctx) => {
+  ctx.state.lastBell = (ctx.req.data << 24) >> 24
+  return null
+}
+
+export const INPUT_HANDLERS = {
+  [CORE.QueryPointer]: query_pointer,
+  [CORE.GetMotionEvents]: get_motion_events,
+  [CORE.TranslateCoordinates]: translate_coordinates,
+  [CORE.WarpPointer]: warp_pointer,
+  [CORE.SetInputFocus]: set_input_focus,
+  [CORE.GetInputFocus]: get_input_focus,
+  [CORE.QueryKeymap]: query_keymap,
+  [CORE.Bell]: bell,
+}

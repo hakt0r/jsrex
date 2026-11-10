@@ -1,0 +1,16 @@
+{
+  "date": "2026-10-20",
+  "machine": "Ryzen 9 9950X3D · 32 threads · Linux 7.2.8",
+  "method": "Node global WebSocket client · 1 server core · 5–6 s · best of 32/64/128/192 conns · depth = messages in flight per connection · 0 errors",
+  "depths": {
+    "ws": {
+      "8": { "jsrex": 212778, "deno": 210940, "bun": 188931, "node": 214431 },
+      "32": { "jsrex": 228997, "deno": 220343, "bun": 206078, "node": 219653 }
+    },
+    "wss": {
+      "8": { "jsrex": 306834, "deno": 201005, "bun": 359944, "node": 322313 },
+      "32": { "jsrex": 627142, "deno": 345293, "bun": 670814, "node": 635889 },
+      "64": { "jsrex": 772828, "deno": 389107, "bun": 805611, "node": 761300 }
+    }
+  }
+}

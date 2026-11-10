@@ -1,0 +1,75 @@
+name: ci
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  workspace:
+    name: engine-free workspace
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        run: rustup show active-toolchain
+      - name: test (engine-free)
+        run: cargo test --workspace --exclude rt-cli -- --test-threads=1
+
+  engine:
+    name: engine (V8)
+    runs-on: ubuntu-24.04
+    # V8 is a cold, very long build: cache CARGO_TARGET_DIR (actions/cache or a
+    # warm self-hosted runner) before expecting this job to be fast.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        run: rustup show active-toolchain
+      - name: rt-core headless
+        run: cargo test -p rt-core --features headless -- --test-threads=1
+      - name: rt-workers engine
+        run: cargo test -p rt-workers --features engine -- --test-threads=1
+      - name: js tests
+        run: cargo run --quiet -p rt-cli -- test 'js/test/**/*.smoke.js' 'js/test/fixtures/runner/*.test.*'
+
+  quickjs:
+    name: engine (QuickJS)
+    runs-on: ubuntu-24.04
+    # The alternate backend: no V8 in the graph, so this job is much cheaper
+    # than the engine one, but it still compiles deno_core.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        run: rustup show active-toolchain
+      - name: rt-core headless-quickjs
+        run: cargo test -p rt-core --features headless-quickjs -- --test-threads=1
+      - name: js tests on quickjs
+        run: cargo run --quiet -p rt-cli --no-default-features --features quickjs -- test 'js/test/**/*.smoke.js' 'js/test/fixtures/runner/*.test.*'
+
+  layout:
+    name: file cap
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: no file over 400 lines
+        run: |
+          violations=$(find crates js -type f \( -name '*.rs' -o -name '*.js' -o -name '*.mjs' \) -print0 | xargs -0 -r wc -l | awk '$1>400 && $2!="total"')
+          if [ -n "$violations" ]; then
+            echo "$violations"
+            exit 1
+          fi
+
+  docs:
+    name: docs
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: api reference and links
+        run: node tasks/docs/check-api.mjs
+
+# Desktop (GTK/WebKitGTK, PipeWire, X11) is not built in CI; verify it manually.

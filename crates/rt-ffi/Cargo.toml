@@ -1,0 +1,26 @@
+[package]
+name = "rt-ffi"
+description = "jsrex FFI via dlopen"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+# Track I, Wave 2. Exact pin, mirroring `contracts.md` §5. `libloading` is a thin,
+# well-audited wrapper around the platform `dlopen`/`dlsym`/`dlclose` pair; we use
+# it as the dlopen foundation and add our own typed-signature marshalling on top.
+#
+# This crate is an API layer: it has NO internal (rt-*) dependencies and does NOT
+# depend on `deno_core`. It exposes a plain-Rust API plus the `op_ffi_*`
+# name constants that `rt-core` registers with the engine.
+[dependencies]
+rt-plugin.workspace = true
+libloading = "=0.9.0"
+serde_json = "=1.0.154"
+
+[dev-dependencies]
+# `libc` gives the integration tests portable `libc.so.6` symbol declarations and
+# `pid_t`. It is already in the workspace lock (via `io-uring`); exact pin per §5.
+libc = "=0.2.190"

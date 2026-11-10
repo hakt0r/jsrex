@@ -1,0 +1,17 @@
+[package]
+name = "rt-net-client"
+description = "jsrex network client: fetch, DNS, connection pool, WebSocket client"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+test-hooks = []
+
+[dependencies]
+rt-net-common.workspace = true
+rt-ring.workspace = true
+rt-signals.workspace = true
+libc = "=0.2.190"
+httparse = "=1.10.1"
+tokio = { version = "=1.53.3", default-features = false, features = ["rt", "net", "io-util", "time"] }

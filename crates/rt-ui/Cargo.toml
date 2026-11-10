@@ -1,0 +1,40 @@
+[package]
+name = "rt-ui"
+description = "jsrex UI: Preact + htm rendering, WebKitGTK webview, packaging"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[features]
+default = []
+# Compiles the `rt:ui` plugin table (SSR + pack). Off by default so the webview
+# module can link this crate as a plain rlib without a second exported table.
+plugin = ["dep:rt-plugin", "dep:serde_json"]
+# The WebKitGTK webview host needs libgtk-3 and WebKitGTK >= 2.40 installed, and
+# pulls in a large binding tree. It stays OFF by default so the crate (and the
+# whole workspace) builds and tests with no GTK system dependency. See
+# `src/webview.rs`.
+webview = ["dep:gtk", "dep:webkit2gtk", "dep:javascriptcore-rs"]
+# The engine build compiles the `deno_core` op bridge in `src/engine.rs` (and,
+# transitively, a JS engine). Off by default. `engine-core` is the backend-free
+# marker; `engine`/`engine-quickjs` pick V8 or QuickJS and are exclusive.
+engine = ["engine-core", "deno_core/v8", "deno_core/v8_use_custom_libcxx"]
+engine-quickjs = ["engine-core", "deno_core/quickjs"]
+engine-core = ["deno_core/reactor-tokio", "dep:deno_core"]
+
+[dependencies]
+rt-plugin = { workspace = true, optional = true }
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = { version = "=1.0.154", optional = true }
+
+# Only pulled in with `--features engine`; pinned exactly (see contracts.md §5).
+deno_core = { workspace = true, optional = true }
+
+# Only pulled in with `--features webview`; pinned exactly (see contracts.md §5).
+gtk = { version = "=0.18.2", optional = true }
+# The tauri-apps fork of the webkit2gtk bindings; 2.x pairs with gtk 0.18.
+webkit2gtk = { version = "=2.0.2", optional = true, features = ["v2_40"] }
+javascriptcore-rs = { version = "=1.1.2", optional = true }

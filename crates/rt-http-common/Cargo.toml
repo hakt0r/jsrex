@@ -1,0 +1,23 @@
+[package]
+name = "rt-http-common"
+description = "Shared HTTP/2 framing and TLS for rt-http"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+rt-paths.workspace = true
+rt-ring.workspace = true
+rt-net.workspace = true
+
+libc = "=0.2.190"
+
+rustls = { version = "=0.23.46", default-features = false, features = ["aws_lc_rs", "ring", "std", "tls12", "logging"] }
+ring = "=0.17.14"
+rustls-pemfile = "=2.2.0"
+webpki-roots = "=1.0.9"
+httlib-hpack = "=0.1.3"
+httlib-huffman = "=0.3.4"
+
+[dev-dependencies]
+rcgen = "=0.14.10"

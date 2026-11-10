@@ -1,0 +1,22 @@
+[package]
+name = "rt-audio"
+description = "Web Audio DSP core and a system audio output backend"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[features]
+default = ["system-audio"]
+# Cross-compiled modules omit the native output backend: linking libpipewire
+# for another architecture would drag the build host's libraries into the
+# artifact, so the DSP graph still runs but no device stream is opened.
+system-audio = ["dep:cpal"]
+
+[dependencies]
+# CPAL's PipeWire host is selected first on Linux; its ALSA host is the
+# built-in fallback, so no `pw-cat`/`paplay` process is ever spawned.
+cpal = { version = "=0.18.2", default-features = false, features = ["pipewire"], optional = true }
+rt-plugin.workspace = true

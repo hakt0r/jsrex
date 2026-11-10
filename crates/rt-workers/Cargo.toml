@@ -1,0 +1,37 @@
+[package]
+name = "rt-workers"
+description = "jsrex workers: worker threads and message passing"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# Track H. ENGINE-FREE in the base build: the default worker body is a plain
+# Rust trait hook (`WorkerBody`), so the thread + channel + trait layer is
+# fully testable without `deno_core`. `rt-core` supplies the module body when
+# the engine is available.
+#
+# `rt-async` gives us `Scope`: worker shutdown is a cascade of scope disposals.
+[features]
+default = []
+# The engine build compiles `deno_core` (and, transitively, a JS engine). It
+# also turns on `rt-core`'s engine so `ModuleBody` can actually run a worker's
+# module. Off by default, matching the rest of the workspace (contracts.md §5).
+#
+# `engine-core` is the backend-free marker the source gates on; `engine` and
+# `engine-quickjs` pick V8 or QuickJS and must not be enabled together.
+engine = ["engine-core", "rt-core/engine", "deno_core/v8"]
+engine-quickjs = ["engine-core", "rt-core/engine-quickjs", "deno_core/quickjs"]
+engine-core = ["dep:deno_core"]
+
+[dependencies]
+rt-core.workspace = true
+rt-signals.workspace = true
+rt-async.workspace = true
+
+# Only pulled in with `--features engine`; pinned exactly, see contracts.md §5.
+deno_core = { workspace = true, optional = true }
+
+[dev-dependencies]
+# The worker/deploy tests stage `rt:` modules beside a runtime, so they use the
+# same manifest and hash checks a release does.
+rt-plugin = { workspace = true, features = ["loader"] }

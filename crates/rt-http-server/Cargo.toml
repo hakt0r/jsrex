@@ -1,0 +1,22 @@
+[package]
+name = "rt-http-server"
+description = "jsrex HTTPS server: h2/h1.1, kTLS, SSE, WebSocket"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+rt-http-common.workspace = true
+rt-ring.workspace = true
+rt-net.workspace = true
+rt-signals.workspace = true
+rt-paths.workspace = true
+
+tokio.workspace = true
+libc = "=0.2.190"
+rustc-hash = "=2.1.3"
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt", "net", "time", "io-util", "macros"] }
+rcgen = "=0.14.10"
+tokio-rustls = { version = "=0.26.6", default-features = false, features = ["ring", "tls12", "logging"] }

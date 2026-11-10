@@ -1,0 +1,202 @@
+// XInputExtension — XI2 device properties, selections and legacy aliases.
+
+import { XINPUT, XINPUT_ERROR } from 'rt:x11/server/protocol/xinput.js'
+import { ERROR } from 'rt:x11/server/protocol/opcodes.js'
+
+const BAD_DEVICE = XINPUT_ERROR.BadDevice
+const bad_device = (ctx, id) => ctx.error(ctx.extension.firstError + BAD_DEVICE, id)
+const LEGACY = Object.freeze({
+  ListDeviceProperties: 36,
+  ChangeDeviceProperty: 37,
+  DeleteDeviceProperty: 38,
+  GetDeviceProperty: 39,
+})
+
+const input_of = (state) => state.hooks.ext?.input ?? {}
+const device_by_id = (state, id) => input_of(state).device_by_id?.(state, id) ?? null
+
+export { LEGACY }
+
+const read_mask = (r) => {
+  const deviceid = r.u16()
+  const length = r.u16()
+  const words = new Uint32Array(length)
+  for (let i = 0; i < length; i++) words[i] = r.u32()
+  return { deviceid, words }
+}
+
+const set_mask = (masks, { deviceid, words }) => {
+  if (words.length === 0) masks.delete(deviceid)
+  else masks.set(deviceid, words)
+}
+
+// XISelectEvents replaces the mask of each listed device, not the client's
+// whole selection: GTK4 selects button events on the master devices and
+// device/hierarchy changes on all devices in two separate requests, and both
+// must survive.
+export const select_events = (ctx, r) => {
+  const window = r.u32()
+  const count = r.u16()
+  r.pad(2)
+  if (count === 0) return ctx.error(ERROR.Value)
+  const selections = ctx.state.xiSelections ?? (ctx.state.xiSelections = new Map())
+  const key = `${ctx.client.id}:${window}`
+  const masks = selections.get(key) ?? new Map()
+  for (let i = 0; i < count; i++) set_mask(masks, read_mask(r))
+  if (masks.size === 0) selections.delete(key)
+  else selections.set(key, masks)
+  return null
+}
+
+const properties_of = (device) => device.properties ?? (device.properties = new Map())
+
+export const list_properties = (ctx, r) => {
+  const deviceid = r.u16()
+  r.pad(2)
+  const device = device_by_id(ctx.state, deviceid)
+  if (device === null) return bad_device(ctx, deviceid)
+  const atoms = [...properties_of(device).keys()]
+  return ctx.reply(XINPUT.XIListProperties, (w) => {
+    w.u16(atoms.length).pad(22)
+    for (const atom of atoms) w.u32(atom)
+  })
+}
+
+const read_change = (r) => {
+  const deviceid = r.u16()
+  const mode = r.u8()
+  const format = r.u8()
+  const property = r.u32()
+  const type = r.u32()
+  const numItems = r.u32()
+  const data = r.take(Math.ceil((numItems * format) / 8))
+  r.align()
+  return { deviceid, mode, format, property, type, data }
+}
+
+export const change_property = (ctx, r) => {
+  const change = read_change(r)
+  const device = device_by_id(ctx.state, change.deviceid)
+  if (device === null) return bad_device(ctx, change.deviceid)
+  store_property(device, change)
+  return null
+}
+
+export const delete_property = (ctx, r) => {
+  const deviceid = r.u16()
+  r.pad(2)
+  const property = r.u32()
+  const device = device_by_id(ctx.state, deviceid)
+  if (device === null) return bad_device(ctx, deviceid)
+  properties_of(device).delete(property)
+  return null
+}
+
+const property_slice = (value, offset, length) => {
+  const data = value?.data ?? new Uint8Array(0)
+  const unit = Math.max(1, (value?.format ?? 8) / 8)
+  const start = Math.min(data.length, offset * unit)
+  const end = length === 0 ? data.length : Math.min(data.length, start + length * unit)
+  return { data, unit, slice: data.subarray(start, end), after: Math.max(0, data.length - end) }
+}
+
+const write_property = (w, value, offset, length) => {
+  const { unit, slice, after } = property_slice(value, offset, length)
+  w.u32(value?.type ?? 0).u32(after).u32(slice.length / unit)
+  w.u8(value?.format ?? 0).u8(0).u16(0).u32(0).u32(0)
+  w.bytes(slice)
+}
+
+const read_query = (r) => {
+  const deviceid = r.u16()
+  r.skip(2)
+  const property = r.u32()
+  r.u32()
+  const offset = r.u32()
+  const length = r.u32()
+  return { deviceid, property, offset, length }
+}
+
+export const get_property = (ctx, r) => {
+  const query = read_query(r)
+  const device = device_by_id(ctx.state, query.deviceid)
+  if (device === null) return bad_device(ctx, query.deviceid)
+  const value = properties_of(device).get(query.property) ?? null
+  return ctx.reply(XINPUT.XIGetProperty, (w) => write_property(w, value, query.offset, query.length))
+}
+
+export const legacy_list_properties = (ctx, r) => {
+  const deviceid = r.u8()
+  r.pad(3)
+  const device = device_by_id(ctx.state, deviceid)
+  if (device === null) return bad_device(ctx, deviceid)
+  const atoms = [...properties_of(device).keys()]
+  return ctx.reply(LEGACY.ListDeviceProperties, (w) => {
+    w.u16(atoms.length).pad(22)
+    for (const atom of atoms) w.u32(atom)
+  })
+}
+
+export const legacy_change_property = (ctx, r) => {
+  const property = r.u32()
+  const type = r.u32()
+  const deviceid = r.u8()
+  const format = r.u8()
+  const mode = r.u8()
+  r.pad(1)
+  const numItems = r.u32()
+  const data = r.take(Math.ceil((numItems * format) / 8))
+  r.align()
+  const device = device_by_id(ctx.state, deviceid)
+  if (device === null) return bad_device(ctx, deviceid)
+  store_property(device, { property, type, format, mode, data })
+  return null
+}
+
+export const legacy_delete_property = (ctx, r) => {
+  const property = r.u32()
+  const deviceid = r.u8()
+  r.pad(3)
+  const device = device_by_id(ctx.state, deviceid)
+  if (device === null) return bad_device(ctx, deviceid)
+  properties_of(device).delete(property)
+  return null
+}
+
+export const legacy_get_property = (ctx, r) => {
+  const property = r.u32()
+  r.u32()
+  const offset = r.u32()
+  const length = r.u32()
+  const deviceid = r.u8()
+  const remove = r.u8()
+  r.pad(2)
+  const device = device_by_id(ctx.state, deviceid)
+  if (device === null) return bad_device(ctx, deviceid)
+  const value = properties_of(device).get(property) ?? null
+  if (remove === 1 && value !== null) properties_of(device).delete(property)
+  return ctx.reply(LEGACY.GetDeviceProperty, (w) => {
+    const { unit, slice, after } = property_slice(value, offset, length)
+    w.u32(value?.type ?? 0).u32(after).u32(slice.length / unit)
+    w.u8(value?.format ?? 0).u8(deviceid).pad(10)
+    w.bytes(slice)
+  })
+}
+
+const store_property = (device, { property, type, format, mode, data }) => {
+  const store = properties_of(device)
+  if (type === 0) store.delete(property)
+  else store.set(property, { type, format, mode, data: new Uint8Array(data) })
+}
+
+export const get_selected_events = (ctx, r) => {
+  const window = r.u32()
+  const masks = (ctx.state.xiSelections ?? new Map()).get(`${ctx.client.id}:${window}`) ?? new Map()
+  return ctx.reply(XINPUT.XIGetSelectedEvents, (w) => {
+    w.u16(masks.size).pad(22)
+    for (const [deviceid, words] of [...masks].sort(([left], [right]) => left - right)) {
+      w.u16(deviceid).u16(words.length)
+      for (const word of words) w.u32(word)
+    }
+  })
+}

@@ -1,0 +1,15 @@
+[package]
+name = "rt-gpui"
+description = "jsrex native UI: a GPUI-backed renderer behind the shared rt:ui widget API"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+rt-plugin.workspace = true
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+gpui.workspace = true

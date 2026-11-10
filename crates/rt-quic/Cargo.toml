@@ -1,0 +1,59 @@
+[package]
+name = "rt-quic"
+description = "jsrex HTTP/3 over the io_uring reactor: quinn-proto + h3, never quinn/tokio-socket"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# Track K. Exact pins, mirroring `contracts.md` §5. This crate owns the
+# `op_quic_*` namespace (contracts.md §2) but is ENGINE-FREE: it never depends on
+# `deno_core`. `rt-core` composes the deno_core extension and registers the ops
+# at integration.
+#
+# ADR-0004: HTTP/3 rides `quinn-proto` — the pure, runtime-free QUIC state
+# machine — driven directly on `rt-ring`'s UDP ops (`RecvMsg`/`SendTo`/`Timeout`),
+# with `h3` on top for framing + QPACK. The full `quinn` crate owns a tokio UDP
+# socket and is deliberately absent; `quinn-proto`/`h3` pull no tokio I/O backend
+# (`h3`'s tokio is `sync`-channels only).
+#
+# ADR-0002: inbound datagrams land in an `rt-ring` arena and are copied once into
+# a `BytesMut` for `quinn-proto`; outbound ciphertext is copied once from
+# `quinn-proto`'s transmit buffer into a transmit arena slot and sent in place.
+[dependencies]
+rt-ring.workspace = true
+rt-signals.workspace = true
+
+# `libc` is pinned in contracts.md §5 (not exposed via `[workspace.dependencies]`),
+# so it is pinned directly here. Used only for `close(2)`; never for I/O (the ring).
+libc = "=0.2.190"
+
+# QUIC state machine. `default-features = false` drops the `bloom` (amplification
+# mitigation) dependency; `rustls-ring` keeps the `ring` crypto provider and
+# `aws-lc-rs` (cmake/C) out of the build.
+quinn-proto = { version = "=0.11.19", default-features = false, features = ["rustls-ring"] }
+# HTTP/3 framing + QPACK. Vendored from h3 0.0.8 (MIT, commit 43745ad8) with
+# its existing dynamic-table Encoder/Decoder wired into the connection and the
+# QPACK encoder/decoder streams; see `vendor/h3/README.md`. We drive its async
+# state machine as a stored future polled once per tick (no executor); the
+# `h3::proto` module (behind the unstable feature) supplies the plain `VarInt`
+# needed to map QUIC stream ids.
+h3 = { path = "../../vendor/h3", features = ["i-implement-a-third-party-backend-and-opt-into-breaking-changes"] }
+# TLS. Matches `rt-http`'s pin exactly; `ring` provider, no `aws-lc-rs`.
+rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+rustls-pemfile = "=2.2.0"
+# Mozilla root CAs for the verifying client (the default trust path). Matches
+# `rt-http`'s pin (`contracts.md` §5).
+webpki-roots = "=1.0.9"
+# `h3`'s and `quinn-proto`'s data types.
+bytes = "=1.12.1"
+http = "=1.5.0"
+# `h3` drives its control/QPACK streams with `tokio::sync` channels; no I/O backend.
+tokio = { workspace = true, features = ["sync"] }
+
+[dev-dependencies]
+# A Tokio runtime context is required by `rt-ring::Reactor::new` (AsyncFd around
+# the ring fd). Tests only.
+tokio = { workspace = true, features = ["rt", "net", "time", "io-util", "macros"] }
+# Self-signed test certificates, generated at test time (never checked in). Uses
+# the same `ring` backend as `rustls` above.
+rcgen = "=0.14.10"

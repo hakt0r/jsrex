@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 892" width="1000" height="892" role="img" aria-label="Protocol throughput by runtime">
+  <rect width="100%" height="100%" fill="#0b0d10"/>
+  <rect x="1" y="1" width="998" height="890" fill="#0f1319" stroke="#1d232c" rx="16"/>
+  <text x="36" y="56" fill="#f3f5f8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="27" font-weight="700">Every protocol, same machine, same client</text>
+  <text x="36" y="83" fill="#8b95a5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14">same external client per protocol · 1 server core · 2500 ms · 2 reps · best of 64/256/512 conns · 0 errors · AMD Ryzen 9 9950X3D 16-Core Processor · 32 threads · Linux 7.2.8-1-siduction-amd64</text>
+  
+        <text x="36" y="147" fill="#f3f5f8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700">H1</text>
+        <text x="36" y="168" fill="#8b95a5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">HTTP/1.1</text>
+        
+            <text x="234" y="142" text-anchor="end" fill="#ff7a3d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700">jsrex</text>
+            <rect x="250" y="128" width="650.0" height="16" rx="4" fill="#ff7a3d" fill-opacity="0.95"/>
+            <text x="910.0" y="141" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">1.32M</text>
+            <text x="234" y="162" text-anchor="end" fill="#e5e7eb" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Deno</text>
+            <rect x="250" y="148" width="188.0" height="16" rx="4" fill="#e5e7eb" fill-opacity="0.5"/>
+            <text x="448.0" y="161" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">382.0k</text>
+            <text x="234" y="182" text-anchor="end" fill="#a78bfa" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Bun</text>
+            <rect x="250" y="168" width="115.9" height="16" rx="4" fill="#a78bfa" fill-opacity="0.5"/>
+            <text x="375.9" y="181" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">235.5k</text>
+            <text x="234" y="202" text-anchor="end" fill="#7c8798" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Node</text>
+            <rect x="250" y="188" width="74.5" height="16" rx="4" fill="#7c8798" fill-opacity="0.5"/>
+            <text x="334.5" y="201" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">151.4k</text>
+        <text x="36" y="247" fill="#f3f5f8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700">H2C</text>
+        <text x="36" y="268" fill="#8b95a5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">HTTP/2 cleartext (h2c)</text>
+        
+            <text x="234" y="242" text-anchor="end" fill="#ff7a3d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700">jsrex</text>
+            <rect x="250" y="228" width="557.5" height="16" rx="4" fill="#ff7a3d" fill-opacity="0.95"/>
+            <text x="817.5" y="241" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">84.7k</text>
+            <text x="234" y="262" text-anchor="end" fill="#e5e7eb" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Deno</text>
+            <rect x="250" y="248" width="491.0" height="16" rx="4" fill="#e5e7eb" fill-opacity="0.5"/>
+            <text x="751.0" y="261" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">74.6k</text>
+            <text x="234" y="282" text-anchor="end" fill="#a78bfa" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Bun</text>
+            <rect x="250" y="268" width="0.0" height="16" rx="4" fill="#a78bfa" fill-opacity="0.5"/>
+            <text x="260.0" y="281" fill="#596273" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">unsupported</text>
+            <text x="234" y="302" text-anchor="end" fill="#7c8798" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Node</text>
+            <rect x="250" y="288" width="650.0" height="16" rx="4" fill="#7c8798" fill-opacity="0.5"/>
+            <text x="910.0" y="301" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">98.8k</text>
+        <text x="36" y="347" fill="#f3f5f8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700">H2</text>
+        <text x="36" y="368" fill="#8b95a5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">HTTP/2 over TLS</text>
+        
+            <text x="234" y="342" text-anchor="end" fill="#ff7a3d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700">jsrex</text>
+            <rect x="250" y="328" width="571.2" height="16" rx="4" fill="#ff7a3d" fill-opacity="0.95"/>
+            <text x="831.2" y="341" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">76.7k</text>
+            <text x="234" y="362" text-anchor="end" fill="#e5e7eb" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Deno</text>
+            <rect x="250" y="348" width="488.6" height="16" rx="4" fill="#e5e7eb" fill-opacity="0.5"/>
+            <text x="748.6" y="361" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">65.6k</text>
+            <text x="234" y="382" text-anchor="end" fill="#a78bfa" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Bun</text>
+            <rect x="250" y="368" width="0.0" height="16" rx="4" fill="#a78bfa" fill-opacity="0.5"/>
+            <text x="260.0" y="381" fill="#596273" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">unsupported</text>
+            <text x="234" y="402" text-anchor="end" fill="#7c8798" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Node</text>
+            <rect x="250" y="388" width="650.0" height="16" rx="4" fill="#7c8798" fill-opacity="0.5"/>
+            <text x="910.0" y="401" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">87.3k</text>
+        <text x="36" y="447" fill="#f3f5f8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700">TLS</text>
+        <text x="36" y="468" fill="#8b95a5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">HTTPS over TLS (HTTP/1.1)</text>
+        
+            <text x="234" y="442" text-anchor="end" fill="#ff7a3d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700">jsrex</text>
+            <rect x="250" y="428" width="647.5" height="16" rx="4" fill="#ff7a3d" fill-opacity="0.95"/>
+            <text x="907.5" y="441" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">24.8k</text>
+            <text x="234" y="462" text-anchor="end" fill="#e5e7eb" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Deno</text>
+            <rect x="250" y="448" width="650.0" height="16" rx="4" fill="#e5e7eb" fill-opacity="0.5"/>
+            <text x="910.0" y="461" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">24.9k</text>
+            <text x="234" y="482" text-anchor="end" fill="#a78bfa" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Bun</text>
+            <rect x="250" y="468" width="645.6" height="16" rx="4" fill="#a78bfa" fill-opacity="0.5"/>
+            <text x="905.6" y="481" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">24.7k</text>
+            <text x="234" y="502" text-anchor="end" fill="#7c8798" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Node</text>
+            <rect x="250" y="488" width="635.7" height="16" rx="4" fill="#7c8798" fill-opacity="0.5"/>
+            <text x="895.7" y="501" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">24.4k</text>
+        <text x="36" y="547" fill="#f3f5f8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700">H3</text>
+        <text x="36" y="568" fill="#8b95a5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">HTTP/3 over QUIC</text>
+        
+            <text x="234" y="542" text-anchor="end" fill="#ff7a3d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700">jsrex</text>
+            <rect x="250" y="528" width="650.0" height="16" rx="4" fill="#ff7a3d" fill-opacity="0.95"/>
+            <text x="910.0" y="541" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">76.5k</text>
+            <text x="234" y="562" text-anchor="end" fill="#e5e7eb" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Deno</text>
+            <rect x="250" y="548" width="0.0" height="16" rx="4" fill="#e5e7eb" fill-opacity="0.5"/>
+            <text x="260.0" y="561" fill="#596273" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">unsupported</text>
+            <text x="234" y="582" text-anchor="end" fill="#a78bfa" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Bun</text>
+            <rect x="250" y="568" width="0.0" height="16" rx="4" fill="#a78bfa" fill-opacity="0.5"/>
+            <text x="260.0" y="581" fill="#596273" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">unsupported</text>
+            <text x="234" y="602" text-anchor="end" fill="#7c8798" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Node</text>
+            <rect x="250" y="588" width="0.0" height="16" rx="4" fill="#7c8798" fill-opacity="0.5"/>
+            <text x="260.0" y="601" fill="#596273" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">unsupported</text>
+        <text x="36" y="647" fill="#f3f5f8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700">WS</text>
+        <text x="36" y="668" fill="#8b95a5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">WebSocket</text>
+        
+            <text x="234" y="642" text-anchor="end" fill="#ff7a3d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700">jsrex</text>
+            <rect x="250" y="628" width="645.0" height="16" rx="4" fill="#ff7a3d" fill-opacity="0.95"/>
+            <text x="905.0" y="641" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">212.8k</text>
+            <text x="234" y="662" text-anchor="end" fill="#e5e7eb" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Deno</text>
+            <rect x="250" y="648" width="639.4" height="16" rx="4" fill="#e5e7eb" fill-opacity="0.5"/>
+            <text x="899.4" y="661" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">210.9k</text>
+            <text x="234" y="682" text-anchor="end" fill="#a78bfa" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Bun</text>
+            <rect x="250" y="668" width="572.7" height="16" rx="4" fill="#a78bfa" fill-opacity="0.5"/>
+            <text x="832.7" y="681" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">188.9k</text>
+            <text x="234" y="702" text-anchor="end" fill="#7c8798" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Node</text>
+            <rect x="250" y="688" width="650.0" height="16" rx="4" fill="#7c8798" fill-opacity="0.5"/>
+            <text x="910.0" y="701" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">214.4k</text>
+        <text x="36" y="747" fill="#f3f5f8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700">WSS</text>
+        <text x="36" y="768" fill="#8b95a5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">WebSocket over TLS</text>
+        
+            <text x="234" y="742" text-anchor="end" fill="#ff7a3d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700">jsrex</text>
+            <rect x="250" y="728" width="554.1" height="16" rx="4" fill="#ff7a3d" fill-opacity="0.95"/>
+            <text x="814.1" y="741" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">306.8k</text>
+            <text x="234" y="762" text-anchor="end" fill="#e5e7eb" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Deno</text>
+            <rect x="250" y="748" width="363.0" height="16" rx="4" fill="#e5e7eb" fill-opacity="0.5"/>
+            <text x="623.0" y="761" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">201.0k</text>
+            <text x="234" y="782" text-anchor="end" fill="#a78bfa" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Bun</text>
+            <rect x="250" y="768" width="650.0" height="16" rx="4" fill="#a78bfa" fill-opacity="0.5"/>
+            <text x="910.0" y="781" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">359.9k</text>
+            <text x="234" y="802" text-anchor="end" fill="#7c8798" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500">Node</text>
+            <rect x="250" y="788" width="582.0" height="16" rx="4" fill="#7c8798" fill-opacity="0.5"/>
+            <text x="842.0" y="801" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">322.3k</text>
+  
+  <text x="36" y="862" fill="#697383" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">Bars are scaled per protocol to its fastest runtime; absolute values are printed at the end of each bar.</text>
+</svg>

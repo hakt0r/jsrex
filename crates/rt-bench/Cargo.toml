@@ -1,0 +1,17 @@
+[package]
+name = "rt-bench"
+description = "io_uring HTTP/1.1 keep-alive load generator (bench client), built on rt-ring"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "rt-bench"
+path = "src/main.rs"
+
+[dependencies]
+rt-ring = { workspace = true }
+rt-http = { workspace = true }
+rustls = { version = "=0.23.46", default-features = false, features = ["aws_lc_rs", "std", "tls12", "logging"] }
+tokio = { workspace = true, features = ["rt", "time"] }
+libc = "=0.2.190"

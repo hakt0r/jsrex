@@ -1,0 +1,185 @@
+// atoms — the predefined atom table plus the server's interning counter.
+
+const PREDEFINED = [
+  'PRIMARY',
+  'SECONDARY',
+  'ARC',
+  'ATOM',
+  'BITMAP',
+  'CARDINAL',
+  'COLORMAP',
+  'CURSOR',
+  'CUT_BUFFER0',
+  'CUT_BUFFER1',
+  'CUT_BUFFER2',
+  'CUT_BUFFER3',
+  'CUT_BUFFER4',
+  'CUT_BUFFER5',
+  'CUT_BUFFER6',
+  'CUT_BUFFER7',
+  'DRAWABLE',
+  'FONT',
+  'INTEGER',
+  'PIXMAP',
+  'POINT',
+  'RECTANGLE',
+  'RESOURCE_MANAGER',
+  'RGB_COLOR_MAP',
+  'RGB_BEST_MAP',
+  'RGB_BLUE_MAP',
+  'RGB_DEFAULT_MAP',
+  'RGB_GRAY_MAP',
+  'RGB_GREEN_MAP',
+  'RGB_RED_MAP',
+  'STRING',
+  'VISUALID',
+  'WINDOW',
+  'WM_COMMAND',
+  'WM_HINTS',
+  'WM_CLIENT_MACHINE',
+  'WM_ICON_NAME',
+  'WM_ICON_SIZE',
+  'WM_NAME',
+  'WM_NORMAL_HINTS',
+  'WM_SIZE_HINTS',
+  'WM_ZOOM_HINTS',
+  'MIN_SPACE',
+  'NORM_SPACE',
+  'MAX_SPACE',
+  'END_SPACE',
+  'SUPERSCRIPT_X',
+  'SUPERSCRIPT_Y',
+  'SUBSCRIPT_X',
+  'SUBSCRIPT_Y',
+  'UNDERLINE_POSITION',
+  'UNDERLINE_THICKNESS',
+  'STRIKEOUT_ASCENT',
+  'STRIKEOUT_DESCENT',
+  'ITALIC_ANGLE',
+  'X_HEIGHT',
+  'QUAD_WIDTH',
+  'WEIGHT',
+  'POINT_SIZE',
+  'RESOLUTION',
+  'COPYRIGHT',
+  'NOTICE',
+  'FONT_NAME',
+  'FAMILY_NAME',
+  'FULL_NAME',
+  'CAP_HEIGHT',
+  'WM_CLASS',
+  'WM_TRANSIENT_FOR',
+]
+
+const EXTRA = [
+  'UTF8_STRING',
+  'COMPOUND_TEXT',
+  'TEXT',
+  'CLIPBOARD',
+  'TARGETS',
+  'MULTIPLE',
+  'TIMESTAMP',
+  'DELETE',
+  'INSERT_SELECTION',
+  'INSERT_PROPERTY',
+  'WM_PROTOCOLS',
+  'WM_DELETE_WINDOW',
+  'WM_TAKE_FOCUS',
+  'WM_STATE',
+  'WM_CHANGE_STATE',
+  'WM_CLIENT_LEADER',
+  'WM_WINDOW_ROLE',
+  'WM_S0',
+  'MANAGER',
+  'SAVE_TARGETS',
+  'XdndSelection',
+  'XdndAware',
+  'XdndEnter',
+  'XdndLeave',
+  'XdndPosition',
+  'XdndStatus',
+  'XdndDrop',
+  'XdndFinished',
+  'XdndTypeList',
+  'XdndActionCopy',
+  'XdndActionMove',
+  'XdndActionLink',
+  'XdndActionAsk',
+  '_NET_WM_NAME',
+  '_NET_WM_ICON_NAME',
+  '_NET_WM_PID',
+  '_NET_WM_WINDOW_TYPE',
+  '_NET_WM_WINDOW_TYPE_NORMAL',
+  '_NET_WM_WINDOW_TYPE_DIALOG',
+  '_NET_WM_WINDOW_TYPE_UTILITY',
+  '_NET_WM_WINDOW_TYPE_DOCK',
+  '_NET_WM_WINDOW_TYPE_DESKTOP',
+  '_NET_WM_WINDOW_TYPE_MENU',
+  '_NET_WM_WINDOW_TYPE_TOOLTIP',
+  '_NET_WM_WINDOW_TYPE_SPLASH',
+  '_NET_WM_STATE',
+  '_NET_WM_STATE_FULLSCREEN',
+  '_NET_WM_STATE_MAXIMIZED_VERT',
+  '_NET_WM_STATE_MAXIMIZED_HORZ',
+  '_NET_WM_STATE_HIDDEN',
+  '_NET_WM_STATE_FOCUSED',
+  '_NET_WM_STATE_ABOVE',
+  '_NET_WM_STATE_BELOW',
+  '_NET_WM_USER_TIME',
+  '_NET_WM_ICON',
+  '_NET_CLIENT_LIST',
+  '_NET_CLIENT_LIST_STACKING',
+  '_NET_ACTIVE_WINDOW',
+  '_NET_SUPPORTED',
+  '_NET_SUPPORTING_WM_CHECK',
+  '_NET_NUMBER_OF_DESKTOPS',
+  '_NET_CURRENT_DESKTOP',
+  '_NET_DESKTOP_NAMES',
+  '_NET_WORKAREA',
+  '_NET_FRAME_EXTENTS',
+  '_NET_REQUEST_FRAME_EXTENTS',
+  '_NET_WM_STRUT',
+  '_NET_WM_STRUT_PARTIAL',
+  '_NET_WM_MOVERESIZE',
+  '_NET_CLOSE_WINDOW',
+  '_NET_SHOWING_DESKTOP',
+  '_XKB_RULES_NAMES',
+  '_XWAYLAND_SERVER',
+  'DRI3',
+  'Present',
+  '_GTK_APPLICATION_ID',
+  '_GTK_THEME_VARIANT',
+]
+
+export const create_atoms = () => {
+  const ids = new Map()
+  const names = new Map()
+  let next = 1
+
+  const insert = (name) => {
+    ids.set(name, next)
+    names.set(next, name)
+    next += 1
+  }
+
+  for (const name of [...PREDEFINED, ...EXTRA]) insert(name)
+
+  const intern = (name, only_if_exists = false) => {
+    const known = ids.get(name)
+    if (known !== undefined) return known
+    if (only_if_exists) return 0
+    insert(name)
+    return next - 1
+  }
+
+  const name_of = (atom) => names.get(atom) ?? null
+
+  return {
+    intern,
+    name: name_of,
+    exists: (atom) => names.has(atom),
+    get count() {
+      return next - 1
+    },
+  }
+}

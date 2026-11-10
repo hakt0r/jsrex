@@ -1,0 +1,24 @@
+[package]
+name = "dnsrex"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Lean authoritative DNS with rt-cells replication"
+
+[workspace]
+
+[dependencies]
+rt-ring = { path = "../rt-ring" }
+rt-cells = { path = "../rt-cells" }
+socket2 = "=0.6.5"
+io-uring = "=0.7.15"
+tokio = { version = "=1.53.3", default-features = false, features = [
+    "rt",
+    "net",
+    "time",
+    "sync",
+    "signal",
+    "io-util",
+    "macros",
+] }
+

@@ -1,0 +1,46 @@
+[package]
+name = "rt-cli"
+description = "jsrex: the top-level `jsrex` binary"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "jsrex"
+path = "src/main.rs"
+
+[features]
+default = ["headless"]
+# The webserver/queue/STUN runtime.
+headless = ["rt-core/headless", "rt-workers/engine"]
+# The same runtime on the QuickJS backend: `--no-default-features --features
+# quickjs`. Kept out of `default` because the backends are exclusive and V8 is
+# the supported one.
+quickjs = ["rt-core/headless-quickjs", "rt-workers/engine-quickjs"]
+# The full desktop runtime: GPU, audio and desktop actions (`rt:desktop`).
+desktop = ["headless", "rt-core/desktop"]
+
+# The binary sits above `rt-core` and composes the one crate that also sits
+# above it (`rt-workers`, contracts.md §1). `rt-ui` is a downloadable module now,
+# not a linked extension.
+[dependencies]
+rt-core.workspace = true
+rt-paths.workspace = true
+rt-plugin = { workspace = true, features = ["loader"] }
+rt-workers.workspace = true
+# `jsrex test` accepts shell-style patterns (`js/test/*.smoke.js`). Already in
+# the lockfile transitively; pinned exactly like the rest of the workspace.
+glob = "=0.3.4"
+# The CLI context reads nodes.json, tokens.json and .jsrex.json directly. The
+# writer stays hand-rolled; serde_json is only for reading config.
+serde_json = "=1.0.154"
+# The runtime allocates on every request tick; glibc's malloc is the single
+# largest self-time entry in the HTTP profile. Only this binary swaps it —
+# `rt-bench` keeps the system allocator so the load generator's footprint is
+# unchanged.
+mimalloc = { version = "0.1", features = ["extended", "override"] }
+libmimalloc-sys = { version = "0.1", features = ["extended"] }
+
+[dev-dependencies]
+# The matrix harness SIGSTOP/SIGCONTs real child processes; exact pin per §5.
+libc = "=0.2.190"

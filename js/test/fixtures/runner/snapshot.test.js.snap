@@ -1,0 +1,4 @@
+{
+  "matches a value snapshot — toMatchSnapshot 1": "Object {\n  id: 1,\n  tags: [\n    \"a\",\n    \"b\"\n  ]\n}",
+  "matches an error snapshot — toThrowErrorMatchingSnapshot 1": "boom in the parser"
+}

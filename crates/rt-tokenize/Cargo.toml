@@ -1,0 +1,15 @@
+[package]
+name = "rt-tokenize"
+description = "jsrex tokenizer module: character offsets from a tokenizer.json"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+rt-plugin.workspace = true
+tokenizers = "=0.23.2"
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"

@@ -1,0 +1,16 @@
+[package]
+name = "rt-net-server"
+description = "jsrex network server: HTTP/1.1, SSE and WebSocket server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+rt-net-common.workspace = true
+rt-ring.workspace = true
+rt-signals.workspace = true
+libc = "=0.2.190"
+tokio = { version = "=1.53.3", default-features = false, features = ["rt", "net", "io-util", "time"] }
+
+[dev-dependencies]
+tokio = { version = "=1.53.3", default-features = false, features = ["rt", "net", "time", "io-util", "macros"] }

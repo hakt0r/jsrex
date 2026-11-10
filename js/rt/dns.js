@@ -1,0 +1,5 @@
+export { createControl } from './dns/control.js'
+export { loadReplicas, replicaStatus, replicaZone } from './dns/replicas.js'
+export { createProvider } from './dns/provider.js'
+export { dnsMismatches } from './dns/check.js'
+export { startReplication } from './dns/replicate.js'

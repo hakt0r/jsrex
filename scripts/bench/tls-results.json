@@ -1,0 +1,222 @@
+{
+  "date": "2026-10-26",
+  "machine": "32 threads · Ryzen 9 9950X3D",
+  "config": {
+    "servers": 16,
+    "clients": 2,
+    "threads": 8,
+    "conns": 16,
+    "duration_ms": 3000,
+    "reps": 3
+  },
+  "cells": [
+    {
+      "label": "TLS h1 12B GET",
+      "mode": "hello",
+      "bytes": 12,
+      "conns": 64,
+      "lanes": {
+        "jsrex-adaptive": {
+          "rps": 1850257,
+          "mbps": 22,
+          "cpu_us": 6,
+          "user_us": 3,
+          "sys_us": 4,
+          "client_us": 5,
+          "p50_us": 58,
+          "p99_us": 305,
+          "errors": 0
+        },
+        "bun": {
+          "rps": 1742170,
+          "mbps": 21,
+          "cpu_us": 6,
+          "user_us": 3,
+          "sys_us": 3,
+          "client_us": 5,
+          "p50_us": 52,
+          "p99_us": 460,
+          "errors": 0
+        },
+        "deno": {
+          "rps": 1873476,
+          "mbps": 22,
+          "cpu_us": 5,
+          "user_us": 2,
+          "sys_us": 3,
+          "client_us": 4.9,
+          "p50_us": 56,
+          "p99_us": 303,
+          "errors": 0
+        },
+        "node": {
+          "rps": 1168570,
+          "mbps": 14,
+          "cpu_us": 12,
+          "user_us": 8,
+          "sys_us": 4,
+          "client_us": 6.2,
+          "p50_us": 99,
+          "p99_us": 356,
+          "errors": 0
+        }
+      }
+    },
+    {
+      "label": "TLS h1 1MiB GET",
+      "mode": "file",
+      "bytes": 1048576,
+      "conns": 32,
+      "lanes": {
+        "jsrex-adaptive": {
+          "rps": 20069,
+          "mbps": 21044,
+          "cpu_us": 512,
+          "user_us": 53,
+          "sys_us": 458,
+          "client_us": 743,
+          "p50_us": 2867,
+          "p99_us": 9998,
+          "errors": 0
+        },
+        "bun": {
+          "rps": 21754,
+          "mbps": 22811,
+          "cpu_us": 444,
+          "user_us": 115,
+          "sys_us": 328,
+          "client_us": 665.5,
+          "p50_us": 2438,
+          "p99_us": 11588,
+          "errors": 0
+        },
+        "deno": {
+          "rps": 9062,
+          "mbps": 9502,
+          "cpu_us": 1456,
+          "user_us": 765,
+          "sys_us": 691,
+          "client_us": 1331.5,
+          "p50_us": 6552,
+          "p99_us": 19963,
+          "errors": 0
+        },
+        "node": {
+          "rps": 13540,
+          "mbps": 14198,
+          "cpu_us": 921,
+          "user_us": 548,
+          "sys_us": 372,
+          "client_us": 864.3,
+          "p50_us": 3417,
+          "p99_us": 19875,
+          "errors": 0
+        }
+      }
+    },
+    {
+      "label": "TLS h1 64KiB POST",
+      "mode": "echo",
+      "bytes": 65536,
+      "conns": 32,
+      "lanes": {
+        "jsrex-adaptive": {
+          "rps": 315720,
+          "mbps": 20691,
+          "cpu_us": 45,
+          "user_us": 25,
+          "sys_us": 20,
+          "client_us": 19.8,
+          "p50_us": 176,
+          "p99_us": 626,
+          "errors": 0
+        },
+        "bun": {
+          "rps": 296829,
+          "mbps": 19453,
+          "cpu_us": 39,
+          "user_us": 24,
+          "sys_us": 15,
+          "client_us": 24.4,
+          "p50_us": 144,
+          "p99_us": 1312,
+          "errors": 0
+        },
+        "deno": {
+          "rps": 145620,
+          "mbps": 9543,
+          "cpu_us": 111,
+          "user_us": 60,
+          "sys_us": 52,
+          "client_us": 30.5,
+          "p50_us": 342,
+          "p99_us": 2344,
+          "errors": 0
+        },
+        "node": {
+          "rps": 224777,
+          "mbps": 14731,
+          "cpu_us": 71,
+          "user_us": 53,
+          "sys_us": 18,
+          "client_us": 25.5,
+          "p50_us": 232,
+          "p99_us": 1234,
+          "errors": 0
+        }
+      }
+    },
+    {
+      "label": "TLS h1 1MiB POST",
+      "mode": "echo",
+      "bytes": 1048576,
+      "conns": 16,
+      "lanes": {
+        "jsrex-adaptive": {
+          "rps": 11976,
+          "mbps": 12558,
+          "cpu_us": 1059,
+          "user_us": 445,
+          "sys_us": 615,
+          "client_us": 620.5,
+          "p50_us": 1793,
+          "p99_us": 10834,
+          "errors": 0
+        },
+        "bun": {
+          "rps": 12443,
+          "mbps": 13047,
+          "cpu_us": 878,
+          "user_us": 594,
+          "sys_us": 284,
+          "client_us": 684.5,
+          "p50_us": 1151,
+          "p99_us": 11932,
+          "errors": 0
+        },
+        "deno": {
+          "rps": 6066,
+          "mbps": 6361,
+          "cpu_us": 2263,
+          "user_us": 994,
+          "sys_us": 1269,
+          "client_us": 1157.6,
+          "p50_us": 4246,
+          "p99_us": 21018,
+          "errors": 0
+        },
+        "node": {
+          "rps": 11590,
+          "mbps": 12153,
+          "cpu_us": 1206,
+          "user_us": 963,
+          "sys_us": 243,
+          "client_us": 691.4,
+          "p50_us": 1866,
+          "p99_us": 10092,
+          "errors": 0
+        }
+      }
+    }
+  ]
+}

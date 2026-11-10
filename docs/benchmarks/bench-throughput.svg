@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 500" width="960" height="500" role="img" aria-label="HTTP throughput by runtime">
+  <rect width="100%" height="100%" fill="#0b0d10"/>
+  <rect x="1" y="1" width="958" height="498" fill="#0f1319" stroke="#1d232c" rx="16"/>
+  <text x="40" y="58" fill="#f3f5f8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="28" font-weight="700">HTTP/1.1 hello world — requests per second</text>
+  <text x="40" y="86" fill="#8b95a5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14">rt-bench (io_uring client) · 1 server core · 8 client threads · 4s · keep-alive · 0 errors · Ryzen 9 9950X3D · 32 threads · Linux 7.2.8</text>
+  <g>
+    <rect x="700" y="48" width="14" height="14" rx="3" fill="#ff7a3d" fill-opacity="0.55"/>
+    <text x="722" y="60" fill="#aeb7c4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">depth 8</text>
+    <rect x="820" y="48" width="14" height="14" rx="3" fill="#ff7a3d"/>
+    <text x="842" y="60" fill="#aeb7c4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">depth 16</text>
+  </g>
+  
+      <text x="145" y="156" text-anchor="end" fill="#ffb07a" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="700">jsrex</text>
+      
+      <rect x="165" y="126" width="473.8" height="22" rx="5" fill="#ff7a3d" fill-opacity="0.55"/>
+      <text x="650.8" y="143" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15">1.09M</text>
+      
+      <rect x="165" y="156" width="620.0" height="22" rx="5" fill="#ff7a3d" fill-opacity="1"/>
+      <text x="797.0" y="173" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15">1.43M</text>
+      <text x="145" y="232" text-anchor="end" fill="#aeb7c4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="500">Deno</text>
+      
+      <rect x="165" y="202" width="132.2" height="22" rx="5" fill="#4b5563" fill-opacity="0.55"/>
+      <text x="309.2" y="219" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15">305k</text>
+      
+      <rect x="165" y="232" width="133.4" height="22" rx="5" fill="#4b5563" fill-opacity="1"/>
+      <text x="310.4" y="249" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15">307k</text>
+      <text x="145" y="308" text-anchor="end" fill="#aeb7c4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="500">Node</text>
+      
+      <rect x="165" y="278" width="70.4" height="22" rx="5" fill="#4b5563" fill-opacity="0.55"/>
+      <text x="247.4" y="295" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15">162k</text>
+      
+      <rect x="165" y="308" width="71.5" height="22" rx="5" fill="#4b5563" fill-opacity="1"/>
+      <text x="248.5" y="325" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15">165k</text>
+      <text x="145" y="384" text-anchor="end" fill="#aeb7c4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="500">Bun</text>
+      
+      <rect x="165" y="354" width="183.5" height="22" rx="5" fill="#4b5563" fill-opacity="0.55"/>
+      <text x="360.5" y="371" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15">423k</text>
+      
+      <rect x="165" y="384" width="117.3" height="22" rx="5" fill="#4b5563" fill-opacity="1"/>
+      <text x="294.3" y="401" fill="#dfe4ea" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15">270k</text>
+  <text x="40" y="438" fill="#ffb07a" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" font-weight="700">3.58× Deno · 6.73× Node · 2.58× Bun <tspan fill="#8b95a5" font-weight="400">at depth 8</tspan></text>
+  <text x="40" y="460" fill="#8b95a5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">5-run medians: 1.09M (depth 8) · 1.44M (depth 16) · spread 2.7–3.5%</text>
+  
+  <text x="40" y="478" fill="#697383" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">same client, same port, same body, one pinned server core — no clustering, no workers, no “but our microbenchmark”</text>
+</svg>

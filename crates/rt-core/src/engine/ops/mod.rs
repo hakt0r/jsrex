@@ -323,6 +323,7 @@ deno_core::extension!(
         op_os_exe,
         op_os_expect_block,
         op_os_exit,
+        op_os_exec,
         op_os_spawn,
         op_os_read,
         op_os_write,

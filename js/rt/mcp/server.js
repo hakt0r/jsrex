@@ -26,7 +26,8 @@ const INSTRUCTIONS = [
   'breakpoints with jsrex_debug_breakpoints, advance with jsrex_debug_control, then read',
   'the stack and scopes with jsrex_debug_inspect and evaluate in a frame with',
   'jsrex_debug_eval. jsrex_debug_output streams the process output; stop with',
-  'jsrex_debug_stop.',
+  'jsrex_debug_stop. jsrex_mcp_reload relaunches this server over the same stdio',
+  'pipes (after editing js/rt/mcp) without an editor restart.',
 ].join(' ')
 
 const version_of = (requested) => (VERSIONS.includes(requested) ? requested : LATEST)
@@ -82,11 +83,11 @@ const dispatch = (message, handlers) => {
   if (handler === undefined) {
     return Promise.resolve(message.id === undefined ? null : fail(message.id, METHOD_NOT_FOUND, 'unknown method: ' + message.method))
   }
-  return Promise.resolve(handler(message))
+  return Promise.resolve().then(() => handler(message))
 }
 
-export const create_server = (options) => {
-  const state = { options, sessions: create_sessions(options), tools: list_tools() }
+export const create_server = (options, hooks = {}) => {
+  const state = { options, hooks, sessions: create_sessions(options), tools: list_tools() }
   const handlers = methods(state)
   return {
     receive: async (line) => {

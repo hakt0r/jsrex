@@ -1,8 +1,16 @@
+const MAX_DESCRIPTION = 300
+
+const description_of = (remote) => {
+  const text = remote.description ?? remote.type ?? null
+  if (typeof text !== 'string' || text.length <= MAX_DESCRIPTION) return text
+  return text.slice(0, MAX_DESCRIPTION) + '…'
+}
+
 export const value_of = (remote) => {
   if (remote === undefined || remote === null) return null
   if ('value' in remote) return remote.value
   if (remote.unserializableValue !== undefined) return remote.unserializableValue
-  return remote.description ?? remote.type ?? null
+  return description_of(remote)
 }
 
 export const exception_text = (details) =>

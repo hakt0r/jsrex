@@ -13,7 +13,7 @@ const is_safe = (segment) => /^[A-Za-z0-9._-]+$/.test(segment) && segment !== '.
 const name_of = (entry) => (typeof entry === 'string' ? entry : entry.name)
 const kind_of = (entry) => (typeof entry === 'string' ? null : entry.kind)
 
-const read_entries = (path) => readDir(path).catch(as_empty_list)
+const read_entries = (path) => Promise.resolve().then(() => readDir(path)).catch(as_empty_list)
 
 const walk = async (dir, prefix, depth) => {
   if (depth > MAX_DEPTH) return []

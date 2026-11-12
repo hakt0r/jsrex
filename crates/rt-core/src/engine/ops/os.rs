@@ -1,5 +1,6 @@
 use rt_os::MetricsSource;
 use rt_signals::TimerSource;
+use std::ffi::CString;
 use std::io;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -107,6 +108,40 @@ pub(crate) fn op_os_exe() -> Result<String, io::Error> {
 #[op2(fast)]
 pub(crate) fn op_os_exit(code: i32) {
     std::process::exit(code);
+}
+
+fn cstring(text: String) -> Result<CString, io::Error> {
+    CString::new(text).map_err(|_| {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "exec argument contains an interior NUL byte",
+        )
+    })
+}
+
+/// `op_os_exec` — replace this process image with `program` while keeping every
+/// open descriptor and the pid, so pipes attached to this process stay attached.
+/// Returns only on failure; on success the new image starts in this same process.
+#[op2]
+pub(crate) fn op_os_exec(
+    #[string] program: String,
+    #[serde] args: Vec<String>,
+) -> Result<(), io::Error> {
+    let program = cstring(program)?;
+    let mut argv = Vec::with_capacity(args.len() + 1);
+    argv.push(program.clone());
+    for arg in args {
+        argv.push(cstring(arg)?);
+    }
+    let mut pointers: Vec<*const libc::c_char> = argv.iter().map(|arg| arg.as_ptr()).collect();
+    pointers.push(std::ptr::null());
+    // SAFETY: `program` and every entry in `pointers` are NUL-terminated C
+    // strings kept alive by `argv` for the duration of the call, and the array
+    // is NULL-terminated after the final argument.
+    unsafe {
+        libc::execv(program.as_ptr(), pointers.as_ptr());
+    }
+    Err(io::Error::last_os_error())
 }
 
 /// `op_os_unwatch` — drop any watcher by its cell id (scope disposal).

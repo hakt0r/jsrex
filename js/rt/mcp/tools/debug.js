@@ -67,6 +67,8 @@ export const debug_tools = [
         frame,
         scriptId: { type: 'string', description: 'script to read for the source action' },
         filter: { type: 'string', description: 'substring filter for script URLs' },
+        scope: { type: 'string', description: 'only this scope type (local, closure, module, script, global)' },
+        limit: { type: 'number', description: 'max variables per scope (default 50)' },
       },
     ),
     run: actions.inspect,

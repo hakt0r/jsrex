@@ -101,6 +101,21 @@ unwatch(tick)   // equivalent to tick.dispose()
 
 Signals created inside [`scope()`](./async.md#scope) are unwatched automatically.
 
+## `exec(program, args)`
+
+Replace the current process image with `program`, keeping the pid and every open
+descriptor. Pipes attached to this process stay attached, which is what makes an
+in-place restart possible (the MCP server reloads itself this way).
+
+```js
+import { exec } from 'rt:os'
+
+exec('/usr/local/bin/jsrex', ['run', 'app.js'])
+```
+
+On success the new image starts in the same process and this call never returns.
+On failure it throws an `Error` (a missing or non-executable program).
+
 ## `which(name)`
 
 The absolute path of the first executable named `name` on `$PATH`, or `null`.

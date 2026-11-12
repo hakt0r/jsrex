@@ -35,11 +35,18 @@ export const ops = {
   ARGS: 'op_os_args',
   EXPECT_BLOCK: 'op_os_expect_block',
   EXIT: 'op_os_exit',
+  EXEC: 'op_os_exec',
   WHICH: 'op_os_which',
 }
 
 /** Terminate the process after the host's own cleanup has run. */
 export const exit = (code = 0) => op(ops.EXIT, Math.trunc(Number(code) || 0))
+
+/**
+ * Replace this process image with `program`, keeping the pid and every open
+ * descriptor. Returns only on failure, as an error value.
+ */
+export const exec = (program, args = []) => op(ops.EXEC, String(program), args.map(String))
 
 /**
  * Declare that this thread is about to block in a synchronous native call (an

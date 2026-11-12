@@ -9,7 +9,7 @@ export const input = () => {
     stdout: 'piped',
     stderr: 'inherit',
   }).spawn()
-  return child.stdout.lines()
+  return { child, lines: child.stdout.lines() }
 }
 
 export const write = (message) => console.log(JSON.stringify(message))

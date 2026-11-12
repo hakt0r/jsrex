@@ -11,7 +11,20 @@ import {
 import { error, json, text } from '../result.js'
 
 const CONTROL_TIMEOUT = 10_000
+const SCOPE_TIMEOUT = 30_000
+const SCOPE_LIMIT = 50
+const NAMES_ONLY = new Set(['script', 'global'])
 const the_error = (value) => value
+
+const SCOPE_SUMMARY = `function (limit) {
+  const names = Object.getOwnPropertyNames(this)
+  const variables = names.slice(0, limit).map((name) => {
+    const value = Object.getOwnPropertyDescriptor(this, name)?.value
+    const kind = value === null ? 'null' : Array.isArray(value) ? 'Array(' + value.length + ')' : typeof value
+    return { name, kind }
+  })
+  return { total: names.length, variables }
+}`
 
 const CONTROL = {
   continue: 'Debugger.resume',
@@ -32,6 +45,12 @@ const properties_of = (items) =>
     .map((item) => ({ name: item.name, value: value_of(item.value) }))
     .sort((a, b) => a.name.localeCompare(b.name))
 
+const scope_wanted = (params) =>
+  typeof params.scope === 'string' && params.scope !== '' ? params.scope : null
+
+const scope_limit = (params) =>
+  Number.isFinite(params.limit) ? Math.max(1, Math.trunc(params.limit)) : SCOPE_LIMIT
+
 const scripts_of = (session, filter) => {
   const needle = typeof filter === 'string' ? filter : ''
   return [...session.scripts.values()]
@@ -44,17 +63,47 @@ const scripts_of = (session, filter) => {
     }))
 }
 
+const summary_of = async (session, objectId, limit) => {
+  const reply = await session.cdp.send(
+    'Runtime.callFunctionOn',
+    {
+      objectId,
+      functionDeclaration: SCOPE_SUMMARY,
+      arguments: [{ value: limit }],
+      returnByValue: true,
+      silent: true,
+    },
+    SCOPE_TIMEOUT,
+  )
+  const summary = reply.result?.value ?? {}
+  return { total: summary.total ?? 0, variables: summary.variables ?? [] }
+}
+
 const scopes_of = async (session, params) => {
   const frame = frame_of(session, params.frame ?? 0)
+  const wanted = scope_wanted(params)
+  const limit = scope_limit(params)
   const out = []
   for (const scope of frame.scopeChain ?? []) {
+    if (wanted !== null && scope.type !== wanted) continue
     const objectId = scope.object?.objectId
     if (objectId === undefined) {
-      out.push({ type: scope.type, name: scope.name ?? '', variables: [] })
+      out.push({ type: scope.type, name: scope.name ?? '', total: 0, variables: [] })
+      continue
+    }
+    if (NAMES_ONLY.has(scope.type)) {
+      const summary = await summary_of(session, objectId, limit)
+      out.push({ type: scope.type, name: scope.name ?? '', ...summary })
       continue
     }
     const reply = await session.cdp.send('Runtime.getProperties', { objectId, ownProperties: true })
-    out.push({ type: scope.type, name: scope.name ?? '', variables: properties_of(reply.result ?? []) })
+    const variables = properties_of(reply.result ?? [])
+    out.push({
+      type: scope.type,
+      name: scope.name ?? '',
+      total: variables.length,
+      variables: variables.slice(0, limit),
+    })
   }
   return out
 }

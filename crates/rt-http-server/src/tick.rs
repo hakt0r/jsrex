@@ -274,7 +274,7 @@ impl Server {
         }
         self.flush_rx_rearm(&mut report);
         #[cfg(debug_assertions)]
-        assert_ktls_switch_can_progress(self);
+        adopt::assert_ktls_switch_can_progress(self);
 
         self.flush_sse(signals, &mut report);
         self.flush_h2_output(&mut report);
@@ -314,11 +314,6 @@ impl Server {
         self.send_scratch = sends;
         Ok(report)
     }
-
-
-
-
 }
 
 mod adopt;
-pub(crate) use adopt::*;

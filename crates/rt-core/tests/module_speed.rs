@@ -1,5 +1,7 @@
-//! Speed gate: a module op declared with a fast signature must cost the same as
-//! a compiled-in `#[op2(fast)]` op. Run with `--nocapture` to see ns/call.
+//! Speed gate: on V8, a module op declared with a fast signature must cost the
+//! same as a compiled-in `#[op2(fast)]` op. QuickJS has no JIT for v8x's
+//! fast-API counter to gate on, so it checks correctness without the timing
+//! assertions. Run with `--nocapture` to see ns/call.
 
 #![cfg(feature = "engine-core")]
 
@@ -18,6 +20,14 @@ const add = ops.op_demo_add
 const calls = ops.op_demo_calls
 const ROUNDS = 5
 const ITER = 2000000
+
+const value = add(20, 22)
+if (value !== 42) throw new Error('op_demo_add returned ' + value)
+const before = calls()
+const after = calls()
+if (after !== before + 1) {
+  throw new Error('op_demo_calls returned ' + before + ' then ' + after)
+}
 
 const time = (fn) => {
   const start = performance.now()
@@ -50,10 +60,10 @@ const report = {
   moduleSlow: median(slowTimes),
 }
 console.log('module speed (ns/call): ' + JSON.stringify(report))
-if (report.moduleFast > 50) {
+if (ASSERT_FAST_PATH && report.moduleFast > 50) {
   throw new Error('module fast op is not on the fast path: ' + JSON.stringify(report))
 }
-if (report.moduleFast >= report.moduleSlow) {
+if (ASSERT_FAST_PATH && report.moduleFast >= report.moduleSlow) {
   throw new Error('module fast op is no faster than its slow fallback: ' + JSON.stringify(report))
 }
 "#;
@@ -62,12 +72,17 @@ if (report.moduleFast >= report.moduleSlow) {
 fn module_fast_ops_match_native_fast_ops() {
     let dir = temp_dir();
     stage(&dir);
-    write(&dir, "bench.js", BENCH_JS);
+    write(&dir, "bench.js", &bench_script());
     std::env::set_var("JSREX_MODULES", &dir);
     let result = Runtime::try_new(&dir).and_then(|mut runtime| runtime.run("bench.js"));
     std::env::remove_var("JSREX_MODULES");
     let _ = fs::remove_dir_all(&dir);
     result.expect("module speed gate");
+}
+
+fn bench_script() -> String {
+    let assert_fast_path = cfg!(feature = "engine");
+    format!("const ASSERT_FAST_PATH = {assert_fast_path}\n{BENCH_JS}")
 }
 
 fn stage(dir: &Path) {

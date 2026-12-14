@@ -213,13 +213,13 @@ fn run() -> Result<(), String> {
         Command::Complete(args) => registry::run_complete(&args),
         Command::Eval(code) => {
             let (root, assets) = resolve_root()?;
-            // `Runtime::run` takes a module specifier, so a snippet is written to
-            // a temporary module next to the working directory (so relative
-            // imports resolve the way they would for `jsrex run ./x.js`) and
-            // removed afterwards.
+            // `Runtime::run_once` takes a module specifier, so a snippet is
+            // written to a temporary module next to the working directory (so
+            // relative imports resolve the way they would for `jsrex run ./x.js`)
+            // and removed afterwards.
             let snippet = EvalFile::create(&code)?;
             let mut runtime = build_runtime(&root, assets, inspect, None)?;
-            runtime.run(snippet.path_str()).map_err(|e| e.to_string())
+            runtime.run_once(snippet.path_str()).map_err(|e| e.to_string())
         }
         Command::Serve(args) => {
             if serve::supervise_if_watched(&args)? {

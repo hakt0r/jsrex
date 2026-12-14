@@ -1,8 +1,10 @@
-//! End-to-end test for `jsrex run <entry> [args...]`: the trailing arguments
-//! reach the script through `rt:os`'s `args()`.
+//! End-to-end tests for one-shot CLI commands: `jsrex run` argument forwarding
+//! and `jsrex eval` top-level awaits.
 
+use std::io::Read;
 use std::path::PathBuf;
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -44,4 +46,52 @@ fn run_forwards_trailing_arguments_to_the_script() {
         ]
     );
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn eval_drives_a_top_level_await_against_its_own_listener() {
+    let source = concat!(
+        "import { serve, Response } from 'rt:std';",
+        "const s = serve({ host: '127.0.0.1', port: 0 }, () => new Response('ok'));",
+        "const r = await fetch('http://127.0.0.1:' + s.port + '/');",
+        "console.log(await r.text());",
+        "s.close();",
+    );
+    let mut child = Command::new(env!("CARGO_BIN_EXE_jsrex"))
+        .current_dir(repo_root())
+        .arg("eval")
+        .arg(source)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn jsrex eval");
+
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let status = loop {
+        if let Some(status) = child.try_wait().expect("poll jsrex eval") {
+            break status;
+        }
+        if Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            panic!("jsrex eval did not settle its top-level await");
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    let mut stdout = String::new();
+    child
+        .stdout
+        .take()
+        .expect("piped stdout")
+        .read_to_string(&mut stdout)
+        .expect("read eval stdout");
+    let mut stderr = String::new();
+    child
+        .stderr
+        .take()
+        .expect("piped stderr")
+        .read_to_string(&mut stderr)
+        .expect("read eval stderr");
+    assert!(status.success(), "eval failed: {stderr}");
+    assert_eq!(stdout.trim(), "ok");
 }

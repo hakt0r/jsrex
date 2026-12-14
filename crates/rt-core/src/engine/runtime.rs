@@ -167,9 +167,19 @@ impl Runtime {
     /// this runtime's Tokio reactor.
     ///
     /// The module's top level is driven to completion. Live native sources are
-    /// **not** pumped after it returns; use [`Runtime::run_auto`] for a server.
+    /// **not** pumped after it returns; use [`Runtime::run_once`] when a
+    /// top-level `await` needs the JS loop, and [`Runtime::run_auto`] for a
+    /// server.
     pub fn run(&mut self, entry: &str) -> Result<(), Error> {
-        self.run_entry(entry, false)
+        self.run_entry(entry, RunMode::Manual)
+    }
+
+    /// Execute a one-shot entry point: the JS loop pumps reactor work while the
+    /// module's top level is pending, then returns as soon as it settles without
+    /// keeping listeners or watchers alive. This is what `jsrex eval` and the
+    /// one-shot CLI client commands use.
+    pub fn run_once(&mut self, entry: &str) -> Result<(), Error> {
+        self.run_entry(entry, RunMode::Once)
     }
 
     /// Like [`Runtime::run`], but the runtime keeps pumping the event loop until
@@ -177,12 +187,14 @@ impl Runtime {
     /// `jsrex run` and every worker thread use, so a module never has to start
     /// the loop by hand.
     pub fn run_auto(&mut self, entry: &str) -> Result<(), Error> {
-        self.run_entry(entry, true)
+        self.run_entry(entry, RunMode::Auto)
     }
 
-    /// Drive the entry module to completion with the JS loop while deferred
-    /// module ops are outstanding. Unlike `run_auto`, this returns as soon as
-    /// the module's top level resolves — no native source is kept alive after.
+    /// Drive the entry module to completion with the JS loop while its top
+    /// level is pending, so reactor-backed awaits and deferred module ops
+    /// settle instead of parking the runtime. Unlike `run_auto`, this returns
+    /// as soon as the module's top level resolves — no native source is kept
+    /// alive after.
     pub(crate) async fn pump_until_evaluated(
         js: &mut JsRuntime,
         evaluate: impl std::future::Future<Output = Result<(), deno_core::error::CoreError>> + Unpin,
@@ -191,15 +203,17 @@ impl Runtime {
             .map_err(|e| Error::Engine(e.to_string()))?;
         js.execute_script("jsrex:internal/loop", "globalThis.__jsrexRun()".to_string())
             .map_err(|e| Error::Engine(e.to_string()))?;
-        js.with_event_loop_promise(evaluate, PollEventLoopOptions::default())
+        let evaluated = js
+            .with_event_loop_promise(evaluate, PollEventLoopOptions::default())
             .await
-            .map_err(|e| Error::Engine(e.to_string()))?;
+            .map_err(|e| Error::Engine(e.to_string()));
+        let settled = evaluated.and_then(|()| poll_once(js));
         js.execute_script(
             "jsrex:internal/unpin",
             "globalThis.__jsrexUnpin()".to_string(),
         )
         .map_err(|e| Error::Engine(e.to_string()))?;
-        Ok(())
+        settled
     }
 
     pub(crate) fn close_idle_clients(js: &JsRuntime) {
@@ -211,7 +225,7 @@ impl Runtime {
         rt_http::close_idle(&reactor);
     }
 
-    pub(crate) fn run_entry(&mut self, entry: &str, auto: bool) -> Result<(), Error> {
+    fn run_entry(&mut self, entry: &str, mode: RunMode) -> Result<(), Error> {
         let Runtime {
             tokio,
             js,
@@ -242,24 +256,26 @@ impl Runtime {
                 .await
                 .map_err(|e| Error::Engine(e.to_string()))?;
 
-            if !auto {
-                let evaluate = js.mod_evaluate(id);
-                // A deferred module op is invisible to `deno_core`'s event loop,
-                // and a suspended top-level await would be reported unresolved.
-                // Once one is outstanding, drive the same JS loop `run_auto` uses:
-                // it keeps pumping while tasks are pending and stops the moment
-                // the module's top level is done.
-                if plugin::has_pending() {
+            match mode {
+                RunMode::Manual => {
+                    let evaluate = js.mod_evaluate(id);
+                    if plugin::has_pending() {
+                        return Self::pump_until_evaluated(js, evaluate).await;
+                    }
+                    js.run_event_loop(PollEventLoopOptions::default())
+                        .await
+                        .map_err(|e| Error::Engine(e.to_string()))?;
+                    if plugin::has_pending() {
+                        return Self::pump_until_evaluated(js, evaluate).await;
+                    }
+                    evaluate.await.map_err(|e| Error::Engine(e.to_string()))?;
+                    return Ok(());
+                }
+                RunMode::Once => {
+                    let evaluate = js.mod_evaluate(id);
                     return Self::pump_until_evaluated(js, evaluate).await;
                 }
-                js.run_event_loop(PollEventLoopOptions::default())
-                    .await
-                    .map_err(|e| Error::Engine(e.to_string()))?;
-                if plugin::has_pending() {
-                    return Self::pump_until_evaluated(js, evaluate).await;
-                }
-                evaluate.await.map_err(|e| Error::Engine(e.to_string()))?;
-                return Ok::<(), Error>(());
+                RunMode::Auto => {}
             }
 
             // Top-level code has now run up to its first `await`, so every
@@ -307,6 +323,23 @@ impl Runtime {
     }
 }
 
+enum RunMode {
+    Manual,
+    Once,
+    Auto,
+}
+
+/// Poll one event-loop turn after `mod_evaluate` resolves. Its future reports
+/// `Ok(())` even when the module threw; the rejection is surfaced by the event
+/// loop's unhandled-rejection pass, which a single poll runs.
+fn poll_once(js: &mut JsRuntime) -> Result<(), Error> {
+    let waker = std::task::Waker::noop();
+    let mut cx = std::task::Context::from_waker(waker);
+    match js.poll_event_loop(&mut cx, PollEventLoopOptions::default()) {
+        std::task::Poll::Ready(result) => result.map_err(|e| Error::Engine(e.to_string())),
+        std::task::Poll::Pending => Ok(()),
+    }
+}
 
 /// `value` as a double-quoted JS string literal (JSON string escaping), so a
 /// resolved URL never has to survive JavaScript source text. Hoisted above its

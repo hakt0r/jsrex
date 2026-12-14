@@ -265,7 +265,7 @@ pub(crate) fn run_module(
     if auto {
         return runtime.run_auto(file.path_str()).map_err(|e| e.to_string());
     }
-    runtime.run(file.path_str()).map_err(|e| e.to_string())
+    runtime.run_once(file.path_str()).map_err(|e| e.to_string())
 }
 
 

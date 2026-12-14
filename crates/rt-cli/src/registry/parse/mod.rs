@@ -367,68 +367,15 @@ fn find_flag(command: &Command, name: &str) -> Option<&'static Flag> {
     flags(command).into_iter().find(|flag| flag.long == name)
 }
 
-fn find_short(command: &Command, token: &str) -> Option<&'static Flag> {
-    let short = token.chars().nth(1)?;
-    flags(command)
-        .into_iter()
-        .find(|flag| flag.short == Some(short))
-}
 
-fn inline_short(token: &str) -> Option<String> {
-    let rest: String = token.chars().skip(2).collect();
-    if rest.is_empty() {
-        None
-    } else {
-        Some(rest.trim_start_matches('=').to_string())
-    }
-}
 
-fn unknown_flag(command: &Command, name: &str) -> ParseError {
-    let mut candidates = Vec::new();
-    for flag in flags(command) {
-        candidates.push(format!("--{}", flag.long));
-        if let Some(short) = flag.short {
-            candidates.push(format!("-{short}"));
-        }
-    }
-    let flag = format!("--{name}");
-    ParseError::UnknownFlag {
-        command: name_of(command),
-        nearest: nearest(&flag, &candidates),
-        flag,
-    }
-}
 
-fn unknown_short(command: &Command, token: &str) -> ParseError {
-    let mut candidates = Vec::new();
-    for flag in flags(command) {
-        if let Some(short) = flag.short {
-            candidates.push(format!("-{short}"));
-        }
-    }
-    ParseError::UnknownFlag {
-        command: name_of(command),
-        nearest: nearest(token, &candidates),
-        flag: token.to_string(),
-    }
-}
 
-fn is_negative(token: &str) -> bool {
-    let mut chars = token.chars();
-    chars.next() == Some('-')
-        && chars
-            .next()
-            .map(|value| value.is_ascii_digit() || value == '.')
-            .unwrap_or(false)
-}
 
-fn name(command: &'static Command) -> String {
-    name_of(command)
-}
 
-fn name_of(command: &Command) -> String {
-    command.path.join(" ")
-}
 
 #[cfg(test)]
 mod tests;
+
+mod find_short;
+pub(crate) use find_short::*;

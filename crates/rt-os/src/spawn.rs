@@ -361,134 +361,17 @@ fn arguments(spec: &SpawnSpec) -> Vec<String> {
         .collect()
 }
 
-fn setpriv_command(spec: &SpawnSpec, uid: u32, gid: u32) -> io::Result<(String, Vec<String>)> {
-    let setpriv = find_setpriv()?;
-    let mut args = vec![
-        setpriv.clone(),
-        format!("--reuid={uid}"),
-        format!("--regid={gid}"),
-        "--init-groups".to_string(),
-        "--".to_string(),
-    ];
-    args.extend(arguments(spec));
-    Ok((setpriv, args))
-}
 
-const SETPRIV: [&str; 4] = [
-    "/usr/bin/setpriv",
-    "/bin/setpriv",
-    "/usr/sbin/setpriv",
-    "/sbin/setpriv",
-];
 
-fn find_setpriv() -> io::Result<String> {
-    for path in SETPRIV {
-        if std::path::Path::new(path).is_file() {
-            return Ok(path.to_string());
-        }
-    }
-    Err(io::Error::new(
-        io::ErrorKind::NotFound,
-        "rt:process: running as another user needs setpriv (util-linux)",
-    ))
-}
 
-fn envp(spec: &SpawnSpec) -> io::Result<Vec<*mut libc::c_char>> {
-    let mut pairs: Vec<(OsString, OsString)> = if spec.clear_env {
-        Vec::new()
-    } else {
-        std::env::vars_os().collect()
-    };
-    for (key, value) in &spec.env {
-        match pairs
-            .iter_mut()
-            .find(|(k, _)| k.as_bytes() == key.as_bytes())
-        {
-            Some(entry) => entry.1 = OsString::from(value),
-            None => pairs.push((OsString::from(key), OsString::from(value))),
-        }
-    }
-    let mut out = Vec::with_capacity(pairs.len() + 1);
-    for (k, v) in pairs {
-        let mut kv = k.into_vec();
-        kv.push(b'=');
-        kv.extend_from_slice(v.as_bytes());
-        let c = CString::new(kv)
-            .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "env entry contains NUL"))?;
-        out.push(c.into_raw());
-    }
-    out.push(std::ptr::null_mut());
-    Ok(out)
-}
 
-fn pipe() -> io::Result<(RawFd, RawFd)> {
-    let mut fds = [0 as RawFd; 2];
-    // SAFETY: `fds` is a valid two-element array; `pipe2` fills it.
-    if unsafe { libc::pipe2(fds.as_mut_ptr(), libc::O_CLOEXEC) } != 0 {
-        return Err(io::Error::last_os_error());
-    }
-    Ok((fds[0], fds[1]))
-}
 
-fn close_all(ends: &[Option<RawFd>; 3]) {
-    for fd in ends.iter().flatten() {
-        // SAFETY: each fd was opened by `pipe` and is closed once here.
-        unsafe { libc::close(*fd) };
-    }
-}
 
-fn close2(a: RawFd, b: RawFd) {
-    // SAFETY: both fds were opened by `pipe` and are closed once here.
-    unsafe {
-        libc::close(a);
-        libc::close(b);
-    }
-}
 
-fn cstr(bytes: &[u8]) -> io::Result<CString> {
-    CString::new(bytes).map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "NUL in literal"))
-}
 
-fn check(rc: i32) -> io::Result<()> {
-    if rc == 0 {
-        Ok(())
-    } else {
-        Err(io::Error::from_raw_os_error(rc))
-    }
-}
 
 #[cfg(test)]
-mod tests {
-    use super::*;
+mod tests;
 
-    #[test]
-    fn a_plain_spawn_is_not_wrapped() {
-        let spec = SpawnSpec::new("/usr/bin/id");
-        let (program, args) = command_of(&spec).expect("plain command");
-        assert_eq!(program, "/usr/bin/id");
-        assert_eq!(args, ["/usr/bin/id"]);
-    }
-
-    #[test]
-    fn a_privilege_drop_goes_through_setpriv() {
-        let mut spec = SpawnSpec::new("/usr/bin/id");
-        spec.args = vec!["-u".to_string()];
-        spec.uid = Some(4242);
-        spec.gid = Some(4242);
-        let (program, args) = command_of(&spec).expect("setpriv command");
-        assert!(SETPRIV.contains(&program.as_str()));
-        assert_eq!(args[0], program);
-        assert_eq!(args[1], "--reuid=4242");
-        assert_eq!(args[2], "--regid=4242");
-        assert_eq!(args[3], "--init-groups");
-        assert_eq!(args[4], "--");
-        assert_eq!(&args[5..], ["/usr/bin/id", "-u"]);
-    }
-
-    #[test]
-    fn a_half_specified_drop_is_refused() {
-        let mut spec = SpawnSpec::new("true");
-        spec.uid = Some(1);
-        assert!(command_of(&spec).is_err());
-    }
-}
+mod setpriv_command;
+pub(crate) use setpriv_command::*;

@@ -3,20 +3,21 @@ import { fetch } from '../http.js'
 import { CLOUD_PATH, DEPLOY_PATH, STEPS } from '../cloud/schema/constants.js'
 import { collect_files, push_bundle, by_path } from './bundle.js'
 import { create_config } from './config.js'
+import {
+  auth_headers,
+  endpoint_of,
+  failure,
+  print_json,
+  require_option,
+  send,
+  the_error,
+} from './cloud-client.js'
+import { run_dns } from './cloud-dns.js'
 
 const DEFAULT_ENTRY = 'index.js'
 const DEFAULT_TOKEN_FILE = '/tmp/jsrex-deploy.token'
 const STDIN = '/dev/stdin'
-
-const the_error = (error) => error
-const as_empty = () => ''
 const posix_join = (...parts) => parts.join('/').replace(/\/+/g, '/')
-
-const require_option = (value, name) => {
-  if (typeof value !== 'string' || value === '') throw new Error('cloud: ' + name + ' is required')
-  return value
-}
-
 const read_token_file = (path) => readFile(path, { encoding: 'utf8' }).then((value) => value.trim())
 
 const resolve_token = async (options) => {
@@ -29,8 +30,6 @@ const resolve_token = async (options) => {
 const missing_token = () => {
   throw new Error('cloud: --token, --token-file or --token-env is required')
 }
-
-const auth_headers = (token) => ({ authorization: 'Bearer ' + token })
 
 const context = async (options) => {
   const resolved = await endpoint_context(options)
@@ -109,28 +108,11 @@ const describe = (resolved) =>
     ? resolved.message + ': ' + resolved.nodes.join(', ')
     : resolved.message
 
-const endpoint_of = (ctx, path) => ctx.endpoint + path
-
 const get_json = async (ctx, path) => {
   const response = await fetch(endpoint_of(ctx, path), { headers: auth_headers(ctx.token) })
   if (!response.ok) throw await failure(response)
   return response.json()
 }
-
-const send = async (ctx, path, init) => {
-  const response = await fetch(endpoint_of(ctx, path), {
-    ...init,
-    headers: { ...auth_headers(ctx.token), ...(init.headers ?? {}) },
-  })
-  if (!response.ok) throw await failure(response)
-  return response
-}
-
-const failure = async (response) => {
-  const text = await response.text().catch(as_empty)
-  return new Error('cloud: ' + response.status + ' ' + text)
-}
-
 const print_json = (value) => console.log(JSON.stringify(value, null, 2))
 
 const print_record = (record) => print_json(record)
@@ -372,68 +354,6 @@ const run_impact = async (ctx, ref) => {
   const value = await get_json(ctx, '/impact?record=' + encodeURIComponent(require_option(ref, 'record')))
   return print_json(value)
 }
-
-const DNS_TYPES = new Set(['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'NS', 'SRV', 'PTR'])
-
-const run_dns = async (ctx, options, operands) => {
-  const [op, zone, owner, type, value] = operands
-  if (op === 'add') return dns_add(ctx, options, { zone, owner, type, value })
-  if (op === 'rm') return dns_remove(ctx, options, { zone, owner, type })
-  throw new Error('cloud: dns needs add or rm')
-}
-
-const dns_add = async (ctx, options, { zone, owner, type, value }) => {
-  const entry = record_entry(owner, type, value, options.ttl)
-  const saved = await zone_record_call(ctx, zone, { method: 'PUT', body: JSON.stringify(entry) })
-  return report_saved(ctx, options, zone, `${entry.type} ${entry.owner}`, saved)
-}
-
-const dns_remove = async (ctx, options, { zone, owner, type }) => {
-  const entry = remove_entry(owner, type)
-  const query = `?owner=${encodeURIComponent(entry.owner)}&type=${encodeURIComponent(entry.type)}`
-  const saved = await zone_record_call(ctx, zone, { method: 'DELETE', query })
-  return report_saved(ctx, options, zone, `removed ${entry.type} ${entry.owner}`, saved)
-}
-
-const record_entry = (owner, type, value, ttl) => {
-  const record = remove_entry(owner, type)
-  record.value = require_option(value, 'value')
-  if (Number.isInteger(ttl)) record.ttl = ttl
-  return record
-}
-
-const remove_entry = (owner, type) => ({
-  owner: require_option(owner, 'owner'),
-  type: record_type(type),
-})
-
-const record_type = (type) => {
-  const kind = require_option(type, 'type').toUpperCase()
-  if (!DNS_TYPES.has(kind)) throw new Error('cloud: unknown record type ' + type)
-  return kind
-}
-
-const zone_record_call = async (ctx, zone, init) => {
-  const path = '/zone/' + encodeURIComponent(require_option(zone, 'zone')) + '/record' + (init.query ?? '')
-  const response = await send(ctx, path, { method: init.method, headers: { 'content-type': 'application/json' }, body: init.body })
-  return response.json().catch(the_error)
-}
-
-const report_saved = async (ctx, options, zone, detail, saved) => {
-  const applied = options.noPublish === true ? null : await publish_dns(ctx)
-  if (ctx.json) return print_json({ zone, detail, record: saved, apply: applied })
-  console.log(`${detail} in ${zone} revision ${saved?.revision ?? '?'}${applied ? ', published seq ' + applied.dns?.seq : ', not published'}`)
-}
-
-const publish_dns = async (ctx) => {
-  const response = await send(ctx, '/apply', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ only: ['dns'], force: true }),
-  })
-  return response.json()
-}
-
 const run = async (options) => {
   const ctx = await context(options)
   const verb = require_option(options.verb, 'verb')

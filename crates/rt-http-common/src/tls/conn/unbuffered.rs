@@ -362,154 +362,19 @@ fn take_records(
     Ok(chunks)
 }
 
-fn take_early(
-    traffic: &mut ReadEarlyData<'_, '_, ServerConnectionData>,
-) -> Result<Vec<Vec<u8>>, rustls::Error> {
-    let mut chunks = Vec::new();
-    while let Some(record) = traffic.next_record() {
-        chunks.push(record?.payload.to_vec());
-    }
-    Ok(chunks)
-}
 
-fn encode_record(
-    encode: &mut EncodeTlsData<'_, ServerConnectionData>,
-) -> Result<Vec<u8>, rustls::Error> {
-    let mut buf = vec![0u8; ENCODE_CHUNK];
-    match encode.encode(&mut buf) {
-        Ok(n) => Ok(buf[..n].to_vec()),
-        Err(EncodeError::InsufficientSize(size)) => {
-            let mut buf = vec![0u8; size.required_size];
-            let n = encode.encode(&mut buf).map_err(encode_error)?;
-            Ok(buf[..n].to_vec())
-        }
-        Err(e) => Err(encode_error(e)),
-    }
-}
 
-fn encrypt_plain(
-    traffic: &mut WriteTraffic<'_, ServerConnectionData>,
-    plain: &[u8],
-    outgoing: &mut Vec<u8>,
-) -> Result<(), rustls::Error> {
-    if plain.is_empty() {
-        return Ok(());
-    }
-    let start = outgoing.len();
-    let fragments = plain.len().div_ceil(MAX_FRAGMENT);
-    let mut room = plain.len() + fragments * RECORD_OVERHEAD;
-    loop {
-        outgoing.resize(start + room, 0);
-        match traffic.encrypt(plain, &mut outgoing[start..]) {
-            Ok(n) => {
-                outgoing.truncate(start + n);
-                return Ok(());
-            }
-            Err(EncryptError::InsufficientSize(size)) => {
-                outgoing.truncate(start);
-                room = size.required_size;
-            }
-            Err(e) => {
-                outgoing.truncate(start);
-                return Err(encrypt_error(e));
-            }
-        }
-    }
-}
 
-fn drain_into(buf: &mut Vec<u8>, wr: &mut dyn io::Write) -> io::Result<usize> {
-    let n = wr.write(buf)?;
-    buf.drain(..n);
-    Ok(n)
-}
 
-fn encode_error(e: EncodeError) -> rustls::Error {
-    rustls::Error::General(format!("rt-http: TLS encode: {e}"))
-}
 
-fn encrypt_error(e: EncryptError) -> rustls::Error {
-    rustls::Error::General(format!("rt-http: TLS encrypt: {e}"))
-}
 
-fn already_kernel() -> rustls::Error {
-    rustls::Error::General("rt-http: TLS connection already moved into the kernel".into())
-}
 
-fn failed_conn() -> io::Error {
-    io::Error::new(io::ErrorKind::BrokenPipe, "rt-http: TLS connection failed")
-}
 
-fn connection_failed() -> rustls::Error {
-    rustls::Error::General("rt-http: TLS connection failed".into())
-}
 
-fn no_ciphertext() -> io::Error {
-    io::Error::new(
-        io::ErrorKind::WouldBlock,
-        "rt-http: kernel TLS owns the record layer",
-    )
-}
 
-fn no_plaintext() -> io::Error {
-    io::Error::new(io::ErrorKind::WouldBlock, "rt-http: no plaintext")
-}
 
 #[cfg(test)]
-mod tests {
-    use super::*;
+mod tests;
 
-    fn config() -> crate::tls::ServerConfig {
-        let certified = rcgen::generate_simple_self_signed(vec!["localhost".to_string()])
-            .expect("generate cert");
-        crate::tls::server_config(
-            certified.cert.pem().as_bytes(),
-            certified.signing_key.serialize_pem().as_bytes(),
-        )
-        .expect("server config")
-    }
-
-    fn garbage_record() -> Vec<u8> {
-        vec![0x63, 0x03, 0x03, 0x00, 0x01, 0x00]
-    }
-
-    #[test]
-    fn a_fatal_record_is_not_processed_twice() {
-        let mut conn = Unbuffered::new(config()).expect("connection");
-        conn.read_tls(&mut &garbage_record()[..]).expect("read");
-
-        let error = conn.process_new_packets();
-        assert!(error.is_err(), "the garbage record must fail the handshake");
-        assert!(conn.is_failed(), "the driver latches the failure");
-
-        let mut wire = Vec::new();
-        conn.write_tls(&mut wire).expect("flush the fatal alert");
-        let alert_len = wire.len();
-        assert!(alert_len > 0, "the first fatal alert must still be emitted");
-
-        assert!(
-            conn.process_new_packets().is_ok(),
-            "a failed driver never touches the record stream again"
-        );
-        conn.write_tls(&mut wire)
-            .expect("a second flush is harmless");
-        assert_eq!(wire.len(), alert_len, "the fatal alert is emitted once");
-        assert!(
-            !conn.wants_write(),
-            "nothing is left queued after the alert"
-        );
-
-        assert!(
-            conn.read_tls(&mut &garbage_record()[..]).is_err(),
-            "ciphertext is refused once the record layer is dead"
-        );
-        assert!(
-            conn.write(b"late plaintext").is_err(),
-            "plaintext is refused once the record layer is dead"
-        );
-        assert!(
-            !conn.ready_for_kernel(),
-            "a failed conn never moves to kTLS"
-        );
-        assert!(conn.into_kernel().is_err(), "nor gives up its secrets");
-    }
-}
+mod take_early;
+pub(crate) use take_early::*;

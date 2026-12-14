@@ -16,6 +16,8 @@ use crate::ImportMap;
 pub(crate) const BOOTSTRAP_JS: &str = concat!(
     include_str!("../../../../js/rt/boot.js"),
     "\n",
+    include_str!("../../../../js/rt/web/console.js"),
+    "\n",
     include_str!("../../../../js/rt/web/dom-exception.js"),
     "\n",
     include_str!("../../../../js/rt/web/events.js"),
@@ -47,6 +49,8 @@ pub(crate) const BOOTSTRAP_JS: &str = concat!(
     include_str!("../../../../js/rt/web/message.js"),
     "\n",
     include_str!("../../../../js/rt/web/locks.js"),
+    "\n",
+    include_str!("../../../../js/rt/web/gpu-device.js"),
     "\n",
     include_str!("../../../../js/rt/web/gpu.js"),
     "\n",

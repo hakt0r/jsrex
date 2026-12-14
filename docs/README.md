@@ -90,13 +90,13 @@ exports, their shapes, and a runnable example.
 
 | Group | Modules |
 | --- | --- |
-| Runtime | [`rt:std`](./api/std.md) · [`rt:signals`](./api/signals.md) · [`rt:io`](./api/io.md) · [`rt:os`](./api/os.md) · [`config`](./api/config.md) · [`paths`](./api/paths.md) |
+| Runtime | [`rt:std`](./api/std.md) · [`rt:signals`](./api/signals.md) · [`rt:io`](./api/io.md) · [`rt:os`](./api/os.md) · [`rt:auth`](./api/auth.md) · [`config`](./api/config.md) · [`paths`](./api/paths.md) |
 | Processes & concurrency | [`rt:process`](./api/process.md) · [`rt:async`](./api/async.md) · [`rt:workers`](./api/workers.md) · [`rt:bus`](./api/bus.md) · [`rt:ffi`](./api/ffi.md) |
 | Network | [`rt:net`](./api/net.md) · [`rt:http`](./api/http.md) · [`rt:quic`](./api/quic.md) · [`rt:stun`](./api/stun.md) · [`rt:turn`](./api/turn.md) · [`rt:acme`](./api/acme.md) |
 | Data | [`rt:cells`](./api/cells.md) · [`rt:apps`](./api/apps.md) · [`rt:cloud`](./api/cloud.md) · [`rt:dns`](./api/dns.md) · [`rt:secrets`](./api/secrets.md) |
-| Deploy | [`rt:deploy`](./api/deploy.md) · [`rt:gateway`](./api/gateway.md) · [`rt:service`](./api/service.md) · [`rt:dev`](./api/dev.md) · [`rt:compile`](./api/compile.md) |
-| Frontend & desktop | [`rt:ui`](./api/ui.md) · [`rt:desktop`](./api/desktop.md) · [`rt:jsx`](./api/jsx.md) · [Web globals](./api/web.md) · [GPU](./api/gpu.md) · [Audio](./api/audio.md) |
-| Tooling | [`test:runner`](./api/test-runner.md) · [`rt:repl`](./api/repl.md) · [`rt:global`](./api/global.md) · [`rt:serve`](./api/serve.md) |
+| Deploy | [`rt:deploy`](./api/deploy.md) · [`rt:gateway`](./api/gateway.md) · [`rt:service`](./api/service.md) · [`rt:systemd`](./api/systemd.md) · [`rt:dev`](./api/dev.md) · [`rt:compile`](./api/compile.md) |
+| Frontend & desktop | [`rt:ui`](./api/ui.md) · [`rt:desktop`](./api/desktop.md) · [`rt:gpui`](./api/gpui.md) · [`rt:x11`](./api/x11.md) · [`rt:jsx`](./api/jsx.md) · [Web globals](./api/web.md) · [GPU](./api/gpu.md) · [Audio](./api/audio.md) |
+| Tooling | [`test:runner`](./api/test-runner.md) · [`rt:repl`](./api/repl.md) · [`rt:global`](./api/global.md) · [`rt:serve`](./api/serve.md) · [`rt:mcp`](./api/mcp.md) |
 
 ## Writing docs
 

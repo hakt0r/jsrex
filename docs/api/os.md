@@ -3,6 +3,7 @@
 ```js
 import {
   timeSignal, procSignal, onSignal, metrics, args, unwatch, which, PATH, SIG, ops,
+  exit, expect_block, expectBlock,
 } from 'rt:os'
 ```
 
@@ -115,6 +116,38 @@ exec('/usr/local/bin/jsrex', ['run', 'app.js'])
 
 On success the new image starts in the same process and this call never returns.
 On failure it throws an `Error` (a missing or non-executable program).
+
+## `exit(code = 0)`
+
+Terminate the process after the host's own cleanup has run. `code` is truncated
+to an integer, with `0` when omitted or non-numeric. Use this when a resident
+client or UI thread keeps the process alive after the entry module returns.
+
+```js
+import { exit } from 'rt:os'
+
+exit(1)
+```
+
+Calls `op_os_exit`; on success it does not return.
+
+## `expect_block(ms)` and `expectBlock(ms)`
+
+Declare that this loop iteration is about to block the thread synchronously for
+up to `ms` milliseconds (for example an FFI `poll(2)` call). The watchdog
+charges that window against the last heartbeat, so a declared park is not
+reported as a stalled loop; a block that overruns the declaration still is.
+
+```js
+import { expect_block, expectBlock } from 'rt:os'
+
+expect_block(250)          // snake_case export: rounds and clamps to u32, skips 0
+await expectBlock(250)     // camelCase export: floors non-negative values
+```
+
+`expect_block` rounds and clamps to `0..0xffffffff`, and skips the op when the
+result is `0`. `expectBlock` floors with `Math.max(0, Math.floor(ms))` and always
+forwards to `op_os_expect_block`.
 
 ## `which(name)`
 

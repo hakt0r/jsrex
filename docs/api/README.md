@@ -34,6 +34,7 @@ See [`contracts.md`](../../contracts.md) §3–§4 for the frozen rules.
 | `rt:signals` | `signal`, `computed`, `effect`, `batch`, `sharedSignal` | [signals](./signals.md) |
 | `rt:io` | Files, directories, environment, `fileSignal`, `envSignal` | [io](./io.md) |
 | `rt:os` | `timeSignal`, `procSignal`, `onSignal`, `metrics`, `args`, `which`, `PATH` | [os](./os.md) |
+| `rt:auth` | Linux-PAM authentication and session lifecycle | [auth](./auth.md) |
 
 `rt:config` and `rt:paths` are internal modules, not `rt:` specifiers. Their
 functions are re-exported by `rt:std` (`loadConfig`, `configValue`, `appSection`,
@@ -83,6 +84,7 @@ functions are re-exported by `rt:std` (`loadConfig`, `configValue`, `appSection`
 | `rt:deploy` | `deploy`, `deployServe`, `packBundle`, auth, placement, probes | [deploy](../deploy/deploy.md) |
 | `rt:gateway` | `startGateway`: deploy listener + HTTP/3 + plain-HTTP front | [gateway](./gateway.md) |
 | `rt:service` | `service`, `run_cli`, systemd units from JS | [service](../guides/service.md) |
+| `rt:systemd` | systemd and logind: `notify`, units, sessions, power | [systemd](./systemd.md) |
 | `rt:dev` | `createDevServer`, local CA and TLS | [dev](./dev.md) |
 | `rt:compile` | Assemble a standalone executable from in-memory files | [compile](./compile.md) |
 
@@ -92,6 +94,8 @@ functions are re-exported by `rt:std` (`loadConfig`, `configValue`, `appSection`
 | --- | --- | --- |
 | `rt:ui` | `html`, `render`, `mount`, `webview`, SSR, packaging | [ui](./ui.md) |
 | `rt:desktop` | Clipboard, `open`, `notify` | [desktop](./desktop.md) |
+| `rt:gpui` | Native GPUI window backend and widget constructors | [gpui](./gpui.md) |
+| `rt:x11` | X11 client connection, wire helpers, DRI3 and PRESENT | [x11](./x11.md) |
 | `rt:jsx` | In-loader JSX transform for app code | [jsx](./jsx.md) |
 
 ### Boot globals (no import)
@@ -110,6 +114,7 @@ functions are re-exported by `rt:std` (`loadConfig`, `configValue`, `appSection`
 | `rt:repl` | REPL bootstrap and result printer | [repl](./repl.md) |
 | `rt:global` | The boot-published globals (`fetch`, `Request`, …) | [global](./global.md) |
 | `rt:serve` | The compile binder: bind a compiled entry's exported handler | [serve](./serve.md) |
+| `rt:mcp` | MCP server, tool registry, docs resources, wire and result helpers | [mcp](./mcp.md) |
 
 ---
 

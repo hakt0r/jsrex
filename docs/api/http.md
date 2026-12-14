@@ -8,6 +8,7 @@ crate over the ring.
 import {
   serve, fetch, sse, tunnel,
   compose, pipeline, preware, middleware, postware,
+  parseCookies, serializeCookie,
   Request, Response, Headers, ServerSentEvent, upgrade,
 } from 'rt:http'
 ```
@@ -99,6 +100,59 @@ serve(443, (request) => tunnel(request, '127.0.0.1:9000'))
 ```
 
 The connection is no longer HTTP after the response.
+
+## Cookies
+
+### `parseCookies(header)`
+
+Parse a `Cookie` header into a plain object. Semicolon-separated parts are split
+outside quotes, quoted values are unquoted and backslash escapes restored, and
+empty or malformed parts are skipped. Empty input (or a non-string) returns `{}`.
+Forbidden names (`__proto__`, `constructor`, `prototype`) are skipped, and the
+first occurrence of a duplicate wins.
+
+```js
+import { parseCookies } from 'rt:http'
+
+const cookies = parseCookies(request.headers.get('cookie') ?? '')
+const sid = cookies.sid
+```
+
+```js
+parseCookies('a=1; b=two; quoted="hello world"')   // { a: '1', b: 'two', quoted: 'hello world' }
+parseCookies(';; a=1; novalue; =x; b=2')            // { a: '1', b: '2' }
+```
+
+### `serializeCookie(name, value, options = {})`
+
+Serialize one `Set-Cookie` value. The name is trimmed; an empty name or one
+containing `;`, `,`, whitespace or `=` returns `''`. The value is stringified,
+control characters are stripped, and values outside the cookie-octet set are
+quoted.
+
+| Option | Meaning |
+| --- | --- |
+| `path` | `Path=` |
+| `domain` | `Domain=` |
+| `maxAge` (`max-age`) | Finite number → floored `Max-Age=` |
+| `expires` | `Date` or string → `Expires=` |
+| `httpOnly` | `true` adds `HttpOnly` |
+| `secure` | `true` adds `Secure` |
+| `sameSite` | `strict`/`lax`/`none` → `SameSite=Strict`/`Lax`/`None` |
+
+```js
+import { serializeCookie } from 'rt:http'
+
+const setCookie = serializeCookie('sid', token, {
+  path: '/',
+  httpOnly: true,
+  secure: true,
+  sameSite: 'lax',
+  maxAge: 3600,
+})
+```
+
+Both helpers are re-exported by [`rt:std`](./std.md).
 
 ## Middleware
 

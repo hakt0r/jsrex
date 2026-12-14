@@ -3,7 +3,7 @@
 ```js
 import {
   readFile, writeFile, appendFile, stat, readDir,
-  mkdir, chmod, rename, remove, env,
+  mkdir, chmod, rename, remove, env, tracing,
   fileSignal, envSignal, OP,
 } from 'rt:io'
 ```
@@ -87,6 +87,20 @@ const home = env('HOME')
 
 `env` reads the real environment; it is not reactive. Use `envSignal` when the
 value can change under you.
+
+## `tracing()`
+
+Whether verbose tracing is currently enabled. `SIGUSR1` turns it on and
+`SIGUSR2` turns it off through the runtime's process-wide signal dispatcher; each
+call asks `op_io_trace_enabled` and returns a boolean. Every trace site checks
+this first, so a quiet process pays at most one op call per site.
+
+```js
+if (tracing()) console.log('verbose tracing is on')
+```
+
+When the runtime bridge is unavailable, `tracing()` returns `false` instead of
+throwing.
 
 ## Reactive resources
 

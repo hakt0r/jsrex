@@ -13,10 +13,10 @@ rt-ring.workspace = true
 rt-net.workspace = true
 hmac = "=0.13.0"
 sha1 = "=0.11.0"
-sha2 = "=0.11.1"
+sha2 = "=0.11.3"
 md-5 = "=0.11.0"
-crc32fast = "=1.5.2"
-getrandom = "=0.4.3"
+crc32fast = "=1.5.6"
+getrandom = "=0.4.4"
 tokio = { workspace = true, features = ["time", "sync", "macros"] }
 
 [dev-dependencies]

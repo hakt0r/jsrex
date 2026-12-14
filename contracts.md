@@ -579,53 +579,55 @@ Exact versions, frozen. Bump deliberately and record it here.
 
 | Crate / package | Pin | Notes |
 |---|---|---|
-| `deno_core` | `0.412.0` | vendored; embedding kept thin so we can drop to raw `v8` |
-| `v8` | `150.4.0` | transitive via `deno_v8 0.4.0`; **not** pinned directly |
-| `io-uring` | `0.7.15` | low-level ring |
-| `tokio` | `1.53.3` | `AsyncFd` readiness + timer around the ring fd |
-| `libc` | `0.2.190` | errno + `openat`/`statx`/`sockaddr`/`inotify` constants |
-| `redb` | `4.4.0` | embedded KV substrate for durable cells (`rt-cells`); pure Rust, `libc` only on Linux, one `cell.redb` per cell |
-| `rusqlite` | `0.40.2` | SQL-cell substrate (`rt-cells`, cargo feature `sqlite`, off by default); `bundled` + `session` (enables `SQLITE_ENABLE_SESSION` and `SQLITE_ENABLE_PREUPDATE_HOOK`) |
-| `libsqlite3-sys` | `0.38.2` | vendored SQLite **3.53.2** via `bundled`; never links a system SQLite |
+| `deno_core` | `0.414.0` | vendored; embedding kept thin so we can drop to raw `v8` |
+| `v8` | `158.1.0` | transitive via `deno_v8 0.6.0`; **not** pinned directly |
+| `io-uring` | `0.7.17` | low-level ring |
+| `tokio` | `1.54.2` | `AsyncFd` readiness + timer around the ring fd |
+| `libc` | `0.2.191` | errno + `openat`/`statx`/`sockaddr`/`inotify` constants |
+| `redb` | `5.0.1` | embedded KV substrate for durable cells (`rt-cells`); pure Rust, `libc` only on Linux, one `cell.redb` per cell; the 5.0 encoding change touches only `Option` values, so existing tables open unchanged |
+| `rusqlite` | `0.44.0` | SQL-cell substrate (`rt-cells`, cargo feature `sqlite`, off by default); `bundled` + `session` (enables `SQLITE_ENABLE_SESSION` and `SQLITE_ENABLE_PREUPDATE_HOOK`) |
+| `libsqlite3-sys` | `0.41.0` | vendored SQLite **3.55.0** via `bundled`; never links a system SQLite |
 | `arboard` | `3.7.0` | `rt:desktop` clipboard text (`rt-os`); `default-features = false` drops the `image` bundle, leaving a shallow pure-Rust tree (`x11rb`, `parking_lot`, `percent-encoding`, `log`). The XDG-portal / `org.freedesktop.Notifications` D-Bus calls use `rt-os`'s own minimal client (`desktop/dbus`) over a Unix socket — no D-Bus crate is pinned |
 | `httparse` | `1.10.1` | zero-copy HTTP/1.1 parsing (`rt-net`) |
-| `rustls` | `0.23.46` | TLS (`rt-http`); `ring` provider, `default-features = false` (no `aws-lc-rs`) |
+| `rustls` | `0.23.49` | TLS (`rt-http`, `rt-quic`); `default-features = false`, `aws_lc_rs` and `ring` enabled (HTTP uses `aws_lc_rs`, QUIC `ring`) |
 | `rustls-pemfile` | `2.2.0` | PEM cert/key loading (`rt-http`) |
-| `webpki-roots` | `1.0.9` | Mozilla root CAs for the `fetch` client (`rt-http`) and the HTTP/3 client's default trust store (`rt-quic`) |
-| `rcgen` | `0.14.10` | self-signed test certs (`rt-http`) and the local dev CA/leaf + ACME CSRs behind `jsrex serve` (`rt-core::dev`); `ring` backend |
+| `webpki-roots` | `1.0.12` | Mozilla root CAs for the `fetch` client (`rt-http`) and the HTTP/3 client's default trust store (`rt-quic`) |
+| `rcgen` | `0.14.12` | self-signed test certs (`rt-http`) and the local dev CA/leaf + ACME CSRs behind `jsrex serve` (`rt-core::dev`); `ring` backend |
 | `httlib-hpack` | `0.1.3` | HPACK decode/encode for the in-house HTTP/2 framing, server **and** client (`rt-http`, ADR-0005); 2-crate tree |
 | `httlib-huffman` | `0.3.4` | HPACK Huffman string codec (`rt-http`, ADR-0005) |
 | `quinn-proto` | `0.11.19` | QUIC state machine over the ring (`rt-quic`); no tokio, no `quinn`/`quinn-udp` socket (ADR-0004); `rustls-ring`, no `aws-lc-rs` |
 | `h3` | `0.0.8` | HTTP/3 framing + QPACK (`rt-quic`); **vendored** at `vendor/h3` (MIT, upstream `43745ad8`) to wire the dynamic QPACK table; `tokio` is `sync`-channels only, no I/O backend (ADR-0004). See `vendor/h3/README.md` |
-| `tokio-rustls` | `0.26.6` | dev-only: external TLS for the ALPN-negotiation probes and the HTTP/1.1 engine test client (`rt-http`, `rt-core`); `ring`, no `aws-lc-rs` |
-| `libloading` | `0.9.0` | `dlopen` foundation (`rt-ffi`) |
+| `tokio-rustls` | `0.26.6` | dev-only: external TLS for the ALPN-negotiation probes and the HTTP/1.1 engine test client (`rt-http`, `rt-core`); tests use the `aws_lc_rs` provider |
+| `libloading` | `0.9.1` | `dlopen` foundation (`rt-ffi`, `rt-plugin`) |
 | `sha1` | `0.11.0` | WebSocket handshake accept-key (`rt-net`); SHA-1 for the RSA family (`rt-core`, engine) |
 | `base64` | `0.23.1` | WebSocket handshake accept-key (`rt-net`); secret-store payloads (`rt-secrets`) |
-| `getrandom` | `0.4.3` | STUN/TURN nonces (`rt-stun`); master-key and IV generation (`rt-secrets`) |
-| `serde` / `serde_json` | `1.0.229` / `1.0.154` | import maps (`rt-core`); secret-store JSON (`rt-secrets`) |
+| `getrandom` | `0.4.4` | STUN/TURN nonces (`rt-stun`); master-key and IV generation (`rt-secrets`) |
+| `serde` / `serde_json` | `1.0.230` / `1.0.157` | import maps (`rt-core`); secret-store JSON (`rt-secrets`) |
 | `ring` | `0.17.14` | SHA digests, HMAC, HKDF, PBKDF2, ECDSA P-256/P-384, Ed25519 (`rt-core`, engine feature) |
-| `sha2` | `0.11.1` | SHA-2 primitives for the WebCrypto completions (`rt-core`, engine) |
-| `aes` | `0.9.3` | AES-CBC/CTR/KW (`rt-core`, engine) |
+| `sha2` | `0.11.3` | SHA-2 primitives for the WebCrypto completions (`rt-core`, engine) |
+| `aes` | `0.9.4` | AES-CBC/CTR/KW (`rt-core`, engine) |
 | `aes-gcm` | `0.11.1` | AES-GCM, all key sizes incl. 192-bit (`rt-core`, engine); secret-store values (`rt-secrets`) |
-| `rsa` | `0.10.0-rc.19` | RSA (RSASSA-PKCS1-v1_5, RSA-PSS, RSA-OAEP), key generation, all WebCrypto hashes (`rt-core`, engine); pre-release is the only release on the `digest 0.11` line |
-| `p256` / `p384` / `p521` | `0.14.0` / `0.14.0` / `0.14.0` | ECDH (and ECDSA for P-521) (`rt-core`, engine) |
+| `rsa` | `0.10.0` | RSA (RSASSA-PKCS1-v1_5, RSA-PSS, RSA-OAEP), key generation, all WebCrypto hashes (`rt-core`, engine) |
+| `p256` / `p384` / `p521` | `0.14.0` / `0.14.0` / `0.14.1` | ECDH (and ECDSA for P-521) (`rt-core`, engine) |
 | `x25519-dalek` | `3.0.0` | X25519 agreement (`rt-core`, engine) |
-| `flate2` | `1.1.10` | `CompressionStream`/`DecompressionStream` (gzip/deflate/deflate-raw); pure-Rust `miniz_oxide` backend only, no C `zlib` (`rt-core`, engine) |
+| `flate2` | `1.1.11` | `CompressionStream`/`DecompressionStream` (gzip/deflate/deflate-raw); pure-Rust `miniz_oxide` backend only, no C `zlib` (`rt-core`, engine) |
 | `html5ever` | `0.40.1` | browser-grade HTML tree construction for `innerHTML`/`DOMParser` (`rt-core`, engine); pure Rust, no C build, `default-features = false` |
-| `wgpu` | `30.0.1` | compute-only WebGPU (`rt-gpu`, feature `gpu`/`desktop`); `vulkan` + `gles` + `wgsl`, no dx12/metal/webgpu. 59-crate tree |
+| `wgpu` | `31.0.1` | compute-only WebGPU (`rt-gpu`, feature `gpu`/`desktop`); `vulkan` + `gles` + `wgsl`, no dx12/metal/webgpu. 69-crate tree |
 | `cpal` | `0.18.2` | Web Audio output (`rt-audio`, feature `audio`/`desktop`); PipeWire host (`pipewire 0.10.1`), ALSA fallback. 60-crate tree |
 | `hmac` | `0.13.0` | STUN/TURN MESSAGE-INTEGRITY (`rt-stun`, feature `stun`/`headless`) |
 | `md-5` | `0.11.0` | TURN long-term credential key (`rt-stun`) |
-| `crc32fast` | `1.5.2` | STUN FINGERPRINT and cell log/snapshot CRC (`rt-stun`, `rt-cells`) |
+| `crc32fast` | `1.5.6` | STUN FINGERPRINT and cell log/snapshot CRC (`rt-stun`, `rt-cells`) |
 | `png` | `0.18.1` | PNG decode for `createImageBitmap` (`rt-core`, engine); pure Rust |
 | `jpeg-decoder` | `0.3.2` | JPEG decode for `createImageBitmap` (`rt-core`, engine); `default-features = false` drops `rayon` |
-| `oxc_allocator` … `oxc_transformer` | `0.154.0` | JSX transform in the loader (ADR-0003); lockstep, optional behind `engine` |
-| `@preact/signals-core` | `1.14.4` | vendored under `vendor/signals-core`, MIT |
-| `preact` | `11.0.1` | vendored under `vendor/preact`, MIT |
+| `oxc_allocator` … `oxc_transformer` | `0.163.0` | JSX transform in the loader (ADR-0003); lockstep, optional behind `engine` |
+| `@preact/signals-core` | `1.15.0` | vendored under `vendor/signals-core`, MIT |
+| `preact` | `11.3.0` | vendored under `vendor/preact`, MIT |
 | `htm` | `3.1.1` | vendored under `vendor/htm`, Apache-2.0 |
-| `preact-render-to-string` | `6.8.1` | vendored under `vendor/preact-render-to-string`, MIT |
-| `gtk` | `0.18.2` | optional, behind `rt-ui`'s `webview` feature (off by default) |
-| `webkit2gtk` | `2.0.2` | optional, behind `rt-ui`'s `webview` feature (off by default) |
+| `preact-render-to-string` | `6.8.4` | vendored under `vendor/preact-render-to-string`, MIT |
+| `gtk` | `0.19.0` | optional, behind `rt-ui`'s `webview` feature (off by default) |
+| `webkit2gtk` | `3.1.0` | optional, behind `rt-ui`'s `webview` feature (off by default) |
+| `javascriptcore-rs` | `2.1.0` | optional, behind `rt-ui`'s `webview` feature (off by default) |
+| `gpui` / `gpui_platform` | `0.3.0` / `0.3.0` | optional native window stack (`rt:gpui` module) |
 
 Rust toolchain: pinned in `rust-toolchain.toml` at **`nightly-2026-10-15`**
 (`rustc 1.101.0-nightly (7df81381d)`) because `v8` requires a nightly.

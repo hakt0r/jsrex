@@ -216,7 +216,7 @@ fn spawn_h1_stream_server(
             .expect("tokio runtime");
         rt.block_on(async move {
             let mut config = rs::ServerConfig::builder_with_provider(Arc::new(
-                rs::crypto::ring::default_provider(),
+                rs::crypto::aws_lc_rs::default_provider(),
             ))
             .with_safe_default_protocol_versions()
             .expect("versions")
@@ -446,7 +446,7 @@ serve(
     let mut roots = rs::RootCertStore::empty();
     roots.add(cert_der).expect("trust test cert");
     let mut config =
-        rs::ClientConfig::builder_with_provider(Arc::new(rs::crypto::ring::default_provider()))
+        rs::ClientConfig::builder_with_provider(Arc::new(rs::crypto::aws_lc_rs::default_provider()))
             .with_safe_default_protocol_versions()
             .expect("versions")
             .with_root_certificates(roots)
@@ -533,7 +533,7 @@ serve(
     let mut roots = rs::RootCertStore::empty();
     roots.add(cert_der).expect("trust test cert");
     let mut config =
-        rs::ClientConfig::builder_with_provider(Arc::new(rs::crypto::ring::default_provider()))
+        rs::ClientConfig::builder_with_provider(Arc::new(rs::crypto::aws_lc_rs::default_provider()))
             .with_safe_default_protocol_versions()
             .expect("versions")
             .with_root_certificates(roots)
@@ -615,7 +615,7 @@ serve(
     let mut roots = rs::RootCertStore::empty();
     roots.add(cert_der).expect("trust test cert");
     let mut config =
-        rs::ClientConfig::builder_with_provider(Arc::new(rs::crypto::ring::default_provider()))
+        rs::ClientConfig::builder_with_provider(Arc::new(rs::crypto::aws_lc_rs::default_provider()))
             .with_safe_default_protocol_versions()
             .expect("versions")
             .with_root_certificates(roots)
@@ -769,7 +769,7 @@ const stop = effect(() => {{
     let mut roots = rs::RootCertStore::empty();
     roots.add(cert_der).expect("trust test cert");
     let mut config =
-        rs::ClientConfig::builder_with_provider(Arc::new(rs::crypto::ring::default_provider()))
+        rs::ClientConfig::builder_with_provider(Arc::new(rs::crypto::aws_lc_rs::default_provider()))
             .with_safe_default_protocol_versions()
             .expect("versions")
             .with_root_certificates(roots)

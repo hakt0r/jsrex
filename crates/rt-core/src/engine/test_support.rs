@@ -227,7 +227,7 @@ impl MockVisitor {
         let span = factory.span();
         Some(Candidate {
             start: it.span.start,
-            specifier: literal.value.as_str().to_string(),
+            specifier: literal.value.as_str()?.to_string(),
             factory_start: span.start,
             factory_end: span.end,
         })

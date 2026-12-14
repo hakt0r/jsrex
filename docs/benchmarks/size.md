@@ -62,7 +62,7 @@ redb cells, the JS surface — shares the remaining half.
 
 ## The QuickJS build
 
-`v8x` reimplements the `v8__*` C ABI over QuickJS-ng, and `deno_core =0.412.0`
+`v8x` reimplements the `v8__*` C ABI over QuickJS-ng, and `deno_core =0.414.0`
 already exposes it as the `quickjs` feature. jsrex therefore selects it at the
 feature level — no op was ported, no `v8::` call site changed:
 

@@ -1,5 +1,7 @@
 use std::io;
 
+use redb::ReadableTable;
+
 use crate::cell::{bump_wake, check_evicted, lock, CellInner, EngineState};
 use crate::lease::{LeaseRecord, LeaseState, LEASE_KEY};
 use crate::record::{self, Decoded, DecodedOp};

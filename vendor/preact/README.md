@@ -6,9 +6,9 @@ templates and `preact.render` for the client mount path. We do not fork or patch
 its semantics (see `CONTRACTS.md` §3).
 
 - Package: `preact`
-- Version: `11.0.1`
+- Version: `11.3.0`
 - File: `dist/preact.mjs`
-- SHA-256 (`preact.mjs`): `3a3201e9ccef7d30ef1273427f1b17ef8323e464b2c8d73b4fd5636af730433e`
+- SHA-256 (`preact.mjs`): `948b322c19f2fe6f0e9a8ba7f893fe5336666f2c731809f108dcefe4f8b84911`
 - SHA-256 (`LICENSE`): `1fe6958409c8c257a70c587a18b6f7f412b179b456630790d30b2ec9a8e4b7d4`
 - License: MIT — see `LICENSE`.
 

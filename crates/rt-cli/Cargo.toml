@@ -33,7 +33,7 @@ rt-workers.workspace = true
 glob = "=0.3.4"
 # The CLI context reads nodes.json, tokens.json and .jsrex.json directly. The
 # writer stays hand-rolled; serde_json is only for reading config.
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 # The runtime allocates on every request tick; glibc's malloc is the single
 # largest self-time entry in the HTTP profile. Only this binary swaps it —
 # `rt-bench` keeps the system allocator so the load generator's footprint is
@@ -43,4 +43,4 @@ libmimalloc-sys = { version = "0.1", features = ["extended"] }
 
 [dev-dependencies]
 # The matrix harness SIGSTOP/SIGCONTs real child processes; exact pin per §5.
-libc = "=0.2.190"
+libc = "=0.2.191"

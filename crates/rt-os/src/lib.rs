@@ -149,7 +149,7 @@ pub const OP_PREFIX: &str = "op_os_";
 /// Package pin reported for `contracts.md` §5 (this crate adds one third-party
 /// dependency beyond the workspace's frozen `libc`: the desktop surface's
 /// `arboard`; its D-Bus client is in-house).
-pub const LIBC_PIN: &str = "=0.2.190";
+pub const LIBC_PIN: &str = "=0.2.191";
 
 /// Clipboard crate pin (contracts.md §5).
 pub const ARBOARD_PIN: &str = "=3.7.0";

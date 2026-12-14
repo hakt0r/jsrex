@@ -45,7 +45,17 @@ fn main() {
 
     let request = request_bytes();
     let tls = std::env::var("LG_TLS").is_ok_and(|value| value != "0");
-    let tls_config = tls.then(tls::config);
+    let tls_config = if tls {
+        match tls::config() {
+            Ok(config) => Some(config),
+            Err(error) => {
+                eprintln!("rt-bench: {error}");
+                std::process::exit(2);
+            }
+        }
+    } else {
+        None
+    };
     let ktls = tls && std::env::var("LG_KTLS").is_ok_and(|value| value != "0");
     let server_name = std::env::var("LG_SNI").unwrap_or_else(|_| "localhost".into());
 

@@ -572,7 +572,7 @@ conversion between them: a cell is KV or SQL for its whole life.
 
 - **KV** — opaque bytes. The `CellStore` trait above (get/put/delete/scan) is
   this kind and only this kind. It is implemented as one `cell.redb` per cell
-  (redb 4.4.0): redb owns the B-tree, MVCC snapshots, crash safety and fsync;
+  (redb 5.0.1): redb owns the B-tree, MVCC snapshots, crash safety and fsync;
   the deterministic `log` table is the replication source. A Postgres 18+
   backend for large/HA tenants remains a future option (JSONB/GIN, skip scan,
   `uuidv7()`, virtual columns, the new AIO subsystem; drive via `libpq` or a lean

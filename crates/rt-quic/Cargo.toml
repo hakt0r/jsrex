@@ -25,7 +25,7 @@ rt-signals.workspace = true
 
 # `libc` is pinned in contracts.md §5 (not exposed via `[workspace.dependencies]`),
 # so it is pinned directly here. Used only for `close(2)`; never for I/O (the ring).
-libc = "=0.2.190"
+libc = "=0.2.191"
 
 # QUIC state machine. `default-features = false` drops the `bloom` (amplification
 # mitigation) dependency; `rustls-ring` keeps the `ring` crypto provider and
@@ -39,14 +39,14 @@ quinn-proto = { version = "=0.11.19", default-features = false, features = ["rus
 # needed to map QUIC stream ids.
 h3 = { path = "../../vendor/h3", features = ["i-implement-a-third-party-backend-and-opt-into-breaking-changes"] }
 # TLS. Matches `rt-http`'s pin exactly; `ring` provider, no `aws-lc-rs`.
-rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+rustls = { version = "=0.23.49", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 rustls-pemfile = "=2.2.0"
 # Mozilla root CAs for the verifying client (the default trust path). Matches
 # `rt-http`'s pin (`contracts.md` §5).
-webpki-roots = "=1.0.9"
+webpki-roots = "=1.0.12"
 # `h3`'s and `quinn-proto`'s data types.
-bytes = "=1.12.1"
-http = "=1.5.0"
+bytes = "=1.12.2"
+http = "=1.6.0"
 # `h3` drives its control/QPACK streams with `tokio::sync` channels; no I/O backend.
 tokio = { workspace = true, features = ["sync"] }
 
@@ -56,4 +56,4 @@ tokio = { workspace = true, features = ["sync"] }
 tokio = { workspace = true, features = ["rt", "net", "time", "io-util", "macros"] }
 # Self-signed test certificates, generated at test time (never checked in). Uses
 # the same `ring` backend as `rustls` above.
-rcgen = "=0.14.10"
+rcgen = "=0.14.12"

@@ -74,7 +74,8 @@ impl Device {
         if size == 0 {
             return Err(Error::Invalid("buffer size must be non-zero".into()));
         }
-        let usage = wgpu::BufferUsages::from_bits(usage)
+        let usage = wgpu::wgt::BufferUsagesWebGPU::from_bits(usage)
+            .map(wgpu::BufferUsages::from)
             .ok_or_else(|| Error::Invalid(format!("unknown buffer usage bits: {usage:#x}")))?;
         let descriptor = wgpu::BufferDescriptor {
             label: None,

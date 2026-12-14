@@ -14,11 +14,11 @@ crate-type = ["rlib", "cdylib"]
 # GL/EGL backend and the naga-ir/glsl/spirv frontends out of the tree.
 [dependencies]
 rt-plugin.workspace = true
-serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = "=1.0.154"
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
 # `wgsl` is not a backend: it gates `ShaderSource::Wgsl`, without which the
 # compute surface cannot exist.
-wgpu = { version = "=30.0.1", default-features = false, features = [
+wgpu = { version = "=31.0.1", default-features = false, features = [
     "std",
     "vulkan",
     "wgsl",

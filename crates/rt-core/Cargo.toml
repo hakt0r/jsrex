@@ -68,46 +68,46 @@ rt-stun = { workspace = true, optional = true }
 
 # `libc` is pinned in contracts.md §5; used for `stat`/`mmap`/`open` on the
 # zero-copy file-body path.
-libc = "=0.2.190"
+libc = "=0.2.191"
 
 # The HTTP/3 response path carries arena-backed bodies as `Bytes`, so a
 # registered chunk moves into the descriptor without a copy. Same pin as
 # `rt-quic` (contracts.md §5).
-bytes = "=1.12.1"
+bytes = "=1.12.2"
 
 # The import map at the project/bundle root is plain JSON. This is the same
 # pinned version `deno_core` already resolves, so it adds no new package.
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 
 # The local development CA + leaf certificates live in the `rt:dev` module.
 
 # Only pulled in with `--features engine`; pinned exactly, see contracts.md §5.
 # The JS backend is not chosen here: `deno_core`'s `v8`/`quickjs` features come
 # from our `engine`/`engine-quickjs` features, which keep them disjoint.
-deno_core = { version = "=0.412.0", default-features = false, optional = true }
-tokio = { version = "=1.53.3", default-features = false, features = ["rt", "net", "io-util", "time", "sync"], optional = true }
+deno_core = { version = "=0.414.0", default-features = false, optional = true }
+tokio = { version = "=1.54.2", default-features = false, features = ["rt", "net", "io-util", "time", "sync"], optional = true }
 
 # JSX is transformed in the loader before V8 sees the source (see
 # engine/loader.rs). oxc ships in lockstep versions; pinned exactly.
-oxc_allocator = { version = "=0.154.0", optional = true }
-oxc_ast = { version = "=0.154.0", optional = true }
-oxc_ast_visit = { version = "=0.154.0", optional = true }
-oxc_codegen = { version = "=0.154.0", optional = true }
-oxc_parser = { version = "=0.154.0", optional = true }
-oxc_semantic = { version = "=0.154.0", optional = true }
-oxc_span = { version = "=0.154.0", optional = true }
-oxc_transformer = { version = "=0.154.0", optional = true }
+oxc_allocator = { version = "=0.163.0", optional = true }
+oxc_ast = { version = "=0.163.0", optional = true }
+oxc_ast_visit = { version = "=0.163.0", optional = true }
+oxc_codegen = { version = "=0.163.0", optional = true }
+oxc_parser = { version = "=0.163.0", optional = true }
+oxc_semantic = { version = "=0.163.0", optional = true }
+oxc_span = { version = "=0.163.0", optional = true }
+oxc_transformer = { version = "=0.163.0", optional = true }
 
 [dev-dependencies]
 # The dev-certificate fixture issues a real leaf for the HTTPS path.
 rt-dev.workspace = true
 # Engine tests also mint throwaway certificates for TLS/WebSocket fixtures.
-rcgen = "=0.14.10"
+rcgen = "=0.14.12"
 # The compression tests build reference gzip/zlib bodies in Rust.
-flate2 = { version = "=1.1.10", default-features = false, features = ["rust_backend"] }
+flate2 = { version = "=1.1.11", default-features = false, features = ["rust_backend"] }
 # The engine tests drive real signals/processes (pthread_sigmask + pthread_kill),
 # pinned exactly to match the rest of the workspace (contracts.md §5).
-libc = "=0.2.190"
+libc = "=0.2.191"
 # A Tokio runtime + ring reactor for the HTTPS engine tests: the HTTP/1.1 client
 # (tokio-rustls) and the runtime's own `fetch` client over ALPN `h2`.
 tokio = { workspace = true, features = ["rt", "net", "io-util", "time", "macros"] }

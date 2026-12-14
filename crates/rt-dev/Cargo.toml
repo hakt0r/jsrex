@@ -12,5 +12,5 @@ crate-type = ["rlib", "cdylib"]
 # exact pin `rt-core` used for the development certificate path.
 [dependencies]
 rt-plugin.workspace = true
-rcgen = "=0.14.10"
-serde_json = "=1.0.154"
+rcgen = "=0.14.12"
+serde_json = "=1.0.157"

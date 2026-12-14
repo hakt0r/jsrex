@@ -36,23 +36,23 @@ tokio.workspace = true
 # `libc` is pinned in contracts.md §5 (not exposed via `[workspace.dependencies]`),
 # so it is pinned directly here. Used for the listening socket / `sockaddr` bytes;
 # never for I/O (that is the ring).
-libc = "=0.2.190"
+libc = "=0.2.191"
 
 # Connection/op tables are keyed by monotonically increasing ids and probed on
 # every completion; FxHash keeps that off the SipHash path.
-rustc-hash = "=2.1.3"
+rustc-hash = "=2.1.4"
 
 # TLS. `rustls` is pinned with the `aws-lc-rs` crypto provider (the OpenSSL-derived
 # assembly RSA/ECDHE paths: RSA-2048 signing is ~2x `ring`'s and dominates the
 # handshake cost of this benchmark). `ring` stays enabled so tests and `rt-quic`
 # can keep building explicit ring providers from the unified feature set.
-rustls = { version = "=0.23.46", default-features = false, features = ["aws_lc_rs", "ring", "std", "tls12", "logging"] }
+rustls = { version = "=0.23.49", default-features = false, features = ["aws_lc_rs", "ring", "std", "tls12", "logging"] }
 # Shared cross-process TLS ticket key (JSREX_TICKET_KEY). Same pin as rt-core.
 ring = "=0.17.14"
 # PEM cert/key loading (server cert chain + private key).
 rustls-pemfile = "=2.2.0"
 # Mozilla root CAs for the `fetch` client.
-webpki-roots = "=1.0.9"
+webpki-roots = "=1.0.12"
 # HPACK for the in-house HTTP/2 layer. `httlib-huffman` is HPACK's Huffman string
 # codec (a separate crate, pulled in for Huffman decode/encode).
 httlib-hpack = "=0.1.3"
@@ -64,7 +64,7 @@ httlib-huffman = "=0.3.4"
 tokio = { workspace = true, features = ["rt", "net", "time", "io-util", "macros"] }
 # Self-signed test certificates, generated at test time (never checked in). Uses
 # the same `ring` backend as `rustls` above.
-rcgen = "=0.14.10"
+rcgen = "=0.14.12"
 # TLS for the external-ALPN test probes (negotiating `h2`/`http/1.1` against our
 # server, and the HTTP/1.1 engine test client). Test-only; `default-features =
 # false` + `ring` keeps `aws-lc-sys` (cmake) out of the build.

@@ -122,6 +122,8 @@ fn roots_from_pem(ca_pem: &[u8]) -> io::Result<rustls::RootCertStore> {
     Ok(roots)
 }
 
+// quinn-proto is built with rustls-ring, whose provider has no post-quantum groups.
+#[allow(deprecated)]
 fn provider() -> rustls::crypto::CryptoProvider {
     rustls::crypto::ring::default_provider()
 }

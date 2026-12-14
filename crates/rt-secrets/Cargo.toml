@@ -19,7 +19,7 @@ aes-gcm = { version = "=0.11.1", default-features = false, features = [
     "alloc",
 ] }
 base64 = "=0.23.1"
-getrandom = "=0.4.3"
-serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = "=1.0.154"
-libc = "=0.2.190"
+getrandom = "=0.4.4"
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+libc = "=0.2.191"

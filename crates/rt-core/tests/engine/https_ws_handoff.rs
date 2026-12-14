@@ -43,7 +43,7 @@ fn client_config(cert_der: CertificateDer<'static>) -> rs::ClientConfig {
     let mut roots = rs::RootCertStore::empty();
     roots.add(cert_der).expect("trust test cert");
     let mut config =
-        rs::ClientConfig::builder_with_provider(Arc::new(rs::crypto::ring::default_provider()))
+        rs::ClientConfig::builder_with_provider(Arc::new(rs::crypto::aws_lc_rs::default_provider()))
             .with_safe_default_protocol_versions()
             .expect("versions")
             .with_root_certificates(roots)

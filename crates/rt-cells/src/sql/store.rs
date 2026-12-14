@@ -28,7 +28,7 @@ impl Store {
         Self::install(conn)
     }
 
-    fn install(conn: Connection) -> io::Result<Self> {
+    fn install(mut conn: Connection) -> io::Result<Self> {
         let reserved = Arc::new(AtomicBool::new(false));
         let flag = Arc::clone(&reserved);
         conn.authorizer(Some(move |context: AuthContext<'_>| {

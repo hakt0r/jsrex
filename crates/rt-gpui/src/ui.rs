@@ -13,8 +13,8 @@ use std::time::Duration;
 
 use gpui::prelude::*;
 use gpui::{
-    div, px, size, App, Application, AsyncApp, Context, Entity, IntoElement, Render, SharedString,
-    Timer, TitlebarOptions, Window, WindowBounds, WindowHandle, WindowOptions as GpuiWindowOptions,
+    div, px, size, App, AsyncApp, Context, Entity, IntoElement, Render, SharedString, TitlebarOptions,
+    Window, WindowBounds, WindowHandle, WindowOptions as GpuiWindowOptions,
 };
 
 use crate::app::{push_event, Command, Event};
@@ -34,7 +34,7 @@ pub(crate) fn run_ui(
     let launched = Arc::new(AtomicBool::new(false));
     let launch_flag = launched.clone();
     let result = catch_unwind(AssertUnwindSafe(move || {
-        let app = Application::new();
+        let app = gpui_platform::application();
         app.run(move |cx| {
             spawn_loop(cx, receiver);
             launch_flag.store(true, Ordering::Relaxed);
@@ -68,14 +68,20 @@ struct OpenWindow {
     handle: WindowHandle<Root>,
 }
 
+struct Opening {
+    id: u32,
+    entity: Entity<Root>,
+    task: gpui::Task<gpui::Result<WindowHandle<Root>>>,
+}
+
 fn spawn_loop(cx: &mut App, receiver: Receiver<Command>) {
     cx.spawn(async move |cx| {
         let mut windows: HashMap<u32, OpenWindow> = HashMap::new();
         loop {
-            Timer::after(TICK).await;
-            let closed = cx.update(|cx| reconcile(cx, &mut windows)).unwrap_or(false);
-            if closed || run_tick(cx, &mut windows, &receiver) {
-                let _ = cx.update(|cx| cx.quit());
+            cx.background_executor().timer(TICK).await;
+            let closed = cx.update(|cx| reconcile(cx, &mut windows));
+            if closed || run_tick(cx, &mut windows, &receiver).await {
+                cx.update(|cx| cx.quit());
                 break;
             }
         }
@@ -83,14 +89,13 @@ fn spawn_loop(cx: &mut App, receiver: Receiver<Command>) {
     .detach();
 }
 
-fn run_tick(
-    cx: &mut AsyncApp,
+async fn run_tick(
+    cx: &AsyncApp,
     windows: &mut HashMap<u32, OpenWindow>,
     receiver: &Receiver<Command>,
 ) -> bool {
     let commands = drain(receiver);
-    cx.update(|cx| apply_commands(cx, windows, commands))
-        .unwrap_or(false)
+    apply_commands(cx, windows, commands).await
 }
 
 fn drain(receiver: &Receiver<Command>) -> Vec<Command> {
@@ -101,41 +106,46 @@ fn drain(receiver: &Receiver<Command>) -> Vec<Command> {
     commands
 }
 
-fn apply_commands(
-    cx: &mut App,
+async fn apply_commands(
+    cx: &AsyncApp,
     windows: &mut HashMap<u32, OpenWindow>,
     commands: Vec<Command>,
 ) -> bool {
-    commands.into_iter().fold(false, |quit, command| {
-        apply_command(cx, windows, command) || quit
-    })
+    let mut quit = false;
+    for command in commands {
+        quit |= apply_command(cx, windows, command).await;
+    }
+    quit
 }
 
-fn apply_command(cx: &mut App, windows: &mut HashMap<u32, OpenWindow>, command: Command) -> bool {
+async fn apply_command(
+    cx: &AsyncApp,
+    windows: &mut HashMap<u32, OpenWindow>,
+    command: Command,
+) -> bool {
     match command {
         Command::Open { id, options } => {
-            open_window(cx, windows, id, options);
+            let opening = cx.update(|cx| begin_open(cx, id, options));
+            let Opening { id, entity, task } = opening;
+            if let Ok(handle) = task.await {
+                windows.insert(id, OpenWindow { entity, handle });
+            }
             false
         }
         Command::Render { id, scene } => {
-            render_window(cx, windows, id, scene);
+            cx.update(|cx| render_window(cx, windows, id, scene));
             false
         }
         Command::Title { id, title } => {
-            set_title(cx, windows, id, title);
+            cx.update(|cx| set_title(cx, windows, id, title));
             false
         }
-        Command::Close { id } => close_window(cx, windows, id),
+        Command::Close { id } => cx.update(|cx| close_window(cx, windows, id)),
         Command::Quit => true,
     }
 }
 
-fn open_window(
-    cx: &mut App,
-    windows: &mut HashMap<u32, OpenWindow>,
-    id: u32,
-    options: WindowOptions,
-) {
+fn begin_open(cx: &mut App, id: u32, options: WindowOptions) -> Opening {
     let background = parse_color(&options.background);
     let entity = cx.new(|_| Root {
         id,
@@ -143,15 +153,15 @@ fn open_window(
         background,
     });
     let window_options = build_window_options(&options, cx);
-    let handle = cx.open_window(window_options, |_, _| entity.clone());
-    if let Ok(handle) = handle {
-        windows.insert(id, OpenWindow { entity, handle });
-    }
+    let root = entity.clone();
+    let task = cx.open_window(window_options, move |_, _| root);
+    Opening { id, entity, task }
 }
 
 fn build_window_options(options: &WindowOptions, cx: &App) -> GpuiWindowOptions {
     GpuiWindowOptions {
         window_bounds: Some(WindowBounds::centered(
+            None,
             size(px(options.width), px(options.height)),
             cx,
         )),
@@ -232,12 +242,14 @@ mod tests {
         }
         let (done, wait) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
-            Application::new().run(|cx| {
+            gpui_platform::application().run(|cx| {
                 cx.open_window(GpuiWindowOptions::default(), |_, cx| cx.new(|_| Probe))
-                    .ok();
+                    .detach();
                 cx.spawn(async move |cx| {
-                    Timer::after(Duration::from_millis(500)).await;
-                    let _ = cx.update(|cx| cx.quit());
+                    cx.background_executor()
+                        .timer(Duration::from_millis(500))
+                        .await;
+                    cx.update(|cx| cx.quit());
                 })
                 .detach();
             });

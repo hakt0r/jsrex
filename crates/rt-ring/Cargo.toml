@@ -11,8 +11,8 @@ license.workspace = true
 #
 # This crate is a BASE layer: it has NO internal (rt-*) dependencies.
 [dependencies]
-io-uring = "=0.7.15"
-tokio = { version = "=1.53.3", default-features = false, features = ["rt", "net", "io-util", "time", "sync", "macros"] }
+io-uring = "=0.7.17"
+tokio = { version = "=1.54.2", default-features = false, features = ["rt", "net", "io-util", "time", "sync", "macros"] }
 # Already a transitive dependency of `io-uring`; taken directly for `errno`
 # constants and `sockaddr`/`statx`/`openat` flag values used by the op builders.
-libc = "=0.2.190"
+libc = "=0.2.191"

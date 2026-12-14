@@ -11,5 +11,5 @@ license.workspace = true
 # a HOME; `serde_json` reads the config file with the same pinned version the
 # workspace already uses.
 [dependencies]
-serde_json = "=1.0.154"
-libc = "=0.2.190"
+serde_json = "=1.0.157"
+libc = "=0.2.191"

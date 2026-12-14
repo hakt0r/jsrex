@@ -202,6 +202,7 @@ impl TextureDescriptor {
             dimension: wgpu::TextureDimension::D2,
             format: self.format.to_wgpu(),
             usage: wgpu::TextureUsages::from_bits_truncate(self.usage),
+            texture_binding_view_dimension: None,
             view_formats: &[],
         }
     }
@@ -220,6 +221,7 @@ impl TextureDescriptor {
             format: self.format.to_wgpu(),
             usage: hal_usage(self.usage),
             memory_flags: wgpu::hal::MemoryFlags::empty(),
+            texture_binding_view_dimension: None,
             view_formats: Vec::new(),
         }
     }

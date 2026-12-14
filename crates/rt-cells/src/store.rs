@@ -9,8 +9,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use redb::backends::InMemoryBackend;
 use redb::{
-    Database, DatabaseError, Durability, Range, ReadTransaction, ReadableDatabase, ReadableTable,
-    ReadableTableMetadata, Table, TableDefinition, WriteTransaction,
+    CompactionMode, Database, DatabaseError, Durability, Range, ReadTransaction, ReadableDatabase,
+    ReadableTable, ReadableTableMetadata, Table, TableDefinition, WriteTransaction,
 };
 
 pub(crate) const DB_FILE: &str = "cell.redb";
@@ -119,7 +119,8 @@ impl Store {
     pub(crate) fn compact(&self) -> io::Result<()> {
         let mut guard = self.db.write().unwrap_or_else(PoisonError::into_inner);
         let db = guard.as_mut().ok_or_else(closed)?;
-        db.compact().map_err(|error| failed("compact", error))?;
+        db.compact(CompactionMode::Balanced)
+            .map_err(|error| failed("compact", error))?;
         Ok(())
     }
 
@@ -185,7 +186,7 @@ pub(crate) fn log_records(
         .map_err(|error| failed("open log", error))?;
     let mut out = Vec::new();
     let entries = table
-        .range::<u64>((Excluded(after), Unbounded))
+        .range((Excluded(after), Unbounded))
         .map_err(|error| failed("read log", error))?;
     for entry in entries {
         let (seq, body) = entry.map_err(|error| failed("read log", error))?;
@@ -291,13 +292,13 @@ pub(crate) fn scan(txn: &ReadTransaction, prefix: &[u8]) -> io::Result<BTreeMap<
         Some(end) => drain(
             &mut out,
             table
-                .range::<&[u8]>(prefix..end.as_slice())
+                .range(prefix..end.as_slice())
                 .map_err(|error| failed("scan", error))?,
         )?,
         None => drain(
             &mut out,
             table
-                .range::<&[u8]>(prefix..)
+                .range(prefix..)
                 .map_err(|error| failed("scan", error))?,
         )?,
     }
@@ -324,7 +325,7 @@ pub(crate) fn scan_page(
     };
     let mut out = BTreeMap::new();
     for entry in table
-        .range::<&[u8]>((start, end))
+        .range((start, end))
         .map_err(|error| failed("scan", error))?
     {
         let (key, value) = entry.map_err(|error| failed("scan", error))?;
@@ -346,7 +347,7 @@ pub(crate) fn scan_all(txn: &ReadTransaction) -> io::Result<BTreeMap<Vec<u8>, Ve
         .map_err(|error| failed("open data", error))?;
     let mut out = BTreeMap::new();
     let entries = table
-        .range::<&[u8]>(..)
+        .range(..)
         .map_err(|error| failed("scan", error))?;
     for entry in entries {
         let (key, value) = entry.map_err(|error| failed("scan", error))?;

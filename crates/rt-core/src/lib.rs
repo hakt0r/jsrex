@@ -54,13 +54,13 @@ pub const BUILD_ID: &str = env!("JREX_BUILD_ID");
 /// It is absent for an uncompiled runtime, which loads every installed module.
 pub const MODULE_ALLOWLIST: &str = "__jsrex_modules__";
 /// Exact engine pin (see `contracts.md` §5).
-pub const ENGINE_PIN: &str = "=0.412.0";
+pub const ENGINE_PIN: &str = "=0.414.0";
 /// The resolved V8 version, from `deno_core`'s transitive `deno_v8` — **not** a
 /// direct dependency. `rt-core` deliberately does not pin `v8` itself: a second
-/// copy would only double the build time and binary size. `deno_core =0.412.0`
-/// reaches `v8 =150.4.0` through `deno_v8 =0.4.0` (verify with
+/// copy would only double the build time and binary size. `deno_core =0.414.0`
+/// reaches `v8 =158.1.0` through `deno_v8 =0.6.0` (verify with
 /// `cargo tree -p rt-core --features engine -i v8`).
-pub const V8_PIN: &str = "=150.4.0";
+pub const V8_PIN: &str = "=158.1.0";
 
 /// Map an `rt:` specifier to its source file, per `contracts.md` §3.
 ///

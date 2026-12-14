@@ -6,27 +6,23 @@ server-side rendering path: `render(vnode) -> string` turns a Preact vnode tree
 (see `CONTRACTS.md` §3).
 
 - Package: `preact-render-to-string`
-- Version: `6.8.1`
+- Version: `6.8.4`
 - File: `dist/index.mjs`
-- SHA-256 (upstream `dist/index.mjs`): `488b86a50e7a4c93ea6cff542d6b119f389161f80336aca23fb7b0dd1d642211`
-- SHA-256 (`preact-render-to-string.mjs`, vendored): `5bd674b359d02c87bab9b0cf56e487133b634582128b7f7a5901c5388f104f60`
+- SHA-256 (upstream `dist/index.mjs`): `ab392e792bb0a4b94b36065af3cdae962e0441f686831e549c325c08175118e9`
+- SHA-256 (`preact-render-to-string.mjs`, vendored): `020dad1f24102afa5e336229a61f19f6df4a7e8ab7152b9d72888998911ba79e`
 - SHA-256 (`LICENSE`): `f1f6a1f3170072992cfdbbd59b125a04b9e810f6d1e08bb459741f54904a3460`
 - License: MIT — see `LICENSE`.
 
 ## Vendoring patch (the only change)
 
-The upstream `dist/index.mjs` opens with a **bare** import:
-
-```js
-import { h, Fragment, options } from "preact";
-```
+The upstream `dist/index.mjs` imports from the **bare** specifier `preact`.
 
 jsrex ships no `node_modules` and takes no build step, so a bare specifier has
 nowhere to resolve to. The vendored file rewrites that one specifier to a
 relative path into the sibling vendored package:
 
 ```js
-import { h, Fragment, options } from "../preact/preact.mjs";
+from "../preact/preact.mjs"
 ```
 
 That is the entire diff — no other byte changed. Upstream hash and vendored hash

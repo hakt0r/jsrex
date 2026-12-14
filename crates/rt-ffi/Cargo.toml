@@ -17,10 +17,10 @@ crate-type = ["rlib", "cdylib"]
 # name constants that `rt-core` registers with the engine.
 [dependencies]
 rt-plugin.workspace = true
-libloading = "=0.9.0"
-serde_json = "=1.0.154"
+libloading = "=0.9.1"
+serde_json = "=1.0.157"
 
 [dev-dependencies]
 # `libc` gives the integration tests portable `libc.so.6` symbol declarations and
 # `pid_t`. It is already in the workspace lock (via `io-uring`); exact pin per §5.
-libc = "=0.2.190"
+libc = "=0.2.191"

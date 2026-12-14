@@ -167,7 +167,7 @@ fn run_tls_client(
     runtime.block_on(async move {
         let mut roots = rs::RootCertStore::empty();
         roots.add(certificate).unwrap();
-        let config = rs::ClientConfig::builder_with_provider(Arc::new(rs::crypto::ring::default_provider()))
+        let config = rs::ClientConfig::builder_with_provider(Arc::new(rs::crypto::aws_lc_rs::default_provider()))
             .with_safe_default_protocol_versions()
             .unwrap()
             .with_root_certificates(roots)

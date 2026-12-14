@@ -11,8 +11,8 @@ rt-ring.workspace = true
 rt-net.workspace = true
 
 tokio.workspace = true
-libc = "=0.2.190"
-rustls = { version = "=0.23.46", default-features = false, features = ["aws_lc_rs", "ring", "std", "tls12", "logging"] }
+libc = "=0.2.191"
+rustls = { version = "=0.23.49", default-features = false, features = ["aws_lc_rs", "ring", "std", "tls12", "logging"] }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["rt", "net", "time", "io-util", "macros"] }

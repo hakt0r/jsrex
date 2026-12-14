@@ -220,7 +220,7 @@ in [`docs/benchmarks/bench-tls.md`](./docs/benchmarks/bench-tls.md).
 
 ### Storage
 
-- Durable cells store state in one `cell.redb` (redb 4.4.0) instead of the
+- Durable cells store state in one `cell.redb` (redb 5.0.1) instead of the
   bespoke `log.bin`/`snapshot.bin` engine. Crash safety is page-level; commits
   stay `Durability::Immediate`. The `Cell` API, commit deltas, watch cursors,
   leases/fencing, `LOCK` semantics and the `JSEXSEG`/`JSEXSNAP` wire formats are

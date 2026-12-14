@@ -141,8 +141,7 @@ impl Adapter {
 
     fn transport_features(&self) -> wgpu::Features {
         let available = self.inner.features();
-        available
-            & (wgpu::Features::BGRA8UNORM_STORAGE | wgpu::Features::VULKAN_EXTERNAL_MEMORY_DMA_BUF)
+        available & wgpu::Features::BGRA8UNORM_STORAGE
     }
 }
 

@@ -12,13 +12,13 @@ sqlite = ["dep:rusqlite", "dep:libsqlite3-sys"]
 [dependencies]
 rt-paths.workspace = true
 tokio = { workspace = true, features = ["sync"] }
-redb = "=4.4.0"
-libc = "=0.2.190"
-rusqlite = { version = "=0.40.2", default-features = false, features = [
+redb = "=5.0.1"
+libc = "=0.2.191"
+rusqlite = { version = "=0.44.0", default-features = false, features = [
     "bundled",
     "session",
 ], optional = true }
-libsqlite3-sys = { version = "=0.38.2", default-features = false, features = [
+libsqlite3-sys = { version = "=0.41.0", default-features = false, features = [
     "bundled",
 ], optional = true }
 

@@ -16,7 +16,7 @@ pub fn render_scene(scene: &Scene, window: u32) -> AnyElement {
         Scene::Row(container) => render_container(container, window, false),
         Scene::Label(label) => render_label(label),
         Scene::Button(button) => render_button(button, window),
-        Scene::Spacer => div().flex_grow().into_any_element(),
+        Scene::Spacer => div().flex_grow_1().into_any_element(),
         Scene::Divider(divider) => render_divider(divider),
     }
 }
@@ -55,7 +55,7 @@ fn apply_layout(mut element: Div, container: &Container) -> Div {
         element = element.h(px(height));
     }
     if container.grow {
-        element = element.flex_grow();
+        element = element.flex_grow_1();
     }
     element
 }

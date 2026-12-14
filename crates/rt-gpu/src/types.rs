@@ -111,7 +111,7 @@ impl BindGroupLayoutEntry {
     pub(crate) fn to_wgpu(self) -> wgpu::BindGroupLayoutEntry {
         wgpu::BindGroupLayoutEntry {
             binding: self.binding,
-            visibility: wgpu::ShaderStages::from_bits_truncate(self.visibility),
+            visibility: wgpu::wgt::ShaderStagesWebGPU::from_bits_truncate(self.visibility).into(),
             ty: wgpu::BindingType::Buffer {
                 ty: self.ty.to_wgpu(),
                 has_dynamic_offset: false,

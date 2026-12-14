@@ -32,7 +32,7 @@ fn client_config(der: &[u8], alpn: &[&[u8]]) -> Arc<ClientConfig> {
         .add(CertificateDer::from(der.to_vec()))
         .expect("add root");
     let mut cfg =
-        ClientConfig::builder_with_provider(Arc::new(rs::crypto::ring::default_provider()))
+        ClientConfig::builder_with_provider(Arc::new(rs::crypto::aws_lc_rs::default_provider()))
             .with_safe_default_protocol_versions()
             .expect("versions")
             .with_root_certificates(roots)

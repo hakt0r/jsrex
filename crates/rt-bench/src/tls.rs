@@ -28,16 +28,17 @@ const TICKET_SLICE_MS: i32 = 2;
 const TICKET_POLLS: usize = 4;
 const RECORD_HEADER: usize = 5;
 
-pub fn config() -> Arc<ClientConfig> {
-    let _ = provider().clone().install_default();
-    let mut config = ClientConfig::builder()
+pub fn config() -> io::Result<Arc<ClientConfig>> {
+    let mut config = ClientConfig::builder_with_provider(Arc::new(provider().clone()))
+        .with_safe_default_protocol_versions()
+        .map_err(io::Error::other)?
         .dangerous()
         .with_custom_certificate_verifier(Arc::new(NoVerify))
         .with_no_client_auth();
     config.alpn_protocols = vec![b"http/1.1".to_vec()];
     config.resumption = rustls::client::Resumption::disabled();
     config.enable_secret_extraction = true;
-    Arc::new(config)
+    Ok(Arc::new(config))
 }
 
 fn provider() -> &'static CryptoProvider {

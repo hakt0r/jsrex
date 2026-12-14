@@ -371,7 +371,10 @@ fn take_local() -> Vec<Completion> {
 }
 
 fn resolve(scope: &mut v8::PinScope, resolver: v8::Global<v8::PromiseResolver>, done: &Completion) {
-    let resolver = resolver.open(scope);
+    // SAFETY: the resolver was created in this runtime's isolate and removed
+    // from PENDING while `scope` is still active on that same isolate.
+    #[allow(unused_unsafe)]
+    let resolver = unsafe { resolver.open(scope) };
     // A deferred `KIND_SHARED_BUFFER` only carries the copied bytes; the module's
     // mapping is gone, so wrapping that copy would alias freed memory.
     if done.kind == KIND_SHARED_BUFFER {

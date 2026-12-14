@@ -33,7 +33,7 @@ fn ca_and_client() -> (String, String, String) {
 /// A client trusting `server_pem`, optionally presenting a client certificate.
 fn client_config(server_pem: &str, client: Option<(&str, &str)>) -> ClientConfig {
     let builder = rustls::ClientConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
+        rustls::crypto::aws_lc_rs::default_provider(),
     ))
     .with_safe_default_protocol_versions()
     .expect("versions")

@@ -27,15 +27,17 @@ pub(crate) fn create(device: &Device, desc: &TextureDescriptor) -> Result<Textur
         )
     };
     let descriptor = desc.to_wgpu();
-    // SAFETY: `image` and `memory` were created on this device's raw VkDevice and
-    // are handed to wgpu wholesale; nothing else references them.
+    // SAFETY: `image` and `memory` were created on this device's raw VkDevice,
+    // cleared to zero in TRANSFER_DST_OPTIMAL layout by `vulkan_image::allocate`,
+    // and handed to wgpu wholesale; nothing else references them.
     let inner = unsafe {
         device
             .inner
             .create_texture_from_hal::<wgpu::hal::vulkan::Api>(
                 hal_texture,
                 &descriptor,
-                wgpu::TextureUses::UNINITIALIZED,
+                wgpu::TextureUses::COPY_DST,
+                true,
             )
     };
     Ok(Texture {

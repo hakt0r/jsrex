@@ -934,8 +934,8 @@ fresh 1-RTT connection. HTTP/3 datagrams are not implemented: the vendored `h3`
 exposes `enable_datagram` (it advertises the `H3_DATAGRAM` setting) but no
 send/receive API, so wiring them would require a vendor API addition.
 
-**Pins.** `quinn-proto` `0.11.19`, `h3` `0.0.8`, `rustls` `0.23.46`,
-`webpki-roots` `1.0.9` (exact pins in `contracts.md §5`). Reversible: if we ever
+**Pins.** `quinn-proto` `0.11.19`, `h3` `0.0.8`, `rustls` `0.23.49`,
+`webpki-roots` `1.0.12` (exact pins in `contracts.md §5`). Reversible: if we ever
 accept a second I/O path, `quinn` can be reconsidered, exactly as ADR-0001 notes
 for `hyper`.
 
@@ -976,7 +976,7 @@ default workspace build stays fast and oxc-free. `html` (htm) remains the
 zero-transform path.
 
 **Pins.** `oxc_allocator`, `oxc_ast`, `oxc_codegen`, `oxc_parser`, `oxc_semantic`,
-`oxc_span`, `oxc_transformer` at `0.154.0`; Rust toolchain pinned to
+`oxc_span`, `oxc_transformer` at `0.163.0`; Rust toolchain pinned to
 `nightly-2026-10-15` in `rust-toolchain.toml`. Exact pins in `contracts.md §5`.
 
 ## ADR-0002 — Zero-copy is a hard requirement; the arena/view model

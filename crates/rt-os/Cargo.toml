@@ -35,12 +35,12 @@ desktop = ["dep:arboard"]
 rt-ring.workspace = true
 rt-signals.workspace = true
 rt-plugin = { workspace = true, optional = true }
-libc = "=0.2.190"
+libc = "=0.2.191"
 # Clipboard: `default-features = false` drops arboard's `image-data` bundle
 # (`image`, `png`, …); we only read/write text.
 arboard = { version = "=3.7.0", default-features = false, optional = true }
 
 [dev-dependencies]
-tokio = { version = "=1.53.3", default-features = false, features = ["rt", "net", "io-util", "time"] }
+tokio = { version = "=1.54.2", default-features = false, features = ["rt", "net", "io-util", "time"] }
 # The end-to-end tests raise a real signal and spawn a real child.
-libc = "=0.2.190"
+libc = "=0.2.191"

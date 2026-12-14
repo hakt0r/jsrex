@@ -58,16 +58,16 @@ license = "MIT OR Apache-2.0"
 # --- Track A: engine -------------------------------------------------------
 # Pinned exactly; the engine is behind the `engine` cargo feature (off by
 # default) so the default workspace builds in seconds. deno_core reaches
-# v8 150.4.0 transitively via deno_v8 0.4.0; we do not pin v8 directly.
+# v8 158.1.0 transitively via deno_v8 0.6.0; we do not pin v8 directly.
 #
 # No default features: the JS backend is picked by our own `engine` (V8) or
 # `engine-quickjs` feature, and deno_core's own defaults would force V8 on
 # every downstream crate before we get a say.
-deno_core = { version = "=0.412.0", default-features = false }
+deno_core = { version = "=0.414.0", default-features = false }
 
 # --- Track B: io_uring reactor --------------------------------------------
 # `io-uring` is pinned directly in `rt-ring` (its sole consumer), not here.
-tokio = { version = "=1.53.3", default-features = false, features = ["rt", "net", "io-util", "time"] }
+tokio = { version = "=1.54.2", default-features = false, features = ["rt", "net", "io-util", "time"] }
 
 # --- internal crates -------------------------------------------------------
 rt-core = { path = "crates/rt-core" }
@@ -97,12 +97,8 @@ rt-dev = { path = "crates/rt-dev" }
 # --- Track J: optional native UI ------------------------------------------
 # GPUI is a whole windowing stack (blade/Vulkan, cosmic-text, wayland/x11), so
 # it ships only as the downloadable `rt:gpui` module, never in the core binary.
-gpui = "=0.2.2"
-
-# `gpui_http_client` pulls `xattr 0.2.3`, which predates libc dropping
-# `ENOATTR` on Linux; the vendored copy maps it to `ENODATA` there.
-[patch.crates-io]
-xattr = { path = "vendor/xattr" }
+gpui = "=0.3.0"
+gpui_platform = { version = "=0.3.0", features = ["wayland", "x11"] }
 
 [profile.release]
 lto = "thin"

@@ -1,7 +1,7 @@
 use std::io;
 
 use rsa::signature::{RandomizedSigner, SignatureEncoding, Signer, Verifier};
-use rsa::{pkcs1v15, pss, BoxedUint, Oaep, RsaPrivateKey, RsaPublicKey};
+use rsa::{pkcs1v15, pss, BoxedUint, Oaep, PrivateKey, PublicKey};
 use sha1::Sha1;
 use sha2::{Sha256, Sha384, Sha512};
 
@@ -41,7 +41,7 @@ pub(crate) fn op_web_rsa_sign(
     let salt = salt_len as usize;
     let mut rng = os_rng();
     let key =
-        RsaPrivateKey::from_pkcs8_der(pkcs8).map_err(|_| failed("invalid RSA private key"))?;
+        PrivateKey::from_pkcs8_der(pkcs8).map_err(|_| failed("invalid RSA private key"))?;
     let signature = match (scheme, hash) {
         (1, 1) => pkcs1v15::SigningKey::<Sha1>::new(key)
             .sign(message)
@@ -100,7 +100,7 @@ pub(crate) fn op_web_rsa_verify(
 pub(crate) fn op_web_rsa_generate(bits: u32, exponent: &[u8]) -> Result<Vec<u8>, io::Error> {
     use rsa::pkcs8::EncodePrivateKey;
     let exponent = boxed_uint(exponent)?;
-    let key = RsaPrivateKey::new_with_exp(&mut os_rng(), bits as usize, exponent)
+    let key = PrivateKey::new_with_exp(&mut os_rng(), bits as usize, exponent)
         .map_err(|_| failed("RSA key generation failed"))?;
     let document = key
         .to_pkcs8_der()
@@ -125,7 +125,7 @@ pub(crate) fn op_web_rsa_oaep_decrypt(
 ) -> Result<Vec<u8>, io::Error> {
     use rsa::pkcs8::DecodePrivateKey;
     let key =
-        RsaPrivateKey::from_pkcs8_der(pkcs8).map_err(|_| failed("invalid RSA private key"))?;
+        PrivateKey::from_pkcs8_der(pkcs8).map_err(|_| failed("invalid RSA private key"))?;
     match hash {
         1 => key.decrypt(Oaep::<Sha1>::new(), ciphertext),
         2 => key.decrypt(Oaep::<Sha256>::new(), ciphertext),
@@ -136,7 +136,7 @@ pub(crate) fn op_web_rsa_oaep_decrypt(
     .map_err(|_| failed("RSA-OAEP decryption failed"))
 }
 
-fn oaep_encrypt(key: &RsaPublicKey, hash: u32, message: &[u8]) -> Result<Vec<u8>, io::Error> {
+fn oaep_encrypt(key: &PublicKey, hash: u32, message: &[u8]) -> Result<Vec<u8>, io::Error> {
     let mut rng = os_rng();
     match hash {
         1 => key.encrypt(&mut rng, Oaep::<Sha1>::new(), message),
@@ -148,10 +148,10 @@ fn oaep_encrypt(key: &RsaPublicKey, hash: u32, message: &[u8]) -> Result<Vec<u8>
     .map_err(|_| failed("RSA-OAEP encryption failed"))
 }
 
-fn public_key(modulus: &[u8], exponent: &[u8]) -> Result<RsaPublicKey, io::Error> {
+fn public_key(modulus: &[u8], exponent: &[u8]) -> Result<PublicKey, io::Error> {
     let modulus = boxed_uint(modulus)?;
     let exponent = boxed_uint(exponent)?;
-    RsaPublicKey::new(modulus, exponent).map_err(|_| failed("invalid RSA public key"))
+    PublicKey::new(modulus, exponent).map_err(|_| failed("invalid RSA public key"))
 }
 
 fn boxed_uint(bytes: &[u8]) -> Result<BoxedUint, io::Error> {

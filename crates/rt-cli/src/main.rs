@@ -31,14 +31,18 @@ static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 const MI_OPTION_ARENA_RESERVE: i32 = 23;
 
 #[used]
-#[link_section = ".init_array"]
-static MI_ARENA_RESERVE_OFF: extern "C" fn() = mi_arena_reserve_off;
+#[link_section = ".init_array.00000"]
+static MI_INIT: extern "C" fn() = mi_init;
 
-extern "C" fn mi_arena_reserve_off() {
-    // SAFETY: mimalloc's option table is process-global and initialized before
-    // any allocation; `.init_array` runs before `main`, so no allocator call can
-    // observe a half-initialized table here.
-    unsafe { libmimalloc_sys::mi_option_set(MI_OPTION_ARENA_RESERVE, 0) }
+extern "C" fn mi_init() {
+    // SAFETY: mimalloc's option table and page map are process-global; this
+    // runs as the first `.init_array` entry so constructors such as libc++'s
+    // `newlocale` call cannot reach the interposed `free` before the page map
+    // exists (glibc 2.44 frees a NULL locale there).
+    unsafe {
+        libmimalloc_sys::mi_option_set(MI_OPTION_ARENA_RESERVE, 0);
+        libmimalloc_sys::mi_process_init();
+    }
 }
 
 /// The table `build.rs` generates: `(relative-path, embedded-source)` for every

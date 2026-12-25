@@ -65,8 +65,8 @@ await test('setup success carries the negotiated id space and one screen', () =>
 
   r.u8()
   r.u8()
-  r.u8()
-  r.u8()
+  assert.equal(r.u8(), 32, 'bitmap format scanline unit')
+  assert.equal(r.u8(), 32, 'bitmap format scanline pad')
   assert.equal(r.u8(), 8, 'min keycode')
   assert.equal(r.u8(), 255, 'max keycode')
   r.pad(4)

@@ -3,7 +3,7 @@
 
 import { test, assert } from 'test:runner'
 import { XFIXES } from 'rt:x11/server/protocol/xfixes.js'
-import { CORE } from 'rt:x11/server/protocol/opcodes.js'
+import { CORE, ERROR } from 'rt:x11/server/protocol/opcodes.js'
 import { ROOT_COLORMAP, ROOT_WINDOW } from 'rt:x11/server/state.js'
 import {
   close_client, create_client, open_ext_client as open_client, receive, request, send,
@@ -104,7 +104,7 @@ await test('ExpandRegion applies left, right, top and bottom to the destination'
   assert.deepEqual(region(state, destination).rectangles, [{ x: 9, y: 17, width: 33, height: 47 }])
 })
 
-await test('SetGCClipRegion reads gc, region then the origins', () => {
+await test('SetGCClipRegion stores the region in the GC clip values and clears it on None', () => {
   const { state, client } = open_client()
   const gc = client.base | 0x60
   const id = client.base | 0x61
@@ -113,7 +113,94 @@ await test('SetGCClipRegion reads gc, region then the origins', () => {
   create_region(state, client, id, rects)
   const body = [...u32(gc), ...u32(id), ...i16(7), ...i16(9)]
   assert.equal(send(state, client, request(major(state), XFIXES.SetGCClipRegion, body)), null)
-  assert.deepEqual(state.resources.get(gc).clip, { xOrigin: 7, yOrigin: 9, rectangles: rects })
+  const values = state.resources.get(gc).values
+  assert.deepEqual(values.clipRectangles, rects)
+  assert.equal(values.clipXOrigin, 7)
+  assert.equal(values.clipYOrigin, 9)
+  const clear = [...u32(gc), ...u32(0), ...i16(0), ...i16(0)]
+  assert.equal(send(state, client, request(major(state), XFIXES.SetGCClipRegion, clear)), null)
+  assert.equal(state.resources.get(gc).values.clipRectangles, undefined, 'None removes the clip')
+})
+
+await test('SetPictureClipRegion stores the region and its origin in the picture values', () => {
+  const { state, client } = open_client()
+  const picture = client.base | 0x70
+  const id = client.base | 0x71
+  state.resources.set(picture, { type: 'picture', id: picture, owner: client.id, values: {} })
+  const rects = [{ x: 1, y: 2, width: 3, height: 4 }]
+  create_region(state, client, id, rects)
+  const body = [...u32(picture), ...u32(id), ...i16(5), ...i16(6)]
+  assert.equal(send(state, client, request(major(state), XFIXES.SetPictureClipRegion, body)), null)
+  const values = state.resources.get(picture).values
+  assert.deepEqual(values.clip, { rectangles: rects })
+  assert.equal(values.clipXOrigin, 5)
+  assert.equal(values.clipYOrigin, 6)
+  assert.equal(values.clipMask, 0)
+  const clear = [...u32(picture), ...u32(0), ...i16(0), ...i16(0)]
+  assert.equal(send(state, client, request(major(state), XFIXES.SetPictureClipRegion, clear)), null)
+  assert.equal(state.resources.get(picture).values.clip, null, 'None removes the clip')
+})
+
+await test('ChangeSaveSet records and removes a window in the client save set', () => {
+  const { state, client } = open_client()
+  const body = (mode, target, map, window) => [mode, target, map, 0, ...u32(window)]
+  assert.equal(send(state, client, request(major(state), XFIXES.ChangeSaveSet, body(0, 0, 0, ROOT_WINDOW))), null)
+  assert.deepEqual([...client.saveSet.values()], [{ window: ROOT_WINDOW, target: 0, map: 0 }])
+  assert.equal(send(state, client, request(major(state), XFIXES.ChangeSaveSet, body(1, 0, 0, ROOT_WINDOW))), null)
+  assert.equal(client.saveSet.size, 0, 'Delete removes the member')
+})
+
+await test('ChangeSaveSet rejects bad fields and the client window itself', () => {
+  const { state, client } = open_client()
+  const owned = client.base | 0x80
+  const record = { type: 'window', id: owned, owner: client.id, width: 1, height: 1, attributes: {}, children: [] }
+  state.resources.set(owned, record)
+  const error = send(state, client, request(major(state), XFIXES.ChangeSaveSet, [0, 0, 0, 0, ...u32(owned)]))
+  assert.equal(view_of(error.bytes).getUint8(1), ERROR.Match, 'a client-owned window is BadMatch')
+  const bad = send(state, client, request(major(state), XFIXES.ChangeSaveSet, [7, 0, 0, 0, ...u32(ROOT_WINDOW)]))
+  assert.equal(view_of(bad.bytes).getUint8(1), ERROR.Value, 'an invalid mode is BadValue')
+  assert.equal(view_of(bad.bytes).getUint32(4, true), 7, 'the value names the bad field')
+})
+
+await test('GetCursorImage replies with the active cursor, position and serial', () => {
+  const { state, client } = open_client()
+  state.cursor = { width: 2, height: 1, hotspotX: 1, hotspotY: 0 }
+  state.cursorPixels = Uint8Array.from([1, 2, 3, 255, 255, 255, 255, 128])
+  state.input.pointer = { x: 10, y: 20 }
+  const output = send(state, client, request(major(state), XFIXES.GetCursorImage))
+  const view = view_of(output.bytes)
+  assert.equal(output.bytes.length, 40, '32-byte header plus two ARGB pixels')
+  assert.equal(view.getUint32(4, true), 2, 'two words of image')
+  assert.equal(view.getInt16(8, true), 10, 'pointer x')
+  assert.equal(view.getInt16(10, true), 20, 'pointer y')
+  assert.equal(view.getUint16(12, true), 2, 'width')
+  assert.equal(view.getUint16(14, true), 1, 'height')
+  assert.equal(view.getUint16(16, true), 1, 'xhot')
+  assert.equal(view.getUint16(18, true), 0, 'yhot')
+  const serial = view.getUint32(20, true)
+  assert.ok(serial > 0, 'a serial is assigned')
+  assert.equal(view.getUint32(32, true), 0xff030201, 'straight BGRA becomes premultiplied ARGB')
+  assert.equal(view.getUint32(36, true), 0x80808080, 'alpha scales the premultiplied channels')
+  const again = view_of(send(state, client, request(major(state), XFIXES.GetCursorImage)).bytes)
+  assert.equal(again.getUint32(20, true), serial, 'the serial is stable while the cursor is unchanged')
+  state.cursor = { width: 2, height: 1, hotspotX: 0, hotspotY: 0 }
+  state.cursorPixels = Uint8Array.from([0, 0, 0, 0, 0, 0, 0, 0])
+  const changed = view_of(send(state, client, request(major(state), XFIXES.GetCursorImage)).bytes)
+  assert.equal(changed.getUint32(20, true), serial + 1, 'changing the cursor bumps the serial')
+})
+
+await test('GetCursorImageAndName replies with the image then the name', () => {
+  const { state, client } = open_client()
+  state.cursor = { width: 2, height: 1, hotspotX: 0, hotspotY: 0, name: 'default' }
+  state.cursorPixels = Uint8Array.from([0, 0, 255, 255, 0, 0, 0, 0])
+  const output = send(state, client, request(major(state), XFIXES.GetCursorImageAndName))
+  const view = view_of(output.bytes)
+  assert.equal(output.bytes.length, 48, 'header, two pixels and a padded name')
+  assert.equal(view.getUint16(28, true), 7, 'name length')
+  assert.notEqual(view.getUint32(24, true), 0, 'name atom')
+  assert.equal(view.getUint32(32, true), 0xffff0000, 'first pixel')
+  assert.equal(view.getUint32(36, true), 0, 'second pixel')
+  assert.equal(new TextDecoder().decode(output.bytes.subarray(40, 47)), 'default')
 })
 
 await test('the first client gets id 1 and teardown keeps the server-owned colormap', () => {

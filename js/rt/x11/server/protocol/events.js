@@ -197,6 +197,12 @@ export const mapping_notify_event = (sequence, { request, firstKeycode = 0, coun
   return finish(w)
 }
 
+export const shape_notify_event = (sequence, { event: code, kind, window, x, y, width, height, time, shaped }, little = true) => {
+  const w = event(code, kind, sequence, little)
+  w.u32(window).i16(x).i16(y).u16(width).u16(height).u32(time).u8(shaped ? 1 : 0).pad(11)
+  return finish(w)
+}
+
 /**
  * GenericEvent is the envelope for XInput2, DRI3, PRESENT and every other
  * extension event. `payload` is written by the caller after the 32-byte header.

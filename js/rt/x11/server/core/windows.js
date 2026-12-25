@@ -29,10 +29,12 @@ import {
 } from './helpers.js'
 import { clear_owner_of } from '../selections.js'
 import { release_focus } from './input.js'
+import { capture_pointer_focus, sync_pointer_focus } from './pointer-focus.js'
 
 const drawables = (state) => state.hooks.drawables
 const input = (state) => state.hooks.input
 const present = (state) => state.hooks.present
+const scene_changed = (state) => drawables(state)?.scene_changed?.(state)
 
 const notify_visibility = (state, window) =>
   deliver_masked(state, window, EVENT_MASK.VisibilityChange, (client, seq) =>
@@ -84,6 +86,7 @@ const create_window = (ctx) => {
   if (eventMask !== 0) windows.set_event_mask(window, client, eventMask)
   drawables(state).window_background(state, window)
   notify_create(state, parent, window)
+  scene_changed(state)
   if (values.cursor !== undefined) input(state).sync_pointer_cursor(state)
   return null
 }
@@ -141,12 +144,13 @@ const get_window_attributes = (ctx) => {
   })
 }
 
-const free_window = (state, window) => {
+const free_window = (state, window, emit = true) => {
+  if (emit) capture_pointer_focus(state)
   release_focus(state, window, { force: true })
   clear_owner_of(state, window.id)
   for (const child of [...window.children]) {
     const record = state.resources.get(child)
-    if (record !== undefined) free_window(state, record)
+    if (record !== undefined) free_window(state, record, false)
   }
   notify_destroy(state, window)
   free_window_damage(state, window.id)
@@ -154,7 +158,10 @@ const free_window = (state, window) => {
   drawables(state).drawable_destroy(state, window)
   const parent = state.resources.get(window.parent)
   if (parent !== undefined && parent !== null) parent.children = parent.children.filter((id) => id !== window.id)
+  window.mapped = false
+  if (emit) sync_pointer_focus(state)
   free_resource(state, window.id)
+  scene_changed(state)
 }
 
 const destroy_window = (ctx) => {
@@ -195,6 +202,8 @@ const reparent_window = (ctx) => {
   windows.reparent(state, window, parent, x, y)
   drawables(state).window_background(state, window)
   notify_reparent(state, window, oldParent)
+  scene_changed(state)
+  sync_pointer_focus(state)
   return null
 }
 
@@ -216,7 +225,8 @@ const map_window = (ctx) => {
     expose_mapped_descendants(state, window)
     notify_visibility(state, window)
   }
-  input(state).sync_pointer_cursor(state)
+  scene_changed(state)
+  sync_pointer_focus(state)
   return null
 }
 
@@ -237,7 +247,8 @@ const map_subwindows = (ctx) => {
       notify_visibility(state, window)
     }
   }
-  input(state).sync_pointer_cursor(state)
+  scene_changed(state)
+  sync_pointer_focus(state)
   return null
 }
 
@@ -249,6 +260,8 @@ const unmap_window = (ctx) => {
   windows.unmap_one(state, window)
   notify_unmap(state, window)
   release_focus(state, window)
+  scene_changed(state)
+  sync_pointer_focus(state)
   return null
 }
 
@@ -264,6 +277,8 @@ const unmap_subwindows = (ctx) => {
     notify_unmap(state, window)
   }
   release_focus(state, parent)
+  scene_changed(state)
+  sync_pointer_focus(state)
   return null
 }
 
@@ -303,6 +318,8 @@ const configure_window = (ctx) => {
   if (same_configure(before, configure_state(state, window))) return null
   notify_configure(state, window)
   present(state).notify_configure(state, window)
+  scene_changed(state)
+  sync_pointer_focus(state)
   return null
 }
 
@@ -321,6 +338,8 @@ const circulate_window = (ctx) => {
   if (direction === 0) windows.raise_window(state, window)
   else windows.lower_window(state, window)
   notify_circulate(state, window, direction)
+  scene_changed(state)
+  sync_pointer_focus(state)
   return null
 }
 

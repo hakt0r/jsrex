@@ -43,7 +43,11 @@ await test('CreateConicalGradient and SetPictureFilter are accepted, not BadRequ
 
   const reply = send(state, client, request(render, 29, [...u32(WINDOW)])).bytes
   assert.equal(reply[0], 1, 'QueryFilters replies')
-  assert.equal(new DataView(reply.buffer, reply.byteOffset, reply.byteLength).getUint32(8, true), 0, 'no filters')
+  const view = new DataView(reply.buffer, reply.byteOffset, reply.byteLength)
+  assert.equal(view.getUint32(8, true), 5, 'five filter names are advertised')
+  assert.equal(view.getUint32(12, true), 5, 'and five alias entries')
+  const text = new TextDecoder().decode(reply.subarray(44))
+  assert.ok(text.includes('nearest') && text.includes('bilinear'), 'the required filters are listed')
 })
 
 await test('SetPictureTransform is accepted, not BadRequest', () => {

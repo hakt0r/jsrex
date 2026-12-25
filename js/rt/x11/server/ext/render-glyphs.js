@@ -1,7 +1,7 @@
 // render-glyphs — glyph sets, AddGlyphs and the CompositeGlyphs text stream.
 
 import { RENDER_ERROR } from 'rt:x11/server/protocol/render.js'
-import { read_glyphs, drop_glyphs } from 'rt:x11/server/pictures.js'
+import { PICT_FORMATS, read_glyphs, drop_glyphs } from 'rt:x11/server/pictures.js'
 
 const BAD_ID_CHOICE = 14
 const BAD_GLYPH_SET = RENDER_ERROR.BadGlyphSet
@@ -85,7 +85,7 @@ export const composite_glyphs = (ctx, r, size, draw) => {
   r.pad(3)
   const src = r.u32()
   const dst = r.u32()
-  r.u32()
+  const maskFormat = r.u32()
   const glyphsetId = r.u32()
   r.i16()
   r.i16()
@@ -93,6 +93,8 @@ export const composite_glyphs = (ctx, r, size, draw) => {
   let penY = 0
   let glyphset = ctx.res(glyphsetId, 'glyphset')
   if (glyphset === null) return ctx.error(BAD_GLYPH_SET, glyphsetId)
+  if (maskFormat !== 0 && !PICT_FORMATS.some((format) => format.id === maskFormat))
+    return ctx.error(RENDER_ERROR.BadPictFormat, maskFormat)
   const source = draw.source(ctx, src)
   const destination = draw.destination(ctx, dst)
   if (source === null) return ctx.error(RENDER_ERROR.BadPicture, src)
@@ -100,6 +102,7 @@ export const composite_glyphs = (ctx, r, size, draw) => {
   const destinationPicture = ctx.res(dst, 'picture')
   if (destinationPicture === null) return ctx.error(RENDER_ERROR.BadPicture, dst)
   let box = null
+  const items = maskFormat === 0 ? null : []
   const hooks = glyph_hooks(ctx.state)
   while (r.remaining >= 8) {
     const length = r.u8()
@@ -126,13 +129,20 @@ export const composite_glyphs = (ctx, r, size, draw) => {
       const atlas = hooks.glyph_rect(glyphset, id) ?? hooks.upload_glyph(ctx.state, glyphset, id, glyph)
       const boxed = { x: penX - glyph.x, y: penY - glyph.y, width: glyph.width, height: glyph.height }
       if (atlas !== null && glyph.width > 0 && glyph.height > 0) {
-        draw.glyph(ctx, destinationPicture, source, { ...atlas }, boxed, op)
+        if (items === null) draw.glyph(ctx, destinationPicture, source, { ...atlas }, boxed, op)
+        else items.push({ atlas: { ...atlas }, box: boxed })
         box = union(box, boxed)
       }
       penX += glyph.xOff
       penY += glyph.yOff
     }
   }
-  if (box !== null) draw.mark(ctx, destinationPicture, box)
+  if (box !== null) {
+    if (items === null) draw.mark(ctx, destinationPicture, box)
+    else {
+      draw.glyphs(ctx, destinationPicture, source, items, op)
+      draw.mark(ctx, destinationPicture, box)
+    }
+  }
   return null
 }

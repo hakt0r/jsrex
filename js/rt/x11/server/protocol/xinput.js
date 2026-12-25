@@ -224,4 +224,20 @@ export const XINPUT_HIERARCHY = Object.freeze({
   Floating: 2,
 })
 
+export const XINPUT_HIERARCHY_FLAG = Object.freeze({
+  MasterAdded: 1 << 0,
+  MasterRemoved: 1 << 1,
+  SlaveAdded: 1 << 2,
+  SlaveRemoved: 1 << 3,
+  SlaveAttached: 1 << 4,
+  SlaveDetached: 1 << 5,
+  DeviceEnabled: 1 << 6,
+  DeviceDisabled: 1 << 7,
+})
+
+export const XINPUT_DEVICE_CHANGE = Object.freeze({
+  SlaveSwitch: 1,
+  DeviceChange: 2,
+})
+
 export const XINPUT_ANY_MODIFIER = 0x80000000

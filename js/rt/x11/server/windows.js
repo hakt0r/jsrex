@@ -2,6 +2,7 @@
 
 import { MAP_STATE, STACK_MODE } from './protocol/opcodes.js'
 import { add_resource, get_typed, next_id } from './resources.js'
+import { input_contains } from './shapes.js'
 
 export const default_attributes = (parent) => ({
   backgroundPixmap: 0,
@@ -84,7 +85,11 @@ export const child_at = (state, window, x, y) => {
     // InputOnly windows still take part in pointer picking; they only cannot be
     // drawn. A menu's click catcher is exactly such a window.
     if (child === undefined || !child.mapped) continue
-    if (x < child.x || y < child.y || x >= child.x + child.width || y >= child.y + child.height) continue
+    const border = child.borderWidth ?? 0
+    const left = child.x + border
+    const top = child.y + border
+    if (x < left || y < top || x >= left + child.width || y >= top + child.height) continue
+    if (!input_contains(child, x - left, y - top)) continue
     return child.id
   }
   return 0

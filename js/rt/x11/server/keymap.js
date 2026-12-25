@@ -53,6 +53,34 @@ export const KEYSYM = Object.freeze({
   KP_Begin: 0xff9d, KP_Insert: 0xff9e, KP_Delete: 0xff9f,
   Print: 0xff61,
   Pause: 0xff13,
+  ISO_Level3_Shift: 0xfe03,
+  ISO_Level3_Latch: 0xfe04,
+  ISO_Level3_Lock: 0xfe05,
+  ISO_Level5_Shift: 0xfe11,
+  ISO_Level5_Latch: 0xfe12,
+  ISO_Level5_Lock: 0xfe13,
+  ISO_Group_Latch: 0xfe06,
+  ISO_Next_Group: 0xfe08,
+  ISO_Prev_Group: 0xfe0a,
+  ISO_First_Group: 0xfe0c,
+  ISO_Last_Group: 0xfe0e,
+  Mode_switch: 0xff7e,
+  dead_grave: 0xfe50,
+  dead_acute: 0xfe51,
+  dead_circumflex: 0xfe52,
+  dead_tilde: 0xfe53,
+  dead_macron: 0xfe54,
+  dead_breve: 0xfe55,
+  dead_abovedot: 0xfe56,
+  dead_diaeresis: 0xfe57,
+  dead_abovering: 0xfe58,
+  dead_doubleacute: 0xfe59,
+  dead_caron: 0xfe5a,
+  dead_cedilla: 0xfe5b,
+  dead_ogonek: 0xfe5c,
+  dead_belowdot: 0xfe61,
+  dead_doublegrave: 0xfe5f,
+  dead_invertedbreve: 0xfe5e,
   XF86AudioMute: 0x1008ff12,
   XF86AudioLowerVolume: 0x1008ff11,
   XF86AudioRaiseVolume: 0x1008ff13,
@@ -79,7 +107,7 @@ export const KEYSYM = Object.freeze({
 })
 
 export const KEYSYM_PER_KEYCODE = 4
-export const keysyms_per_keycode = 2
+export const keysyms_per_keycode = 4
 
 export const KEYCODE_MIN = 8
 export const KEYCODE_MAX = 255
@@ -109,14 +137,14 @@ export const MODIFIER_KEYCODES = Object.freeze({
   shift: Uint8Array.from([50, 62]),
   lock: Uint8Array.from([66]),
   control: Uint8Array.from([37, 105]),
-  mod1: Uint8Array.from([64, 108]),
+  mod1: Uint8Array.from([64]),
   mod2: Uint8Array.from([77]),
-  mod3: Uint8Array.from([]),
+  mod3: Uint8Array.from([78]),
   mod4: Uint8Array.from([133, 134]),
-  mod5: Uint8Array.from([78]),
+  mod5: Uint8Array.from([108]),
 })
 
-const MODIFIER_BITS = Object.freeze({
+export const MODIFIER_BITS = Object.freeze({
   shift: 0x01, lock: 0x02, control: 0x04, mod1: 0x08,
   mod2: 0x10, mod3: 0x20, mod4: 0x40, mod5: 0x80,
 })
@@ -157,6 +185,7 @@ put(59, char(','), char('<'), 0x2026, 0x00b7)
 put(60, char('.'), char('>'), 0x00f7, 0x00d7)
 put(34, char('['), char('{'), 0x00ab, 0x201c)
 put(35, char(']'), char('}'), 0x00bb, 0x201d)
+put(94, char('<'), char('>'), char('|'), 0x00a6)
 
 put(9, KEYSYM.Escape)
 put(22, KEYSYM.BackSpace)
@@ -171,7 +200,7 @@ put(66, KEYSYM.Caps_Lock)
 put(77, KEYSYM.Num_Lock)
 put(78, KEYSYM.Scroll_Lock)
 put(105, KEYSYM.Control_R)
-put(108, KEYSYM.Alt_R)
+put(108, KEYSYM.ISO_Level3_Shift)
 put(109, KEYSYM.Linefeed)
 put(107, KEYSYM.Print)
 put(127, KEYSYM.Pause)
@@ -278,6 +307,16 @@ export const put_symbols = (overrides, keycode, values) => {
   for (let level = 0; level < KEYSYM_PER_KEYCODE; level++) symbols[level] = values[level] ?? 0
   overrides.set(keycode, symbols)
   return symbols
+}
+
+export const key_type_entries = (type) => {
+  const entries = []
+  const [shift, lock, mod2, mod5] = [0x01, 0x02, 0x10, 0x80]
+  if (type === 'TWO_LEVEL') entries.push([shift, 1, shift])
+  if (type === 'ALPHABETIC') entries.push([shift, 1, shift], [lock, 1, lock])
+  if (type === 'KEYPAD') entries.push([mod2, 1, mod2])
+  if (type === 'FOUR_LEVEL') entries.push([shift, 1, shift], [mod5, 2, mod5], [shift | mod5, 3, shift | mod5])
+  return entries
 }
 
 export const put_modifier = (source, keycode, realMods) => {

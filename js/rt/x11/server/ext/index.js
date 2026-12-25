@@ -19,8 +19,9 @@ import { extension as xtest } from './xtest.js'
 import { extension as xcmisc } from './xcmisc.js'
 import { extension as xinerama } from './xinerama.js'
 import { extension as xres } from './xres.js'
+import { extension as vidmode } from './vidmode.js'
 
 export const MODULES = [
   bigreq, xfixes, damage, xinput, dri3, render, present, shape,
-  composite, randr, mitshm, sync, xkb, glx, xtest, xcmisc, xinerama, xres,
+  composite, randr, mitshm, sync, xkb, glx, xtest, xcmisc, xinerama, xres, vidmode,
 ]

@@ -72,7 +72,7 @@ await test('RemoveMaster detaches its slaves and drops the master', () => {
   send(state, client, request(major, XINPUT.XIChangeHierarchy, hierarchy([add_master('seat C'), attach_slave(4, 6)])))
   send(state, client, request(major, XINPUT.XIChangeHierarchy, hierarchy([remove_master(6)])))
   assert.equal(query_device(state, client, major, 4).attachment, 0, 'the slave no longer points at a removed master')
-  assert.equal(state.input.devices.length, 5, 'the pointer master is gone')
+  assert.equal(state.input.devices.length, 4, 'both halves of the master pair are gone')
 })
 
 await test('Removing a core master is a BadDevice extension error', () => {

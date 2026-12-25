@@ -66,6 +66,7 @@ loop whichever thread the kernel picks, and no delivery is lost between ticks.
 | `SIG.SIGUSR1` | 10 |
 | `SIG.SIGUSR2` | 12 |
 | `SIG.SIGTERM` | 15 |
+| `SIG.SIGRTMIN` | 34 |
 
 ## `metrics()`
 

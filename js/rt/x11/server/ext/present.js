@@ -7,7 +7,7 @@ const SERVER_MAJOR = 1
 const SERVER_MINOR = 4
 const TWO32 = 0x100000000
 // PixmapSynced carries acquire_syncobj, release_syncobj and two CARD64 points.
-const SYNCED_SYNCOBJS = 24
+
 
 const NO_PRESENT = Object.freeze({
   select_input: () => null,
@@ -43,7 +43,7 @@ const query_version = (ctx, r) => {
 
 const query_capabilities = (ctx, r) => {
   r.u32()
-  return ctx.reply(0, (w) => w.u32(PRESENT_CAPABILITY.Async | PRESENT_CAPABILITY.UST))
+  return ctx.reply(0, (w) => w.u32(PRESENT_CAPABILITY.Async | PRESENT_CAPABILITY.Fence))
 }
 
 const read_u64 = (r) => r.u32() + r.u32() * TWO32
@@ -68,8 +68,14 @@ const read_synced = (r) => {
   const xOffset = r.i16()
   const yOffset = r.i16()
   const targetCrtc = r.u32()
-  r.skip(SYNCED_SYNCOBJS)
-  return { xOffset, yOffset, targetCrtc, waitFence: 0, idleFence: 0, ...read_tail(r) }
+  const acquireSyncobj = r.u32()
+  const releaseSyncobj = r.u32()
+  const acquirePoint = read_u64(r)
+  const releasePoint = read_u64(r)
+  return {
+    xOffset, yOffset, targetCrtc, acquireSyncobj, releaseSyncobj, acquirePoint, releasePoint,
+    synced: true, waitFence: 0, idleFence: 0, ...read_tail(r),
+  }
 }
 
 const read_plain = (r) => {
@@ -98,6 +104,7 @@ const present_pixmap = (ctx, r, synced) => {
   const timing = synced ? read_synced(r) : read_plain(r)
   const failure = validate(ctx, window, pixmap)
   if (failure !== null) return failure
+  if (synced === true) return ctx.error(ERROR.Value, 0)
   return present_hooks(ctx.state).present(ctx.state, {
     window,
     pixmap,

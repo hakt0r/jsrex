@@ -13,6 +13,7 @@ One file per protocol family. `index.js` merges every `*_HANDLERS` map into
 | `draw_text.js` | PolyText8/16, ImageText8/16 |
 | `gc.js` | GC value-list parsing (not a handler map) |
 | `input.js` | pointer, focus, motion history, keymap query, bell |
+| `pointer-focus.js` | pointer crossing plans and core/XI2 focus sync |
 | `fonts.js` | font resource, extents, list/font-path |
 | `keyboard.js` | keymap, keyboard/pointer control, modifier maps |
 | `colormap.js` | colormap resources and color allocation |

@@ -1,9 +1,27 @@
 // SHAPE 1.1 — bounding, clip and input shapes on windows.
 
-import { SHAPE, SHAPE_KIND, SHAPE_OP } from 'rt:x11/server/protocol/shape.js'
-import { rect, union, intersect, subtract, invert, translate } from 'rt:x11/server/regions.js'
+import { ERROR } from 'rt:x11/server/protocol/opcodes.js'
+import { SHAPE, SHAPE_EVENT } from 'rt:x11/server/protocol/shape.js'
+import { shape_notify_event } from 'rt:x11/server/protocol/events.js'
+import { deliver_to_client } from 'rt:x11/server/events.js'
+import { mark_damage } from 'rt:x11/server/damage.js'
+import { absolute_position } from 'rt:x11/server/windows.js'
+import { sync_pointer_focus } from 'rt:x11/server/core/pointer-focus.js'
+import { rect, extents, translate } from 'rt:x11/server/regions.js'
+import {
+  kind_name,
+  kind_index,
+  stored_shape,
+  has_shape,
+  effective_shape,
+  content_rect,
+  combine_shape,
+  offset_shape,
+  clear_shape,
+  mask_rects,
+} from 'rt:x11/server/shapes.js'
 
-const KINDS = ['bounding', 'clip', 'input']
+const ZERO = () => rect(0, 0, 0, 0)
 
 export const extension = {
   name: 'SHAPE',
@@ -40,38 +58,81 @@ const read_rects = (r) => {
 
 const write_rect = (w, box) => w.i16(box.x).i16(box.y).u16(box.width).u16(box.height)
 
-const shapes_of = (window) => window.shapes ?? (window.shapes = { bounding: [], clip: [], input: [] })
-
-const kind_name = (kind) => KINDS[kind] ?? 'bounding'
-
-const window_rect = (window) => rect(0, 0, window.width, window.height)
-
-const combined = (op, current, incoming, bounds) => {
-  switch (op) {
-    case SHAPE_OP.Set: return incoming
-    case SHAPE_OP.Union: return union(current, incoming)
-    case SHAPE_OP.Intersect: return intersect(current, incoming)
-    case SHAPE_OP.Subtract: return subtract(current, incoming)
-    case SHAPE_OP.Invert: return invert(incoming, bounds)
-    default: return current
+const notify_shape = (state, window, name) => {
+  const base = state.byName?.get('SHAPE')?.firstEvent
+  const selected = window.shapeInput
+  if (base === undefined || !(selected instanceof Map)) return null
+  const stored = stored_shape(window, name)
+  const box = extents(stored ?? []) ?? ZERO()
+  for (const client of state.clients ?? []) {
+    if (client.closed === true || selected.get(client.id) !== true) continue
+    deliver_to_client(client, shape_notify_event(client.sequence & 0xffff, {
+      event: base + SHAPE_EVENT.Notify,
+      kind: kind_index(name),
+      window: window.id,
+      x: box.x, y: box.y, width: box.width, height: box.height,
+      time: state.time,
+      shaped: stored !== null,
+    }, client.little))
   }
+  return null
 }
 
-const store = (window, kind, op, incoming) => {
-  const name = kind_name(kind)
-  shapes_of(window)[name] = combined(op, shapes_of(window)[name], incoming, window_rect(window))
+const damage_ancestors = (state, window) => {
+  const origin = absolute_position(state, window)
+  const border = window.borderWidth ?? 0
+  const screen = rect(origin.x - border, origin.y - border, window.width + border * 2, window.height + border * 2)
+  for (let current = window; current !== null && current !== undefined;) {
+    const base = absolute_position(state, current)
+    mark_damage(state, current.id, screen.x - base.x, screen.y - base.y, screen.width, screen.height)
+    if (current.parent === 0) break
+    current = state.resources.get(current.parent)
+  }
+  state.hooks?.drawables?.scene_changed?.(state)
+  return null
 }
+
+const sync_pointer = (state) => {
+  const input = state.hooks?.input ?? {}
+  if (typeof input.sync_pointer_focus === 'function') input.sync_pointer_focus(state)
+  else sync_pointer_focus(state)
+  if (typeof input.sync_pointer_cursor === 'function') input.sync_pointer_cursor(state)
+  return null
+}
+
+const shape_changed = (state, window, name) => {
+  notify_shape(state, window, name)
+  damage_ancestors(state, window)
+  sync_pointer(state)
+  return null
+}
+
+export const apply_shape = (state, window, kind, op, incoming) => {
+  const name = kind_name(kind)
+  const next = combine_shape(window, name, op, incoming)
+  shape_changed(state, window, name)
+  return next
+}
+
+export const clear_window_shape = (state, window, kind) => {
+  clear_shape(window, kind)
+  shape_changed(state, window, kind_name(kind))
+  return null
+}
+
 
 const rectangles = (ctx, r) => {
   const op = r.u8()
   const kind = r.u8()
   r.u8()
   r.u8()
-  const window = ctx.res(r.u32(), 'window')
+  const windowId = r.u32()
+  const window = ctx.res(windowId, 'window')
   const x = r.i16()
   const y = r.i16()
   const rects = read_rects(r)
-  if (window !== null) store(window, kind, op, translate(rects, x, y))
+  if (window === null) return ctx.error(ERROR.Window, windowId)
+  apply_shape(ctx.state, window, kind, op, translate(rects, x, y))
   return null
 }
 
@@ -79,78 +140,99 @@ const mask = (ctx, r) => {
   const op = r.u8()
   const kind = r.u8()
   r.skip(2)
-  const window = ctx.res(r.u32(), 'window')
-  r.i16()
-  r.i16()
-  const source = ctx.res(r.u32(), 'drawable')
-  if (window !== null) store(window, kind, op, [rect(0, 0, source?.width ?? window.width, source?.height ?? window.height)])
+  const windowId = r.u32()
+  const window = ctx.res(windowId, 'window')
+  const x = r.i16()
+  const y = r.i16()
+  const sourceId = r.u32()
+  if (window === null) return ctx.error(ERROR.Window, windowId)
+  if (sourceId === 0) {
+    const name = kind_name(kind)
+    if (clear_shape(window, name)) shape_changed(ctx.state, window, name)
+    return null
+  }
+  const source = ctx.res(sourceId, 'pixmap')
+  if (source === null) return ctx.error(ERROR.Pixmap, sourceId)
+  if (source.depth !== 1) return ctx.error(ERROR.Match, sourceId)
+  apply_shape(ctx.state, window, kind, op, mask_rects(source, x, y, content_rect(window)))
   return null
 }
 
 const combine = (ctx, r) => {
   const op = r.u8()
   const destination = r.u8()
-  const source_kind = r.u8()
+  const sourceKind = r.u8()
   r.u8()
-  const window = ctx.res(r.u32(), 'window')
+  const windowId = r.u32()
+  const window = ctx.res(windowId, 'window')
   const x = r.i16()
   const y = r.i16()
-  const source_window = ctx.res(r.u32(), 'window')
-  if (window === null) return null
-  const source = source_window === null ? [] : translate(shapes_of(source_window)[kind_name(source_kind)] ?? [], x, y)
-  store(window, destination, op, source)
+  const sourceId = r.u32()
+  const sourceWindow = sourceId === 0 ? null : ctx.res(sourceId, 'window')
+  if (window === null) return ctx.error(ERROR.Window, windowId)
+  if (sourceId !== 0 && sourceWindow === null) return ctx.error(ERROR.Window, sourceId)
+  const source = sourceWindow === null
+    ? []
+    : translate(effective_shape(sourceWindow, kind_name(sourceKind)), x, y)
+  apply_shape(ctx.state, window, destination, op, source)
   return null
 }
 
 const offset = (ctx, r) => {
   const kind = r.u8()
   r.skip(3)
-  const window = ctx.res(r.u32(), 'window')
+  const windowId = r.u32()
+  const window = ctx.res(windowId, 'window')
   const x = r.i16()
   const y = r.i16()
-  if (window !== null) {
-    const name = kind_name(kind)
-    shapes_of(window)[name] = translate(shapes_of(window)[name] ?? [], x, y)
-  }
+  if (window === null) return ctx.error(ERROR.Window, windowId)
+  const name = kind_name(kind)
+  if (offset_shape(window, name, x, y) !== null) shape_changed(ctx.state, window, name)
   return null
 }
 
 const query_extents = (ctx, r) => {
-  const window = ctx.res(r.u32(), 'window')
-  const shapes = window === null ? {} : shapes_of(window)
-  const bounding = shapes.bounding ?? []
-  const clip = shapes.clip ?? []
+  const windowId = r.u32()
+  const window = ctx.res(windowId, 'window')
+  if (window === null) return ctx.error(ERROR.Window, windowId)
+  const bounding = extents(effective_shape(window, 'bounding')) ?? ZERO()
+  const clip = extents(effective_shape(window, 'clip')) ?? ZERO()
   return ctx.reply(0, (w) => {
-    w.u8(bounding.length > 0 ? 1 : 0).u8(clip.length > 0 ? 1 : 0).pad(2)
-    write_rect(w, bounding[0] ?? window_rect(window ?? { width: 0, height: 0 }))
-    write_rect(w, clip[0] ?? window_rect(window ?? { width: 0, height: 0 }))
+    w.u8(has_shape(window, 'bounding') ? 1 : 0).u8(has_shape(window, 'clip') ? 1 : 0).pad(2)
+    write_rect(w, bounding)
+    write_rect(w, clip)
   })
 }
 
 const select_input = (ctx, r) => {
-  const window = ctx.res(r.u32(), 'window')
+  const windowId = r.u32()
+  const window = ctx.res(windowId, 'window')
   const enabled = r.u8() !== 0
   r.skip(3)
-  if (window !== null) {
-    const table = window.shapeInput ?? (window.shapeInput = new Map())
-    table.set(ctx.client.id, enabled)
-  }
+  if (window === null) return ctx.error(ERROR.Window, windowId)
+  const table = window.shapeInput ?? (window.shapeInput = new Map())
+  table.set(ctx.client.id, enabled)
   return null
 }
 
 const input_selected = (ctx, r) => {
-  const window = ctx.res(r.u32(), 'window')
-  const enabled = window?.shapeInput?.get(ctx.client.id) ?? false
-  return ctx.reply(0, (w) => w.u8(enabled ? 1 : 0).pad(3))
+  const windowId = r.u32()
+  const window = ctx.res(windowId, 'window')
+  if (window === null) return ctx.error(ERROR.Window, windowId)
+  const enabled = window.shapeInput?.get(ctx.client.id) ?? false
+  return ctx.reply(enabled ? 1 : 0)
 }
 
 const get_rectangles = (ctx, r) => {
-  const window = ctx.res(r.u32(), 'window')
+  const windowId = r.u32()
+  const window = ctx.res(windowId, 'window')
   const kind = r.u8()
   r.skip(3)
-  const rects = window === null ? [] : shapes_of(window)[kind_name(kind)] ?? []
+  if (window === null) return ctx.error(ERROR.Window, windowId)
+  const rects = stored_shape(window, kind_name(kind)) ?? effective_shape(window, kind_name(kind))
   return ctx.reply(0, (w) => {
     w.u32(rects.length).pad(20)
     for (const box of rects) write_rect(w, box)
   })
 }
+

@@ -12,5 +12,30 @@ export const write_mods = (w, mods) => {
   w.u8(mods.group).u8(0).u8(0).u8(mods.group)
 }
 
-export const has_event = (masks, bit) =>
-  [...masks.values()].some((words) => words.length > 0 && (words[0] & bit) !== 0)
+export const selection_matches = (key, { deviceid, sourceid, master } = {}) => {
+  if (key === 0) return true
+  if (key === 1) return master === true
+  if (deviceid !== undefined && key === deviceid) return true
+  return sourceid !== undefined && key === sourceid
+}
+
+export const mask_has = (words, bit) => (((words?.[bit >> 5] ?? 0) >>> (bit & 31)) & 1) !== 0
+
+export const mask_bits = (words) => {
+  const bits = []
+  if (words === null || words === undefined) return bits
+  for (let word = 0; word < words.length; word++) {
+    const value = words[word] >>> 0
+    if (value === 0) continue
+    for (let offset = 0; offset < 32; offset++) if ((value & (1 << offset)) !== 0) bits.push(word * 32 + offset)
+  }
+  return bits
+}
+
+export const has_event = (masks, bit, device = {}) => {
+  for (const [key, words] of masks) {
+    if (!selection_matches(key, device)) continue
+    if (mask_has(words, bit)) return true
+  }
+  return false
+}

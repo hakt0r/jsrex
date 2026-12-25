@@ -25,6 +25,7 @@ const VERSIONS = {
   'XC-MISC': { minor: 0, body: [] },
   Xinerama: { minor: 0, body: [...u16(1), ...u16(0)] },
   'X-Resource': { minor: 0, body: [...u16(1), ...u16(2)] },
+  'XFree86-VidModeExtension': { minor: 0, body: [] },
 }
 
 const view_of = (bytes) => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)

@@ -78,6 +78,22 @@ const forget_background = (state, record) => {
  * else is a map delete plus an optional backend release hook. Resources whose
  * owner closed with RetainPermanent/RetainTemporary are unowned, not freed.
  */
+const clear_selections = (state, match) => {
+  const selections = state.xiSelections
+  if (selections === undefined) return
+  for (const key of [...selections.keys()]) if (match(key)) selections.delete(key)
+}
+
+const clear_window_selections = (state, windowId) => {
+  const suffix = `:${windowId}`
+  clear_selections(state, (key) => key.endsWith(suffix))
+}
+
+const clear_client_selections = (state, clientId) => {
+  const prefix = `${clientId}:`
+  clear_selections(state, (key) => key.startsWith(prefix))
+}
+
 export const free_resource = (state, id, on_free = null) => {
   const record = state.resources.get(id)
   if (record === undefined) return false
@@ -86,6 +102,7 @@ export const free_resource = (state, id, on_free = null) => {
     return true
   }
   state.resources.delete(id)
+  if (record.type === 'window') clear_window_selections(state, id)
   if (on_free !== null) on_free(record)
   else if (typeof record.release === 'function') record.release()
   forget_background(state, record)
@@ -94,6 +111,7 @@ export const free_resource = (state, id, on_free = null) => {
 
 /** Free every resource owned by a client, for connection teardown. */
 export const free_client_resources = (state, client, destroy_window) => {
+  clear_client_selections(state, client.id)
   const owned = [...state.resources.values()].filter((record) => record.owner === client.id)
   if (retains(client.closeDownMode)) {
     for (const record of owned) record.owner = 0

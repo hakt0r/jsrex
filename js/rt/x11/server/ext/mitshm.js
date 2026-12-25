@@ -4,12 +4,11 @@ import { ERROR } from 'rt:x11/server/protocol/opcodes.js'
 import { add_resource, client_owns, free_resource } from 'rt:x11/server/resources.js'
 import { isPointer, pointerHandle, readMemory, writeMemory } from 'rt:ffi'
 import { mark_damage } from 'rt:x11/server/damage.js'
-import { BPP, XYBITMAP, abandon, bitmap_line, empty_pixels, encode, shade_bits, unpack_bits } from './mitshm-pixels.js'
+import { close_fd, close_fds, shim_or_null } from '../fds.js'
+import { BPP, XYBITMAP, abandon, bitmap_line, clipped_regions, empty_pixels, encode, shade_bits, union_box, unpack_bits } from './mitshm-pixels.js'
 const SHM_READ_WRITE = 0
 const PROT_READ = 1, PROT_WRITE = 2, MAP_SHARED = 1, ZPIXMAP = 2
 const the_null = () => null, the_error = (error) => error, the_minus_one = () => -1
-const NO_SHM = Object.freeze({ load: () => Promise.resolve(null) })
-const shm_hooks = (state) => state.hooks.ext?.shm ?? NO_SHM
 const render_of = (state) => state.hooks.render
 const drawables_of = (state) => state.hooks.drawables
 export const extension = {
@@ -37,9 +36,6 @@ const query_version = (ctx) => {
   const [major, minor] = ctx.extension.version
   return ctx.reply(1, (w) => w.u16(major).u16(minor).u16(0).u16(0).u8(2).pad(15))
 }
-const shim_of = (state) =>
-  state.shmShim ?? (state.shmShim = Promise.resolve().then(() => shm_hooks(state).load(state)))
-const shim_or_null = (state) => shim_of(state).catch(the_null)
 const live_pointer = (pointer) => isPointer(pointer) && pointerHandle(pointer) !== 0
 const ptr_at = async (state, pointer, offset) => {
   const at = await shim_or_null(state).then((shim) => shim?.ptr_offset(pointer, offset)).catch(the_null)
@@ -73,7 +69,7 @@ const try_unmap = (state, mapping) => {
   mapping.pointer = null
   shim_or_null(state).then((shim) =>
     shim === null ? null : mapping.kind === 'mmap' ? shim.munmap(pointer, mapping.size) : shim.shmdt(pointer),
-  ).catch(the_null)
+  ).catch(the_error)
 }
 const mapping_pointer = async (state, mapping) =>
   mapping.pointer !== null || mapping.promise === undefined ? mapping.pointer : mapping.promise.catch(the_null)
@@ -147,7 +143,7 @@ const queue_upload = async (state, renderer, image, request, pointer) => {
 }
 const put_image = (ctx, r) => {
   const drawable = r.u32()
-  r.u32()
+  const gcId = r.u32()
   const totalWidth = r.u16(), totalHeight = r.u16()
   const srcX = r.u16(), srcY = r.u16(), srcWidth = r.u16(), srcHeight = r.u16()
   const dstX = r.i16(), dstY = r.i16()
@@ -158,22 +154,38 @@ const put_image = (ctx, r) => {
   if (target === null) return ctx.error(ERROR.Drawable, drawable)
   const record = ctx.res(shmseg, 'segment')
   if (record === null) return bad_seg(ctx, shmseg)
-  if (format !== ZPIXMAP || depth !== target.depth) return ctx.error(ERROR.Match, 0)
+  const bitmap = target.depth === 1
+  const bitmapFormat = format === XYBITMAP || format === 0
+  if (bitmapFormat) {
+    if (!bitmap || depth !== 1) return ctx.error(ERROR.Match, 0)
+  } else if (format !== ZPIXMAP || depth !== target.depth) return ctx.error(ERROR.Match, 0)
   if (srcWidth === 0 || srcHeight === 0 || srcX + srcWidth > totalWidth || srcY + srcHeight > totalHeight)
     return ctx.error(ERROR.Value, 0)
-  const bitmap = target.depth === 1
-  const bitOffset = bitmap ? srcX & 7 : 0
+  const gc = gcId === 0 ? null : ctx.res(gcId, 'gc')
+  const clips = clipped_regions(target, gc, { x: dstX, y: dstY, width: srcWidth, height: srcHeight })
+  if (clips.length === 0) {
+    if (sendEvent) send_completion(ctx, record, { drawable, sourceOffset: offset })
+    return null
+  }
   const stride = bitmap ? bitmap_line(totalWidth) : totalWidth * BPP
-  const byteOffset = bitmap ? offset + srcY * stride + (srcX >> 3) : offset + srcY * stride + srcX * BPP
-  const rowBytes = bitmap ? Math.ceil((bitOffset + srcWidth) / 8) : srcWidth * BPP
-  const length = (srcHeight - 1) * stride + rowBytes
-  if (record.mapping.size > 0 && byteOffset + length > record.mapping.size) return ctx.error(ERROR.Value, offset)
-  schedule_put(ctx, record, {
-    drawable, target, byteOffset, length, stride, x: dstX, y: dstY, width: srcWidth, height: srcHeight, sendEvent, bitmap, bitOffset,
+  const requests = clips.map((clip) => {
+    const sx = srcX + (clip.x - dstX)
+    const sy = srcY + (clip.y - dstY)
+    const byteOffset = bitmap ? offset + sy * stride + (sx >> 3) : offset + sy * stride + sx * BPP
+    const bitOffset = bitmap ? sx & 7 : 0
+    const rowBytes = bitmap ? Math.ceil((bitOffset + clip.width) / 8) : clip.width * BPP
+    const length = (clip.height - 1) * stride + rowBytes
+    return {
+      drawable, target, byteOffset, length, stride, x: clip.x, y: clip.y, width: clip.width, height: clip.height,
+      sendEvent, bitmap, bitOffset, sourceOffset: offset,
+    }
   })
+  if (record.mapping.size > 0 && requests.some((item) => item.byteOffset + item.length > record.mapping.size))
+    return ctx.error(ERROR.Value, offset)
+  schedule_put(ctx, record, requests)
   return null
 }
-const schedule_put = (ctx, record, request) => {
+const schedule_put = (ctx, record, requests) => {
   const mapping = record.mapping
   mapping.refs += 1
   const release = () => {
@@ -181,18 +193,21 @@ const schedule_put = (ctx, record, request) => {
     try_unmap(ctx.state, mapping)
     return null
   }
+  const damage = union_box(requests)
   Promise.resolve().then(async () => {
     const pointer = await mapping_pointer(ctx.state, mapping)
     if (pointer === null) return reject(ctx, record.id)
-    if (request.byteOffset + request.length > mapping.size) return push_error(ctx, ERROR.Value, request.byteOffset)
-    const image = drawables_of(ctx.state).drawable_image(ctx.state, request.target)
+    if (requests.some((item) => item.byteOffset + item.length > mapping.size))
+      return push_error(ctx, ERROR.Value, requests[0].byteOffset)
+    const target = requests[0].target
+    const image = drawables_of(ctx.state).drawable_image(ctx.state, target)
     const renderer = render_of(ctx.state).renderer_of(ctx.state)
     if (image === null || renderer === null) return null
-    drawables_of(ctx.state).mark_painted(request.target)
-    bind_segment(ctx.state, request.target, mapping)
-    mark_damage(ctx.state, request.drawable, request.x, request.y, request.width, request.height)
-    await queue_upload(ctx.state, renderer, image, request, pointer)
-    if (request.sendEvent) send_completion(ctx, record, request)
+    drawables_of(ctx.state).mark_painted(target)
+    bind_segment(ctx.state, target, mapping)
+    mark_damage(ctx.state, requests[0].drawable, damage.x, damage.y, damage.width, damage.height)
+    for (const request of requests) await queue_upload(ctx.state, renderer, image, request, pointer)
+    if (requests.some((item) => item.sendEvent)) send_completion(ctx, record, requests[0])
     return null
   }).then(release, release)
 }
@@ -205,7 +220,7 @@ const send_completion = (ctx, record, request) => {
     minor: MIT_SHM.PutImage,
     major: ctx.extension.major,
     shmseg: record.id,
-    offset: request.byteOffset,
+    offset: request.sourceOffset ?? request.byteOffset,
   }, ctx.client.little))
   return null
 }
@@ -242,7 +257,7 @@ const hold_mapping = (state, mapping) => {
   }
 }
 const get_reply = (ctx, request) => {
-  ctx.client.out.push(ctx.reply(request.depth, (w) => w.u32(request.target.visual ?? 0).u32(0).pad(16)))
+  ctx.client.out.push(ctx.reply(request.depth, (w) => w.u32(request.target.visual ?? 0).u32(request.needed).pad(16)))
   return null
 }
 const get_sink = (ctx, record, request, at) => async (pixels) => {
@@ -296,9 +311,9 @@ const create_pixmap = (ctx, r) => {
   // The renderer owns the pixels, so the segment is a shadow; ShmGetImage flushes it back.
   target.shm = { mapping: record.mapping, offset }
   bind_segment(ctx.state, target, record.mapping)
-  schedule_put(ctx, record, {
-    drawable: pixmap, target, byteOffset: offset, length, stride, x: 0, y: 0, width, height, bitmap,
-  })
+  schedule_put(ctx, record, [{
+    drawable: pixmap, target, byteOffset: offset, length, stride, x: 0, y: 0, width, height, bitmap, sourceOffset: offset,
+  }])
   return null
 }
 const fd_mapping = (state, fd) => {
@@ -308,22 +323,49 @@ const fd_mapping = (state, fd) => {
 }
 const map_fd = async (state, mapping, fd) => {
   const shim = await shim_or_null(state)
-  if (shim === null) return null
-  const size = await shim.fd_size(fd).catch(the_minus_one)
-  const pointer = size > 0 ? await shim.mmap(size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0).catch(the_null) : null
-  await shim.close(fd).catch(the_minus_one)
+  if (shim === null) return close_fd(state, fd)
+  let pointer = null
+  let size = 0
+  try {
+    size = await Promise.resolve().then(() => shim.fd_size(fd)).catch(the_minus_one)
+    pointer = size > 0
+      ? await Promise.resolve()
+        .then(() => shim.mmap(size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0))
+        .catch(the_null)
+      : null
+  } finally {
+    await Promise.resolve().then(() => shim.close(fd)).catch(the_error)
+  }
   if (!live_pointer(pointer)) return null
-  mapping.size = size, mapping.pointer = pointer
+  mapping.size = size
+  mapping.pointer = pointer
   if (mapping.attaches === 0 && mapping.refs === 0) try_unmap(state, mapping)
   return pointer
+}
+const claim_fds = (ctx, count) => {
+  const fds = ctx.req.fds ?? []
+  const mine = fds.slice(0, count)
+  if (fds.length > count) ctx.client.fds.unshift(...fds.slice(count))
+  return mine
 }
 const attach_fd = (ctx, r) => {
   const shmseg = r.u32(), readOnly = r.u8() !== 0
   r.skip(3)
-  if (!client_owns(ctx.client, shmseg)) return ctx.error(ERROR.Value, shmseg)
-  if (ctx.state.resources.has(shmseg)) return ctx.error(ERROR.Access, shmseg)
-  const fd = ctx.req.fds[0]
+  const fds = claim_fds(ctx, 1)
+  if (!client_owns(ctx.client, shmseg)) {
+    close_fds(ctx.state, fds)
+    return ctx.error(ERROR.Value, shmseg)
+  }
+  if (ctx.state.resources.has(shmseg)) {
+    close_fds(ctx.state, fds)
+    return ctx.error(ERROR.Access, shmseg)
+  }
+  const fd = fds[0]
   if (fd === undefined) return ctx.error(ERROR.Access, shmseg)
+  if (ctx.client.closed === true) {
+    close_fds(ctx.state, fds)
+    return null
+  }
   add_segment(ctx, shmseg, fd_mapping(ctx.state, fd), readOnly)
   return null
 }
@@ -335,14 +377,22 @@ const create_segment = (ctx, r) => {
   if (ctx.state.resources.has(shmseg)) return ctx.error(ERROR.Access, shmseg)
   if (size === 0) return ctx.error(ERROR.Value, shmseg)
   Promise.resolve().then(async () => {
+    if (ctx.client.closed === true) return null
     const shim = await shim_or_null(ctx.state)
+    if (ctx.client.closed === true) return null
     if (shim === null) return push_error(ctx, ERROR.Alloc, shmseg)
-    const fd = await shim.memfd_create('dominux-shm', size).catch(the_minus_one)
-    if (fd < 0) return push_error(ctx, ERROR.Alloc, shmseg)
-    const server_fd = await shim.open(`/proc/self/fd/${fd}`, 2, 0).catch(the_minus_one)
-    if (server_fd < 0) {
-      await shim.close(fd).catch(the_minus_one)
-      return push_error(ctx, ERROR.Alloc, shmseg)
+    const fd = await Promise.resolve().then(() => shim.memfd_create('dominux-shm', size)).catch(the_minus_one)
+    if (!(fd >= 0)) return push_error(ctx, ERROR.Alloc, shmseg)
+    if (ctx.client.closed === true) return close_fd(ctx.state, fd)
+    const server_fd = await Promise.resolve().then(() => shim.open(`/proc/self/fd/${fd}`, 2, 0)).catch(the_minus_one)
+    if (!(server_fd >= 0)) {
+      await close_fd(ctx.state, fd)
+      return ctx.client.closed === true ? null : push_error(ctx, ERROR.Alloc, shmseg)
+    }
+    if (ctx.client.closed === true) {
+      await close_fd(ctx.state, fd)
+      await close_fd(ctx.state, server_fd)
+      return null
     }
     add_segment(ctx, shmseg, fd_mapping(ctx.state, server_fd), false)
     return ctx.reply_fd(1, fd)

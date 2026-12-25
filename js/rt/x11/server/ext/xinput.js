@@ -1,19 +1,27 @@
-// XInputExtension 2.4 — XI1/XI2 devices, selections and the XI2 event path.
+// XInputExtension 2.4 — XI1/XI2 devices, selections, grabs and the XI2 event path.
 
-import {
-  XINPUT,
-  XINPUT_EVENT,
-  XINPUT_CLASS,
-  XINPUT_ERROR,
-  XINPUT_HIERARCHY,
-  XI2_EVENT_MASK,
-} from 'rt:x11/server/protocol/xinput.js'
+import { XINPUT, XINPUT_ERROR } from 'rt:x11/server/protocol/xinput.js'
 import { ERROR } from 'rt:x11/server/protocol/opcodes.js'
-import { apply_focus } from 'rt:x11/server/core/input.js'
-import { grab_keyboard, grab_pointer, ungrab_keyboard, ungrab_pointer } from 'rt:x11/server/grabs.js'
+import { apply_focus, resolve_warp } from 'rt:x11/server/core/input.js'
+import {
+  ANY_BUTTON,
+  ANY_KEY,
+  ANY_MODIFIER,
+  grab_button,
+  grab_key,
+  grab_keyboard,
+  grab_pointer,
+  ungrab_button,
+  ungrab_key,
+  ungrab_keyboard,
+  ungrab_pointer,
+} from 'rt:x11/server/grabs.js'
 import { KEYCODE_MAX, KEYCODE_MIN, TABLE } from 'rt:x11/server/keymap.js'
-import { fp1616, fp3232, write_mods } from './xinput-wire.js'
+import { absolute_position, child_at } from 'rt:x11/server/windows.js'
+import { fp1616, write_mods } from './xinput-wire.js'
 import { deliver_xi2 } from './xinput-events.js'
+import { write_device } from './xinput-device.js'
+import { change_hierarchy } from './xinput-hierarchy.js'
 import {
   LEGACY, change_property, delete_property, get_property, get_selected_events,
   legacy_change_property, legacy_delete_property, legacy_get_property,
@@ -25,21 +33,22 @@ const bad_device = (ctx, id) => ctx.error(ctx.extension.firstError + BAD_DEVICE,
 const SERVER_MAJOR = 2
 const SERVER_MINOR = 4
 const ALL_DEVICES = 0
+const ALL_MASTER = 1
 const BUTTONS = 5
 const NEUTRAL_MODS = Object.freeze({ base: 0, latched: 0, locked: 0, effective: 0, group: 0, lockedGroup: 0 })
 const NO_INPUT = Object.freeze({
   device_by_id: () => null,
-  pointer_window: () => null,
   sync_pointer_cursor: () => null,
   warp: () => null,
+  allow_events: () => null,
   keyboard_mods: () => NEUTRAL_MODS,
 })
 
 const input_of = (state) => state.hooks.ext?.input ?? NO_INPUT
 const device_by_id = (state, id) => input_of(state).device_by_id(state, id)
-const pointer_window = (state) => input_of(state).pointer_window(state)
 const sync_pointer_cursor = (state) => input_of(state).sync_pointer_cursor(state)
 const warp = (state, x, y) => input_of(state).warp(state, x, y)
+const allow_input_events = (state, client, mode, device) => input_of(state).allow_events(state, client, mode, device)
 const keyboard_mods = (state) => input_of(state).keyboard_mods(state)
 
 export const extension = {
@@ -130,50 +139,7 @@ const device_request = (ctx, r, reply) => {
   if (device_by_id(ctx.state, id) === null) return bad_device(ctx, id)
   return reply ? ctx.reply(XINPUT.OpenDevice) : null
 }
-const use_of = (device) => {
-  if (device.use === 'master') return device.type === 'keyboard' ? 2 : 1
-  return device.type === 'keyboard' ? 4 : 3
-}
-const paired_master = (state, device) =>
-  state.input.devices.find((other) => other.use === 'master' && other.type !== device.type)
-const attachment_of = (state, device) =>
-  device.use === 'master' ? paired_master(state, device)?.id ?? 0 : device.attachment ?? 0
-const write_key_class = (w) => {
-  const codes = [...TABLE.keys()].sort((left, right) => left - right)
-  w.u16(XINPUT_CLASS.Key).u16(2 + codes.length).u16(0).u16(codes.length)
-  for (const code of codes) w.u32(code)
-}
-const write_button_class = (w, device) => {
-  const count = device.buttons ?? BUTTONS
-  const words = Math.ceil(count / 32)
-  w.u16(XINPUT_CLASS.Button).u16(2 + words + count).u16(0).u16(count)
-  for (let i = 0; i < words; i++) w.u32(0)
-  for (let i = 0; i < count; i++) w.u32(0)
-}
-const write_valuator_class = (w, state, device, number) => {
-  const vertical = number === 1
-  const maximum = vertical ? state.screen.height : state.screen.width
-  const value = vertical ? state.input.pointer.y : state.input.pointer.x
-  w.u16(XINPUT_CLASS.Valuator).u16(11).u16(0).u16(number)
-  w.u32(0)
-  fp3232(w, 0)
-  fp3232(w, maximum)
-  fp3232(w, value)
-  w.u32(1).u8(1).u8(0).u16(0)
-}
-const write_device = (w, state, device) => {
-  const name = device.name ?? ''
-  const classes = device.type === 'keyboard' ? 1 : 3
-  w.u16(device.id).u16(use_of(device)).u16(attachment_of(state, device))
-  w.u16(classes).u16(name.length).u8(device.enabled === false ? 0 : 1).u8(0)
-  w.string8(name)
-  w.align()
-  if (device.type === 'keyboard') return write_key_class(w)
-  write_button_class(w, device)
-  write_valuator_class(w, state, device, 0)
-  write_valuator_class(w, state, device, 1)
-}
-const ALL_MASTER = 1
+
 const masters = (device) => device.use === 'master'
 const selected_devices = (state, requested) => {
   if (requested === ALL_DEVICES) return state.input.devices
@@ -183,6 +149,8 @@ const selected_devices = (state, requested) => {
 const query_device = (ctx, r) => {
   const requested = r.u16()
   r.pad(2)
+  if (requested !== ALL_DEVICES && requested !== ALL_MASTER && device_by_id(ctx.state, requested) === null)
+    return bad_device(ctx, requested)
   const devices = selected_devices(ctx.state, requested)
   return ctx.reply(XINPUT.XIQueryDevice, (w) => {
     w.u16(devices.length).pad(22)
@@ -190,16 +158,19 @@ const query_device = (ctx, r) => {
   })
 }
 const query_pointer = (ctx, r) => {
-  const window = ctx.res(r.u32(), 'window')
+  const windowId = r.u32()
   r.u16()
   r.u16()
+  const window = ctx.res(windowId, 'window')
+  if (window === null) return ctx.error(ERROR.Window, windowId)
   const state = ctx.state
   const pointer = state.input.pointer
-  const winX = pointer.x - (window?.x ?? 0)
-  const winY = pointer.y - (window?.y ?? 0)
+  const origin = absolute_position(state, window)
+  const winX = pointer.x - origin.x
+  const winY = pointer.y - origin.y
   const mods = keyboard_mods(state)
   return ctx.reply(XINPUT.XIQueryPointer, (w) => {
-    w.u32(state.screen.root).u32(0)
+    w.u32(state.screen.root).u32(child_at(state, window, winX, winY))
     fp1616(w, pointer.x)
     fp1616(w, pointer.y)
     fp1616(w, winX)
@@ -210,13 +181,25 @@ const query_pointer = (ctx, r) => {
   })
 }
 const warp_pointer = (ctx, r) => {
-  r.skip(20)
+  const srcId = r.u32()
+  const dstId = r.u32()
+  const srcX = Math.round(r.i32() / 65536)
+  const srcY = Math.round(r.i32() / 65536)
+  const srcWidth = r.u16()
+  const srcHeight = r.u16()
   const dstX = Math.round(r.i32() / 65536)
   const dstY = Math.round(r.i32() / 65536)
   const deviceid = r.u16()
   r.pad(2)
-  if (device_by_id(ctx.state, deviceid) === null) return ctx.error(BAD_DEVICE, deviceid)
-  warp(ctx.state, dstX, dstY)
+  if (device_by_id(ctx.state, deviceid) === null) return bad_device(ctx, deviceid)
+  const src = srcId === 0 ? null : ctx.res(srcId, 'window')
+  if (srcId !== 0 && src === null) return ctx.error(ERROR.Window, srcId)
+  const dst = dstId === 0 ? null : ctx.res(dstId, 'window')
+  if (dstId !== 0 && dst === null) return ctx.error(ERROR.Window, dstId)
+  const target = resolve_warp(ctx.state, {
+    src, dst, src_x: srcX, src_y: srcY, src_width: srcWidth, src_height: srcHeight, dst_x: dstX, dst_y: dstY,
+  })
+  if (target !== null) warp(ctx.state, target.x, target.y)
   return null
 }
 const change_cursor = (ctx, r) => {
@@ -225,97 +208,6 @@ const change_cursor = (ctx, r) => {
   const deviceid = r.u16()
   r.pad(2)
   ctx.state.xiCursor = { window, cursor, deviceid }
-  return null
-}
-const change_hierarchy = (ctx, r) => {
-  const count = r.u16()
-  r.pad(2)
-  let error = null
-  for (let i = 0; i < count && error === null; i++) {
-    const start = r.position
-    const type = r.u16()
-    const length = r.u16()
-    const end = start + length * 4
-    if (length < 1 || end > r.length) return ctx.error(ERROR.Value, type)
-    if (type === XINPUT_HIERARCHY.AddMaster) error = add_master_change(ctx, r)
-    else if (type === XINPUT_HIERARCHY.RemoveMaster) error = remove_master_change(ctx, r)
-    else if (type === XINPUT_HIERARCHY.AttachSlave) error = attach_slave_change(ctx, r)
-    else if (type === XINPUT_HIERARCHY.DetachSlave) error = detach_slave_change(ctx, r)
-    else error = ctx.error(ERROR.Value, type)
-    r.position = end
-  }
-  return error
-}
-
-const CORE_MASTER = Object.freeze({ pointer: 2, keyboard: 3 })
-
-const next_device_id = (state) => {
-  let id = 6
-  while (device_by_id(state, id) !== null) id += 1
-  return id
-}
-
-const create_master = (state, name, type, enabled) => {
-  const id = next_device_id(state)
-  const device = { id, name, use: 'master', type, attachment: 0, enabled }
-  if (type === 'pointer') Object.assign(device, { buttons: BUTTONS, axes: 2, scroll: true })
-  state.input.devices.push(device)
-}
-
-const add_master_change = (ctx, r) => {
-  const nameLength = r.u16()
-  r.u8()
-  const enabled = r.u8() !== 0
-  if (nameLength === 0) return ctx.error(ERROR.Value, XINPUT_HIERARCHY.AddMaster)
-  const name = r.string8(nameLength)
-  create_master(ctx.state, name, 'pointer', enabled)
-  create_master(ctx.state, name, 'keyboard', enabled)
-  return null
-}
-
-const detach_slaves = (state, masterId, returnMode, target) => {
-  for (const device of state.input.devices) {
-    if (device.use !== 'slave' || device.attachment !== masterId) continue
-    const destination = returnMode === XINPUT_HIERARCHY.AttachToMaster ? device_by_id(state, target) : null
-    device.attachment = destination !== null && destination.use === 'master' && destination.type === device.type
-      ? target
-      : 0
-  }
-}
-
-const remove_master_change = (ctx, r) => {
-  const id = r.u16()
-  const returnMode = r.u16()
-  const target = r.u16()
-  const device = device_by_id(ctx.state, id)
-  if (device === null || device.use !== 'master') return bad_device(ctx, id)
-  if (id === CORE_MASTER[device.type]) return bad_device(ctx, id)
-  if (returnMode !== XINPUT_HIERARCHY.AttachToMaster && returnMode !== XINPUT_HIERARCHY.Floating) {
-    return ctx.error(ERROR.Value, returnMode)
-  }
-  detach_slaves(ctx.state, id, returnMode, target)
-  ctx.state.input.devices = ctx.state.input.devices.filter((other) => other !== device)
-  return null
-}
-
-const attach_slave_change = (ctx, r) => {
-  const id = r.u16()
-  const masterId = r.u16()
-  const slave = device_by_id(ctx.state, id)
-  const master = device_by_id(ctx.state, masterId)
-  if (slave === null || slave.use !== 'slave') return bad_device(ctx, id)
-  if (master === null || master.use !== 'master') return bad_device(ctx, masterId)
-  if (slave.type !== master.type) return ctx.error(ERROR.Match, id)
-  slave.attachment = masterId
-  return null
-}
-
-const detach_slave_change = (ctx, r) => {
-  const id = r.u16()
-  r.pad(2)
-  const slave = device_by_id(ctx.state, id)
-  if (slave === null || slave.use !== 'slave') return bad_device(ctx, id)
-  slave.attachment = 0
   return null
 }
 const set_client_pointer = (ctx, r) => {
@@ -345,14 +237,19 @@ const grab_device = (ctx, r) => {
   const ownerEvents = r.u8()
   r.pad(1)
   const maskLen = r.u16()
-  for (let i = 0; i < maskLen; i++) r.u32()
+  const xiMask = []
+  for (let i = 0; i < maskLen; i++) xiMask.push(r.u32())
+  if (ctx.res(window, 'window') === null) return ctx.error(ERROR.Window, window)
   const device = device_by_id(ctx.state, deviceid)
   if (device === null) return bad_device(ctx, deviceid)
   const status = device.type === 'keyboard'
-    ? grab_keyboard(ctx.state, { client: ctx.client, window, ownerEvents, pointerMode: grabMode, keyboardMode: pairedMode, time })
+    ? grab_keyboard(ctx.state, {
+      client: ctx.client, window, ownerEvents, pointerMode: pairedMode, keyboardMode: grabMode,
+      time, xiMask, source: 'xi2', deviceid,
+    })
     : grab_pointer(ctx.state, {
       client: ctx.client, window, ownerEvents, eventMask: 0, pointerMode: grabMode, keyboardMode: pairedMode,
-      confineTo: 0, cursor, time,
+      confineTo: 0, cursor, time, xiMask, source: 'xi2', deviceid,
     })
   if (device.type !== 'keyboard') sync_pointer_cursor(ctx.state)
   return ctx.reply(XINPUT.XIGrabDevice, (w) => w.u8(status).pad(23))
@@ -370,22 +267,93 @@ const ungrab_device = (ctx, r) => {
   }
   return null
 }
-const allow_events = (ctx, r) => { r.skip(12); return null }
-const passive_grab = (ctx, r) => {
+const allow_events = (ctx, r) => {
+  r.u32()
   const deviceid = r.u16()
-  r.pad(2)
-  r.skip(12)
-  const detail = r.i32()
-  const numModifiers = r.u16(); const maskLen = r.u16()
-  const grabMode = r.u8(); const pairedMode = r.u8(); const ownerEvents = r.u8()
+  const mode = r.u8()
   r.pad(1)
-  for (let i = 0; i < maskLen; i++) r.u32()
+  if (r.remaining >= 8) r.skip(8)
+  const device = device_by_id(ctx.state, deviceid)
+  if (device === null) return bad_device(ctx, deviceid)
+  allow_input_events(ctx.state, ctx.client, mode, device)
+  return null
+}
+
+const GRABTYPE_BUTTON = 0
+const GRABTYPE_KEYCODE = 1
+const XI_ANY_MODIFIER = 0x80000000
+
+const passive_device_ok = (state, id) =>
+  id === ALL_DEVICES || id === ALL_MASTER || device_by_id(state, id) !== null
+
+const passive_modifiers = (modifiers) =>
+  modifiers.length === 0 ? [0] : modifiers.map((modifier) => (modifier === XI_ANY_MODIFIER ? ANY_MODIFIER : modifier))
+
+const install_passive = (ctx, grab, detail, grabType, modifiers) => {
+  const entries = passive_modifiers(modifiers)
+  for (const modifier of entries) {
+    const record = {
+      client: ctx.client,
+      window: grab.window,
+      code: detail === 0 ? (grabType === GRABTYPE_KEYCODE ? ANY_KEY : ANY_BUTTON) : detail,
+      modifiers: modifier,
+      ownerEvents: grab.ownerEvents === 1,
+      eventMask: 0,
+      pointerMode: grabType === GRABTYPE_KEYCODE ? grab.pairedMode : grab.grabMode,
+      keyboardMode: grabType === GRABTYPE_KEYCODE ? grab.grabMode : grab.pairedMode,
+      source: 'xi2',
+      deviceid: grab.deviceid,
+      xiMask: grab.xiMask,
+      grabType,
+    }
+    if (grabType === GRABTYPE_BUTTON) grab_button(ctx.state, record)
+    else if (grabType === GRABTYPE_KEYCODE) grab_key(ctx.state, record)
+  }
+}
+
+const passive_grab = (ctx, r) => {
+  r.u32()
+  const window = r.u32()
+  r.u32()
+  const detail = r.u32()
+  const deviceid = r.u16()
+  const numModifiers = r.u16()
+  const maskLen = r.u16()
+  const grabType = r.u8()
+  const grabMode = r.u8()
+  const pairedMode = r.u8()
+  const ownerEvents = r.u8()
+  r.pad(2)
+  if (ctx.res(window, 'window') === null) return ctx.error(ERROR.Window, window)
+  if (!passive_device_ok(ctx.state, deviceid)) return bad_device(ctx, deviceid)
+  const xiMask = []
+  for (let i = 0; i < maskLen; i++) xiMask.push(r.u32())
   const modifiers = []
   for (let i = 0; i < numModifiers; i++) modifiers.push(r.u32())
-  ctx.state.xiPassiveGrab = { deviceid, detail, modifiers, grabMode, pairedMode, ownerEvents }
+  install_passive(ctx, { window, grabMode, pairedMode, ownerEvents, xiMask, deviceid }, detail, grabType, modifiers)
   return ctx.reply(XINPUT.XIPassiveGrabDevice, (w) => {
     w.u16(numModifiers).pad(22)
-    for (const modifier of modifiers) w.u32(modifier)
+    for (const modifier of modifiers) w.u32(modifier).u8(0).pad(3)
   })
 }
-const passive_ungrab = (ctx, r) => { r.skip(4); r.skip(8); r.i32(); const n = r.u16(); r.pad(2); for (let i = 0; i < n; i++) r.u32(); ctx.state.xiPassiveGrab = null; return null }
+
+const passive_ungrab = (ctx, r) => {
+  const window = r.u32()
+  const detail = r.i32()
+  const deviceid = r.u16()
+  const numModifiers = r.u16()
+  const grabType = r.u8()
+  r.pad(1)
+  r.pad(2)
+  if (ctx.res(window, 'window') === null) return ctx.error(ERROR.Window, window)
+  if (!passive_device_ok(ctx.state, deviceid)) return bad_device(ctx, deviceid)
+  const modifiers = []
+  for (let i = 0; i < numModifiers; i++) modifiers.push(r.u32())
+  const entries = passive_modifiers(modifiers)
+  const code = detail === 0 ? (grabType === GRABTYPE_KEYCODE ? ANY_KEY : ANY_BUTTON) : detail
+  for (const modifier of entries) {
+    if (grabType === GRABTYPE_BUTTON) ungrab_button(ctx.state, { client: ctx.client, window, code, modifiers: modifier, deviceid })
+    else if (grabType === GRABTYPE_KEYCODE) ungrab_key(ctx.state, { client: ctx.client, window, code, modifiers: modifier, deviceid })
+  }
+  return null
+}

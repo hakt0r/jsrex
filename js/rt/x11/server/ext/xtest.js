@@ -43,9 +43,12 @@ const fake_input = (ctx, r) => {
   const rootX = r.i16()
   const rootY = r.i16()
   r.skip(8)
-  ctx.state.time = time
+  if (time !== 0) ctx.state.time = time
   const input = input_hooks(ctx.state)
-  if (type === 0 || type === 6) input.motion(ctx.state, rootX, rootY)
+  if (type === 6 && detail === 1) {
+    const pointer = ctx.state.input.pointer
+    input.motion(ctx.state, pointer.x + rootX, pointer.y + rootY)
+  } else if (type === 0 || type === 6) input.motion(ctx.state, rootX, rootY)
   else if (type === 1) input.button(ctx.state, detail, is_pressed(ctx.state, detail))
   else if (type === 4) input.button(ctx.state, detail, true)
   else if (type === 5) input.button(ctx.state, detail, false)

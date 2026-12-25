@@ -50,12 +50,12 @@ const decode = (format, pixels) => {
   return glyphset.glyphs.get(42)
 }
 
-await test('a depth-32 glyph keeps the alpha channel as its coverage', () => {
+await test('a depth-32 glyph aggregates all components as its coverage', () => {
   const pixels = [1, 2, 3, 0x10, 4, 5, 6, 0x80, 7, 8, 9, 0x00, 10, 11, 12, 0xff]
   const glyph = decode(4, pixels)
   assert.equal(glyph.depth, 32)
   assert.equal(glyph.stride, 4)
-  assert.deepEqual([...glyph.bitmap], [0x10, 0x80, 0x00, 0x00, 0x00, 0xff, 0x00, 0x00])
+  assert.deepEqual([...glyph.bitmap], [0x10, 0x80, 0x00, 0x00, 0x09, 0xff, 0x00, 0x00])
 })
 
 await test('a depth-8 glyph keeps its bytes unchanged', () => {

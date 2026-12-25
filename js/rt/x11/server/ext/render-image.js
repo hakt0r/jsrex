@@ -6,11 +6,40 @@ const MAX_TILES = 4096
 
 const render_of = (state) => state.hooks.render
 
-export const mask_opts = (dest, mask, linear = false) => {
-  if (mask === null) return linear ? { clip: dest.clip, filter: 'linear' } : { clip: dest.clip }
-  const filter = mask.constant === true ? 'linear' : (linear ? 'linear' : 'nearest')
-  return { clip: dest.clip, filter, mask: mask.image, maskSrc: mask.rect }
+export const axis_transform = (picture) => {
+  const matrix = picture?.transform
+  if (!Array.isArray(matrix) || matrix.length < 9) return null
+  const [m00, m01, m02, m10, m11, m12, m20, m21, m22] = matrix
+  if (m01 !== 0 || m10 !== 0 || m20 !== 0 || m21 !== 0 || m22 === 0) return null
+  const sx = m00 / m22
+  const sy = m11 / m22
+  const tx = m02 / m22
+  const ty = m12 / m22
+  if (!(sx > 0) || !(sy > 0)) return null
+  return sx === 1 && sy === 1 && tx === 0 && ty === 0 ? null : { sx, sy, tx, ty }
 }
+
+export const transform_rect = (transform, x, y, width, height) => ({
+  x: transform.sx * x + transform.tx,
+  y: transform.sy * y + transform.ty,
+  width: transform.sx * width,
+  height: transform.sy * height,
+})
+
+const local_mask_rect = (dest, mask, dstRect) => {
+  const target = dstRect ?? dest.box
+  return { x: target.x - dest.box.x, y: target.y - dest.box.y, width: target.width, height: target.height }
+}
+
+const mask_opts_for = (dest, mask, linear, dstRect) => {
+  const filter = linear || mask?.constant === true ? 'linear' : (dest.filter ?? 'nearest')
+  if (mask === null) return { clip: dest.clip, filter }
+  const rect = mask.local === true ? local_mask_rect(dest, mask, dstRect) : mask.rect
+  return { clip: dest.clip, filter, mask: mask.image, maskSrc: rect }
+}
+
+export const mask_opts = (dest, mask, linear = false, dstRect = null) =>
+  mask_opts_for(dest, mask, linear, dstRect)
 
 export const constant_mask = (state, mask) => {
   if (mask === null) return null
@@ -21,7 +50,10 @@ export const constant_mask = (state, mask) => {
 }
 
 export const draw_image = (ctx, dest, picture, layer, mask, coords) =>
-  repeat_image(ctx, dest, layer, coords, picture.values.repeat ?? REPEAT.None, constant_mask(ctx.state, mask))
+  repeat_image(ctx, dest, layer, coords, picture.values.repeat ?? REPEAT.None, constant_mask(ctx.state, mask), axis_transform(picture))
+
+export const draw_coverage_image = (ctx, dest, picture, layer, coords, coverage) =>
+  repeat_image(ctx, dest, layer, coords, picture.values.repeat ?? REPEAT.None, coverage, axis_transform(picture))
 
 const alpha_texture = (state, alpha) => {
   const renderer = render_of(state).renderer_of(state)
@@ -73,34 +105,47 @@ const axis_segments = (start, size, length, repeat) => {
   return segments
 }
 
-const repeat_image = (ctx, dest, layer, coords, repeat, mask) => {
+const paint_piece = (ctx, dest, image, src, dst, mask) =>
+  render_of(ctx.state).image(ctx.state, dest.target, image, src, dst, dest.blend, mask_opts_for(dest, mask, false, dst))
+
+const paint_scaled = (ctx, dest, image, coords, mask, transform) => {
+  const box = dest.box
+  const src = transform_rect(transform, coords.srcX, coords.srcY, box.width, box.height)
+  paint_piece(ctx, dest, image, src, box, mask)
+}
+
+const repeat_image = (ctx, dest, layer, coords, repeat, mask, transform) => {
   const image = layer.image
   const box = dest.box
-  const opts = mask_opts(dest, mask)
-  const paint_image = render_of(ctx.state).image
+  if (transform !== null && (transform.sx !== 1 || transform.sy !== 1)) {
+    paint_scaled(ctx, dest, image, coords, mask, transform)
+    return
+  }
+  const srcX = coords.srcX + (transform?.tx ?? 0)
+  const srcY = coords.srcY + (transform?.ty ?? 0)
   if (repeat === REPEAT.Pad) {
-    const src = { x: coords.srcX, y: coords.srcY, width: box.width, height: box.height }
-    paint_image(ctx.state, dest.target, image, src, box, dest.blend, opts)
+    const src = { x: srcX, y: srcY, width: box.width, height: box.height }
+    paint_piece(ctx, dest, image, src, box, mask)
     return
   }
   if (repeat !== REPEAT.Normal && repeat !== REPEAT.Reflect) {
-    const anchored = { x: box.x - coords.srcX, y: box.y - coords.srcY, width: image.width, height: image.height }
+    const anchored = { x: box.x - srcX, y: box.y - srcY, width: image.width, height: image.height }
     const valid = intersect_rect(box, anchored)
     if (valid === null) return
     const src = {
-      x: coords.srcX + (valid.x - box.x),
-      y: coords.srcY + (valid.y - box.y),
+      x: srcX + (valid.x - box.x),
+      y: srcY + (valid.y - box.y),
       width: valid.width,
       height: valid.height,
     }
-    paint_image(ctx.state, dest.target, image, src, valid, dest.blend, opts)
+    paint_piece(ctx, dest, image, src, valid, mask)
     return
   }
-  const columns = axis_segments(coords.srcX, image.width, box.width, repeat)
-  const rows = axis_segments(coords.srcY, image.height, box.height, repeat)
+  const columns = axis_segments(srcX, image.width, box.width, repeat)
+  const rows = axis_segments(srcY, image.height, box.height, repeat)
   if (columns.length * rows.length > MAX_TILES) {
-    const src = { x: coords.srcX, y: coords.srcY, width: box.width, height: box.height }
-    paint_image(ctx.state, dest.target, image, src, box, dest.blend, opts)
+    const src = { x: srcX, y: srcY, width: box.width, height: box.height }
+    paint_piece(ctx, dest, image, src, box, mask)
     return
   }
   for (const row of rows) {
@@ -110,9 +155,7 @@ const repeat_image = (ctx, dest, layer, coords, repeat, mask) => {
         x: box.x + column.offset, y: box.y + row.offset,
         width: Math.abs(column.width), height: Math.abs(row.width),
       }
-      paint_image(ctx.state, dest.target, image, src, dst, dest.blend, opts)
+      paint_piece(ctx, dest, image, src, dst, mask)
     }
   }
 }
-
-

@@ -101,9 +101,11 @@ const create_new_context = (ctx, r) => {
   const context = r.u32()
   const fbconfig = r.u32()
   const screen = r.u32()
+  const renderType = r.u32()
   const share = r.u32()
-  r.skip(4)
-  glx(ctx.state).contexts.set(context, { id: context, fbconfig, screen, share })
+  const isDirect = r.u8()
+  r.skip(3)
+  glx(ctx.state).contexts.set(context, { id: context, fbconfig, screen, renderType, share, isDirect })
   return null
 }
 

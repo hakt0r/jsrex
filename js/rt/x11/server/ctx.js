@@ -1,5 +1,6 @@
 // ctx — the small view a request handler gets. No handler touches the socket.
 
+import { close_fd } from './fds.js'
 import { bad_request, x_error } from './protocol/errors.js'
 import { reply } from './protocol/replies.js'
 import { get_typed } from './resources.js'
@@ -17,6 +18,10 @@ export const make_ctx = (state, client, req, extension = null) => {
       return reply(req.seq, data, body, { little })
     },
     reply_fd(data, fd, body) {
+      if (client.closed === true) {
+        close_fd(state, fd)
+        return null
+      }
       client.out.push(reply(req.seq, data, body, { little }))
       client.outFds.push(fd)
       return null

@@ -2,7 +2,7 @@
 
 import { RENDER } from 'rt:x11/server/protocol/render.js'
 import { PICT_FORMATS, picture_format, write_pict_format, write_pict_depth } from 'rt:x11/server/pictures.js'
-import { trapezoids, polygon } from './render-shapes.js'
+import { trapezoids, polygon, SHAPE_DRAW } from './render-shapes.js'
 import {
   create_glyph_set, reference_glyph_set, free_glyph_set, add_glyphs, free_glyphs, composite_glyphs,
 } from './render-glyphs.js'
@@ -11,7 +11,7 @@ import {
   linear_gradient, radial_gradient, conical_gradient, create_cursor,
   set_picture_filter, query_filters,
 } from './render-requests.js'
-import { SHAPE_DRAW, GLYPH_DRAW } from './render-paint.js'
+import { GLYPH_DRAW } from './render-paint.js'
 
 const SUB_PIXEL_HORIZONTAL_RGB = 1
 
@@ -46,9 +46,9 @@ export const extension = {
       case RENDER.SetPictureFilter: return set_picture_filter(ctx, r)
       case RENDER.QueryFilters: return query_filters(ctx, r)
       case RENDER.Trapezoids: return trapezoids(ctx, r, SHAPE_DRAW)
-      case RENDER.Triangles: return polygon(ctx, r, 'triangles', 24, SHAPE_DRAW)
-      case RENDER.TriStrip: return polygon(ctx, r, 'tri_strip', 8, SHAPE_DRAW)
-      case RENDER.TriFan: return polygon(ctx, r, 'tri_fan', 8, SHAPE_DRAW)
+      case RENDER.Triangles: return polygon(ctx, r, 'triangles', SHAPE_DRAW)
+      case RENDER.TriStrip: return polygon(ctx, r, 'tri_strip', SHAPE_DRAW)
+      case RENDER.TriFan: return polygon(ctx, r, 'tri_fan', SHAPE_DRAW)
       default: return ctx.bad()
     }
   },

@@ -22,7 +22,7 @@ export const PIXMAP_FORMATS = Object.freeze([
 const visual = (id) => ({
   id,
   class: 4,
-  bitsPerPixel: 24,
+  bitsPerPixel: 32,
   colormapEntries: 256,
   redMask: 0x00ff0000,
   greenMask: 0x0000ff00,

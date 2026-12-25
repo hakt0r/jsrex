@@ -61,3 +61,33 @@ export const encode = (pixels, width, height, format, planeMask, depth) =>
 
 export const abandon = (release, value) => (release(), value)
 export const empty_pixels = (request) => new Uint8Array(request.width * request.height * BPP)
+
+const intersect = (left, right) => {
+  const x = Math.max(left.x, right.x)
+  const y = Math.max(left.y, right.y)
+  const rightEdge = Math.min(left.x + left.width, right.x + right.width)
+  const bottom = Math.min(left.y + left.height, right.y + right.height)
+  return rightEdge > x && bottom > y ? { x, y, width: rightEdge - x, height: bottom - y } : null
+}
+
+export const clipped_regions = (target, gc, box) => {
+  const values = gc?.values ?? {}
+  const bounds = { x: 0, y: 0, width: target.width, height: target.height }
+  const clips = values.clipRectangles === undefined
+    ? [bounds]
+    : values.clipRectangles.map((entry) => ({
+      x: entry.x + (values.clipXOrigin ?? 0), y: entry.y + (values.clipYOrigin ?? 0),
+      width: entry.width, height: entry.height,
+    }))
+  return clips.map((entry) => intersect(intersect(box, entry), bounds)).filter((entry) => entry !== null)
+}
+
+export const union_box = (boxes) => boxes.reduce((union, box) => {
+  if (union === null) return { ...box }
+  const right = Math.max(union.x + union.width, box.x + box.width)
+  const bottom = Math.max(union.y + union.height, box.y + box.height)
+  return {
+    x: Math.min(union.x, box.x), y: Math.min(union.y, box.y),
+    width: right - Math.min(union.x, box.x), height: bottom - Math.min(union.y, box.y),
+  }
+}, null)

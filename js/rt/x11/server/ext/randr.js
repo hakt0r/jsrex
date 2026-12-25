@@ -76,7 +76,7 @@ const write_mode = (w, mode) => {
   w.u32(0)
 }
 
-const names_bytes = (modes) => modes.reduce((sum, mode) => sum + mode.name.length + ((4 - mode.name.length % 4) % 4), 0)
+const names_bytes = (modes) => modes.reduce((sum, mode) => sum + mode.name.length, 0)
 
 const screen_resources_reply = (ctx) => {
   const state = ctx.state
@@ -89,7 +89,7 @@ const screen_resources_reply = (ctx) => {
     for (const crtc of crtcs) w.u32(crtc)
     for (const output of outputs) w.u32(output.id)
     for (const mode of modes) write_mode(w, mode)
-    for (const mode of modes) { w.string8(mode.name); w.align() }
+    for (const mode of modes) w.string8(mode.name)
   })
 }
 

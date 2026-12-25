@@ -65,6 +65,7 @@ export const SIG = {
   SIGTERM: 15,
   SIGUSR1: 10,
   SIGUSR2: 12,
+  SIGRTMIN: 34,
 }
 
 /** The `core.op` bridge; the only door to native code. */

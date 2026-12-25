@@ -23,4 +23,5 @@ export const EXTENSION_QUERY = Object.freeze([
   Object.freeze({ name: 'XC-MISC', query: '62 00 04 00 07 00 00 00 58 43 2d 4d 49 53 43 00', minor: 0, version: '80 00 01 00' }),
   Object.freeze({ name: 'Xinerama', query: '62 00 04 00 08 00 00 00 58 69 6e 65 72 61 6d 61', minor: 0, version: '80 00 01 00' }),
   Object.freeze({ name: 'X-Resource', query: '62 00 05 00 0a 00 00 00 58 2d 52 65 73 6f 75 72 63 65 00 00', minor: 0, version: '80 00 01 00' }),
+  Object.freeze({ name: 'XFree86-VidModeExtension', query: '62 00 08 00 18 00 00 00 58 46 72 65 65 38 36 2d 56 69 64 4d 6f 64 65 45 78 74 65 6e 73 69 6f 6e', minor: 0, version: '80 00 01 00' }),
 ])

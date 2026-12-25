@@ -1,10 +1,11 @@
-// core/keyboard — keymap, keyboard control, pointer control and modifiers.
-
 import { CORE, EVENT } from '../protocol/opcodes.js'
+import { mapping_notify_event } from '../protocol/events.js'
 import { writer } from '../protocol/writer.js'
 import {
   KEYCODE_MAX, KEYCODE_MIN, MODIFIER_NAMES, keyboard_mapping, keysyms_per_keycode, modifier_map,
 } from '../keymap.js'
+import { core_symbols } from '../ext/xkb-model.js'
+import { model_of_state } from '../ext/xkb-state.js'
 
 const input = (state) => state.hooks.input
 
@@ -24,15 +25,32 @@ const Toggle = Object.freeze({
 })
 
 const overrides_of = (state) => state.keymap ?? (state.keymap = new Map())
+const noop = () => {}
+
+const refresh_wayland = (state) => {
+  if (typeof state.waylandKeymapRefresh !== 'function') return
+  Promise.resolve(state.waylandKeymapRefresh()).catch(noop)
+}
 
 const broadcast_mapping = (state, request, firstKeycode, count) => {
   for (const client of state.clients) {
     if (client.closed) continue
-    const w = writer({ little: client.little, size: 32 })
-    w.u8(EVENT.MappingNotify).u8(request).u16(client.sequence & 0xffff)
-    w.u8(firstKeycode).u8(count).pad(26)
-    client.out.push(w.finish())
+    client.out.push(mapping_notify_event(client.sequence, { request, firstKeycode, count }, client.little))
   }
+  refresh_wayland(state)
+}
+
+const core_mapping = (state, first, count, per) => {
+  const model = model_of_state(state)
+  const overrides = state.keymap
+  const out = new Uint32Array(count * per)
+  for (let index = 0; index < count; index++) {
+    const code = first + index
+    const legacy = overrides?.get?.(code)
+    const syms = legacy ?? core_symbols(model, code, 0)
+    for (let column = 0; column < per; column++) out[index * per + column] = syms[column] ?? 0
+  }
+  return out
 }
 
 const change_keyboard_mapping = (ctx) => {
@@ -45,12 +63,18 @@ const change_keyboard_mapping = (ctx) => {
   const keysyms = []
   for (let i = 0; i < count * per; i++) keysyms.push(r.u32())
   const overrides = overrides_of(ctx.state)
+  const model = model_of_state(ctx.state)
   for (let i = 0; i < count; i++) {
     const keycode = firstKeycode + i
     if (keycode < KEYCODE_MIN || keycode > KEYCODE_MAX) continue
     const symbols = [0, 0, 0, 0]
     for (let level = 0; level < per && level < symbols.length; level++) symbols[level] = keysyms[i * per + level] ?? 0
     overrides.set(keycode, symbols)
+    const key = model.keys.get(keycode)
+    if (key !== undefined) {
+      key.groups[0] = symbols.slice(0, Math.max(key.width, 1))
+      key.width = Math.max(1, symbols.filter((value) => value !== 0).length)
+    }
   }
   ctx.state.keymapPer = per
   broadcast_mapping(ctx.state, REQUEST_KEYBOARD, firstKeycode, count)
@@ -62,30 +86,47 @@ const get_keyboard_mapping = (ctx) => {
   const firstKeycode = r.u8()
   const count = r.u8()
   r.pad(2)
-  const per = ctx.state.keymapPer ?? keysyms_per_keycode
-  const mapping = keyboard_mapping(firstKeycode, count, per, ctx.state.keymap)
+  const model = model_of_state(ctx.state)
+  const per = ctx.state.keymapPer ?? Math.max(keysyms_per_keycode, model.width ?? keysyms_per_keycode)
+  const mapping = core_mapping(ctx.state, firstKeycode, count, per)
   return ctx.reply(per, (w) => {
     w.pad(24)
     for (const keysym of mapping) w.u32(keysym)
   })
 }
 
-const apply_control = (ctx, mask) => {
-  const r = ctx.req.r
+const apply_control = (ctx, mask, values) => {
   const controls = input(ctx.state).keyboard_control(ctx.state)
-  if (mask & Toggle.KeyClickPercent) controls.keyClickPercent = r.i8()
-  if (mask & Toggle.BellPercent) controls.bellPercent = r.i8()
-  if (mask & Toggle.BellPitch) controls.bellPitch = r.i16()
-  if (mask & Toggle.BellDuration) controls.bellDuration = r.i16()
-  if (mask & Toggle.Led) input(ctx.state).set_leds(ctx.state, r.u32())
-  if (mask & Toggle.LedMode) controls.ledMode = r.u8()
-  if (mask & Toggle.Key) r.u8()
-  if (mask & Toggle.AutoRepeatMode) ctx.state.input.keyboard.repeatEnabled = r.u8() !== 0
+  if (mask & Toggle.KeyClickPercent) controls.keyClickPercent = values.keyClickPercent
+  if (mask & Toggle.BellPercent) controls.bellPercent = values.bellPercent
+  if (mask & Toggle.BellPitch) controls.bellPitch = values.bellPitch
+  if (mask & Toggle.BellDuration) controls.bellDuration = values.bellDuration
+  if (mask & Toggle.LedMode) controls.ledMode = values.ledMode
+  if (mask & Toggle.Led) {
+    const mode = values.hasLedMode ? values.ledMode : 1
+    input(ctx.state).set_leds(ctx.state, mode === 0 ? 0 : values.led)
+  }
+  if (mask & Toggle.AutoRepeatMode) ctx.state.input.keyboard.repeatEnabled = values.autoRepeatMode !== 0
+}
+
+const read_control_values = (mask, r) => {
+  const values = { hasLedMode: (mask & Toggle.LedMode) !== 0 }
+  if (mask & Toggle.KeyClickPercent) values.keyClickPercent = r.i32()
+  if (mask & Toggle.BellPercent) values.bellPercent = r.i32()
+  if (mask & Toggle.BellPitch) values.bellPitch = r.i32()
+  if (mask & Toggle.BellDuration) values.bellDuration = r.i32()
+  if (mask & Toggle.Led) values.led = r.u32()
+  if (mask & Toggle.LedMode) values.ledMode = r.u32()
+  if (mask & Toggle.Key) values.key = r.u32()
+  if (mask & Toggle.AutoRepeatMode) values.autoRepeatMode = r.u32()
+  return values
 }
 
 const change_keyboard_control = (ctx) => {
-  const mask = ctx.req.data | (ctx.req.r.u32() << 8)
-  apply_control(ctx, mask)
+  const r = ctx.req.r
+  const mask = r.u32()
+  const values = read_control_values(mask, r)
+  apply_control(ctx, mask, values)
   return null
 }
 
@@ -93,7 +134,6 @@ const get_keyboard_control = (ctx) => {
   const keyboard = ctx.state.input.keyboard
   const controls = input(ctx.state).keyboard_control(ctx.state)
   return ctx.reply(keyboard.repeatEnabled ? 1 : 0, (w) => {
-    w.length = 8
     w.u32(keyboard.leds)
     w.u8(controls.keyClickPercent)
     w.u8(controls.bellPercent)
@@ -135,7 +175,8 @@ const get_pointer_mapping = (ctx) => {
 }
 
 const modifier_groups = (state) => {
-  const map = modifier_map(state.modifierMap)
+  const source = state.modifierMap ?? model_of_state(state).modmap
+  const map = modifier_map(source)
   return MODIFIER_NAMES.map((name) => map[name])
 }
 
@@ -152,6 +193,8 @@ const set_modifier_mapping = (ctx) => {
     map[name] = codes
   })
   ctx.state.modifierMap = map
+  const model = model_of_state(ctx.state)
+  model.modmap = map
   broadcast_mapping(ctx.state, REQUEST_MODIFIER, 0, 0)
   return ctx.reply(0)
 }

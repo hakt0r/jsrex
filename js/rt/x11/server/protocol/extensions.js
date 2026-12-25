@@ -19,6 +19,7 @@ export const EXTENSIONS = Object.freeze([
   Object.freeze({ name: 'XC-MISC', version: [1, 1], events: 0, errors: 0, firstEvent: 0, firstError: 0 }),
   Object.freeze({ name: 'Xinerama', version: [1, 1], events: 0, errors: 0, firstEvent: 0, firstError: 0 }),
   Object.freeze({ name: 'X-Resource', version: [1, 2], events: 0, errors: 0, firstEvent: 0, firstError: 0 }),
+  Object.freeze({ name: 'XFree86-VidModeExtension', version: [2, 2], events: 0, errors: 7, firstEvent: 0, firstError: 164 }),
 ])
 
 export const EXTENSION_BY_NAME = Object.freeze(

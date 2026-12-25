@@ -61,9 +61,8 @@ export const read_point = (r) => ({ x: r.i32(), y: r.i32() })
 
 export const read_stops = (r) => {
   const count = r.u32()
-  const stops = []
-  for (let i = 0; i < count; i++) stops.push({ x: r.i32(), red: r.u16(), green: r.u16(), blue: r.u16(), alpha: r.u16() })
-  return stops
+  const positions = Array.from({ length: count }, () => r.i32())
+  return positions.map((x) => ({ x, red: r.u16(), green: r.u16(), blue: r.u16(), alpha: r.u16() }))
 }
 
 export const read_linear_gradient = (r) => ({ type: 'linear', p1: read_point(r), p2: read_point(r), stops: read_stops(r) })
@@ -111,10 +110,13 @@ const unpack_four_bits = (row, bitmap, offset, width) => {
 }
 
 // cairo and Xft ask for 32-bit glyphs whenever the display does subpixel text:
-// every channel carries its own coverage, and the alpha byte is the average the
-// rest of the pipeline needs. Reading only depth 8 and 1 left those glyphs empty.
+// every channel carries its own coverage. The single-channel atlas keeps the
+// strongest channel so RGB-only coverage is never dropped when alpha is zero.
 const unpack_alpha = (row, bitmap, offset, width) => {
-  for (let x = 0; x < width; x++) bitmap[offset + x] = row[x * 4 + 3]
+  for (let x = 0; x < width; x++) {
+    const at = x * 4
+    bitmap[offset + x] = Math.max(row[at], row[at + 1], row[at + 2], row[at + 3])
+  }
 }
 
 const unpack_row = (row, bitmap, offset, width, depth) => {

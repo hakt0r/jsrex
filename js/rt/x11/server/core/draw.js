@@ -6,6 +6,7 @@ import { add_resource, client_owns, free_resource } from '../resources.js'
 import { mark_damage } from '../damage.js'
 import { deliver_masked, deliver_to_client } from '../events.js'
 import { is_viewable } from '../windows.js'
+import { bitmap_of } from '../bitmap.js'
 import { DEFAULT_GC_VALUES, copy_gc_values, read_gc_values } from './gc.js'
 
 const drawables = (state) => state.hooks.drawables
@@ -101,6 +102,36 @@ const free_gc = (ctx) => {
   free_resource(ctx.state, id)
   return null
 }
+const intersect_box = (left, right) => {
+  const x = Math.max(left.x, right.x), y = Math.max(left.y, right.y)
+  const rightEdge = Math.min(left.x + left.width, right.x + right.width)
+  const bottom = Math.min(left.y + left.height, right.y + right.height)
+  return rightEdge > x && bottom > y ? { x, y, width: rightEdge - x, height: bottom - y } : null
+}
+const background_tiles = (state, window, box) => {
+  const pixmap = state.resources.get(window.attributes.backgroundPixmap)
+  if (pixmap?.type !== 'pixmap' || !(pixmap.width > 0) || !(pixmap.height > 0)) return false
+  const image = drawables(state).drawable_image(state, pixmap)
+  const paint = render(state).image
+  if (image === null || image === undefined || typeof paint !== 'function') return false
+  const left = Math.floor(box.x / pixmap.width) * pixmap.width
+  const top = Math.floor(box.y / pixmap.height) * pixmap.height
+  const columns = Math.ceil((box.x + box.width - left) / pixmap.width)
+  const rows = Math.ceil((box.y + box.height - top) / pixmap.height)
+  if (columns * rows > 1024) {
+    paint(state, window, image, { x: 0, y: 0, width: pixmap.width, height: pixmap.height }, box, 'src')
+    return true
+  }
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
+      const origin = { x: left + column * pixmap.width, y: top + row * pixmap.height }
+      const tile = intersect_box(box, { ...origin, width: pixmap.width, height: pixmap.height })
+      if (tile === null) continue
+      paint(state, window, image, { x: tile.x - origin.x, y: tile.y - origin.y, width: tile.width, height: tile.height }, tile, 'src')
+    }
+  }
+  return true
+}
 const clear_area = (ctx) => {
   const { state, req } = ctx
   const r = req.r
@@ -117,9 +148,12 @@ const clear_area = (ctx) => {
   // A window with a background of None is left untouched (protocol §9); an
   // RGBA popup draws every pixel through the compositor, and filling it here
   // would erase the frame it just presented.
-  if (window.attributes.backgroundNone !== true) {
-    mark_damage(state, id, x, y, width, height)
-    render(state).fill(state, window, { x, y, width, height }, window.attributes.backgroundPixel, 'src')
+  const area = intersect_box({ x, y, width, height }, { x: 0, y: 0, width: window.width, height: window.height })
+  if (area !== null && window.attributes.backgroundNone !== true) {
+    mark_damage(state, id, area.x, area.y, area.width, area.height)
+    if (!background_tiles(state, window, area)) {
+      render(state).fill(state, window, area, window.attributes.backgroundPixel, 'src')
+    }
   }
   if (exposures && is_viewable(state, window)) {
     deliver_masked(state, window, EVENT_MASK.Exposure, (client, seq) =>
@@ -127,18 +161,13 @@ const clear_area = (ctx) => {
   }
   return null
 }
-const copy_area = (ctx) => {
+const copy_drawable = (ctx, with_plane) => {
   const { state } = ctx
   const r = ctx.req.r
-  const srcId = r.u32()
-  const dstId = r.u32()
-  const gcId = r.u32()
-  const srcX = r.i16()
-  const srcY = r.i16()
-  const dstX = r.i16()
-  const dstY = r.i16()
-  const width = r.u16()
-  const height = r.u16()
+  const srcId = r.u32(), dstId = r.u32(), gcId = r.u32()
+  const srcX = r.i16(), srcY = r.i16(), dstX = r.i16(), dstY = r.i16()
+  const width = r.u16(), height = r.u16()
+  const bitPlane = with_plane ? r.u32() : 1
   const src = ctx.res(srcId, 'drawable')
   if (src === null) return ctx.error(ERROR.Drawable, srcId)
   const dst = ctx.res(dstId, 'drawable')
@@ -148,38 +177,13 @@ const copy_area = (ctx) => {
   const from = { x: srcX, y: srcY, width, height }
   const to = { x: dstX, y: dstY, width, height }
   mark_damage(state, dstId, dstX, dstY, width, height)
-  render(state).copy(state, dst, src, from, to)
-  return copy_exposures(ctx, gc, { src, dst, from, to, major: CORE.CopyArea })
+  if (with_plane && bitPlane !== 1) render(state).fill(state, dst, to, gc.values.foreground, 'src')
+  else render(state).copy(state, dst, src, from, to)
+  const major = with_plane ? CORE.CopyPlane : CORE.CopyArea
+  return copy_exposures(ctx, gc, { src, dst, from, to, major })
 }
-const copy_plane = (ctx) => {
-  const { state } = ctx
-  const r = ctx.req.r
-  const srcId = r.u32()
-  const dstId = r.u32()
-  const gcId = r.u32()
-  const srcX = r.i16()
-  const srcY = r.i16()
-  const dstX = r.i16()
-  const dstY = r.i16()
-  const width = r.u16()
-  const height = r.u16()
-  const bitPlane = r.u32()
-  const src = ctx.res(srcId, 'drawable')
-  if (src === null) return ctx.error(ERROR.Drawable, srcId)
-  const dst = ctx.res(dstId, 'drawable')
-  if (dst === null) return ctx.error(ERROR.Drawable, dstId)
-  const gc = ctx.res(gcId, 'gc')
-  if (gc === null) return ctx.error(ERROR.GContext, gcId)
-  const from = { x: srcX, y: srcY, width, height }
-  const to = { x: dstX, y: dstY, width, height }
-  mark_damage(state, dstId, dstX, dstY, width, height)
-  if (bitPlane === 1) {
-    render(state).copy(state, dst, src, from, to)
-  } else {
-    render(state).fill(state, dst, to, gc.values.foreground, 'src')
-  }
-  return copy_exposures(ctx, gc, { src, dst, from, to, major: CORE.CopyPlane })
-}
+const copy_area = (ctx) => copy_drawable(ctx, false)
+const copy_plane = (ctx) => copy_drawable(ctx, true)
 const clamp_axis = (start, length, limit) => {
   const low = Math.max(0, start)
   const high = Math.min(limit, start + length)
@@ -230,16 +234,18 @@ const copy_exposures = (ctx, gc, { src, dst, from, to, major }) => {
   exposed.forEach((box, index) => graphics_expose(ctx, dst, box, exposed.length - index - 1, major))
   return null
 }
-const to_bgra = (data, spec, little, depth) => {
+const to_bgra = (data, spec, little, depth, crop = null) => {
   const { width, height, leftPad } = spec
   const rowBytes = width * 4 + (leftPad >> 3)
   if (data.length < rowBytes * height) return null
-  const out = new Uint8Array(width * height * 4)
+  const originX = crop?.x ?? 0, originY = crop?.y ?? 0
+  const cropWidth = crop?.width ?? width, cropHeight = crop?.height ?? height
+  const out = new Uint8Array(cropWidth * cropHeight * 4)
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength)
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const value = view.getUint32(y * rowBytes + (leftPad >> 3) + x * 4, little)
-      const dst = (y * width + x) * 4
+  for (let y = 0; y < cropHeight; y++) {
+    for (let x = 0; x < cropWidth; x++) {
+      const value = view.getUint32((originY + y) * rowBytes + (leftPad >> 3) + (originX + x) * 4, little)
+      const dst = (y * cropWidth + x) * 4
       out[dst] = value & 0xff
       out[dst + 1] = (value >>> 8) & 0xff
       out[dst + 2] = (value >>> 16) & 0xff
@@ -248,34 +254,101 @@ const to_bgra = (data, spec, little, depth) => {
   }
   return out
 }
+const gc_clips = (gc, drawable, box) => {
+  const values = gc.values ?? {}
+  const bounds = { x: 0, y: 0, width: drawable.width, height: drawable.height }
+  const rects = values.clipRectangles === undefined ? [bounds] : values.clipRectangles.map((entry) => ({
+    x: entry.x + (values.clipXOrigin ?? 0), y: entry.y + (values.clipYOrigin ?? 0),
+    width: entry.width, height: entry.height,
+  }))
+  return rects.map((entry) => intersect_box(intersect_box(box, entry), bounds)).filter((entry) => entry !== null)
+}
+const bit_at = (data, rowBytes, row, bit) =>
+  (data[row * rowBytes + (bit >> 3)] & (0x80 >> (bit & 7))) !== 0
+const each_bit = (data, layout, box, origin, visit) => {
+  for (let row = 0; row < box.height; row++) {
+    for (let column = 0; column < box.width; column++) {
+      const bit = bit_at(data, layout.rowBytes, origin.y + row, layout.bitOffset + origin.x + column)
+      visit(row, column, bit)
+    }
+  }
+}
+const bits_for_box = (data, layout, box, origin) => {
+  const out = new Uint8Array(box.width * box.height * 4)
+  each_bit(data, layout, box, origin, (row, column, bit) => {
+    if (bit) out.fill(0xff, (row * box.width + column) * 4, (row * box.width + column + 1) * 4)
+  })
+  return out
+}
+const shade_bitmap = (drawable, data, layout, box, origin) => {
+  const bits = bitmap_of(drawable)
+  if (bits === null) return
+  each_bit(data, layout, box, origin, (row, column, bit) => {
+    bits[(box.y + row) * drawable.width + box.x + column] = bit ? 1 : 0
+  })
+}
+const pixel_bytes = (pixel, depth) => {
+  const value = (pixel ?? 0) >>> 0
+  return [value & 0xff, (value >>> 8) & 0xff, (value >>> 16) & 0xff, depth === 32 ? (value >>> 24) & 0xff : 0xff]
+}
+const expanded_bits = (data, layout, box, origin, fg, bg) => {
+  const out = new Uint8Array(box.width * box.height * 4)
+  each_bit(data, layout, box, origin, (row, column, bit) => {
+    out.set(bit ? fg : bg, (row * box.width + column) * 4)
+  })
+  return out
+}
+const upload_box = (renderer, image, box, bytes) =>
+  renderer.queue({ kind: 'upload', image, x: box.x, y: box.y, width: box.width, height: box.height, stride: box.width * 4, bytes })
 const put_image = (ctx) => {
   const { state, req } = ctx
   const r = req.r
   const format = req.data
-  const drawableId = r.u32()
-  const gcId = r.u32()
-  const width = r.u16()
-  const height = r.u16()
-  const dstX = r.i16()
-  const dstY = r.i16()
-  const leftPad = r.u8()
-  r.u8()
+  const drawableId = r.u32(), gcId = r.u32()
+  const width = r.u16(), height = r.u16()
+  const dstX = r.i16(), dstY = r.i16()
+  const leftPad = r.u8(), depth = r.u8()
   r.pad(2)
   const data = r.rest()
   const drawable = ctx.res(drawableId, 'drawable')
   if (drawable === null) return ctx.error(ERROR.Drawable, drawableId)
   const gc = ctx.res(gcId, 'gc')
   if (gc === null) return ctx.error(ERROR.GContext, gcId)
-  mark_damage(state, drawableId, dstX, dstY, width, height)
-  if (format !== 2) return null
+  if (format === 1) {
+    if (!(drawable.depth === 1 && depth === 1)) return ctx.error(ERROR.Match, 0)
+  } else if (format === 0) {
+    if (depth !== 1) return ctx.error(ERROR.Match, 0)
+  } else if (format === 2) {
+    if (depth !== 0 && depth !== drawable.depth) return ctx.error(ERROR.Match, 0)
+  } else return ctx.error(ERROR.Value, format)
+  if (!(width > 0) || !(height > 0)) return null
+  const box = { x: dstX, y: dstY, width, height }
+  const clips = gc_clips(gc, drawable, box)
+  if (clips.length === 0) return null
+  const bitmapTarget = drawable.depth === 1
+  const layout = bitmapTarget
+    ? format === 2 ? { rowBytes: Math.ceil(width / 32) * 4, bitOffset: 0 } : { rowBytes: Math.ceil((width + leftPad) / 32) * 4, bitOffset: leftPad }
+    : { rowBytes: Math.ceil((width + leftPad) / 32) * 4, bitOffset: leftPad }
+  if (bitmapTarget) for (const clip of clips) shade_bitmap(drawable, data, layout, clip, { x: clip.x - dstX, y: clip.y - dstY })
   const renderer = render(state).renderer_of(state)
   if (renderer === null) return null
-  const bytes = to_bgra(data, { width, height, leftPad }, ctx.client.little, drawable.depth)
-  if (bytes === null) return null
   const image = drawables(state).drawable_image(state, drawable)
   if (image === null) return null
+  mark_damage(state, drawableId, dstX, dstY, width, height)
   drawables(state).mark_painted(drawable)
-  renderer.queue({ kind: 'upload', image, x: dstX, y: dstY, width, height, stride: width * 4, bytes })
+  const fg = pixel_bytes(gc.values.foreground, drawable.depth)
+  const bg = pixel_bytes(gc.values.background, drawable.depth)
+  for (const clip of clips) {
+    const origin = { x: clip.x - dstX, y: clip.y - dstY }
+    if (bitmapTarget) upload_box(renderer, image, clip, bits_for_box(data, layout, clip, origin))
+    else if (format === 0) upload_box(renderer, image, clip, expanded_bits(data, layout, clip, origin, fg, bg))
+    else {
+      const bytes = to_bgra(data, { width, height, leftPad }, ctx.client.little, drawable.depth, {
+        x: origin.x, y: origin.y, width: clip.width, height: clip.height,
+      })
+      if (bytes !== null) upload_box(renderer, image, clip, bytes)
+    }
+  }
   return null
 }
 const get_image = (ctx) => {

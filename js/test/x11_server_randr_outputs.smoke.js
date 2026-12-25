@@ -54,17 +54,20 @@ const screen_resources = (state, client) => {
   const crtcs = view.getUint16(16, true)
   const outputs = view.getUint16(18, true)
   const modes = view.getUint16(20, true)
+  const nameLength = view.getUint16(22, true)
   const names = []
   const modeBase = 32 + (crtcs + outputs) * 4
-  let nameAt = modeBase + modes * 32
+  const namesBase = modeBase + modes * 32
+  let nameAt = namesBase
   const ids = []
   for (let index = 0; index < outputs; index++) ids.push(view.getUint32(32 + (crtcs + index) * 4, true))
+  const decoder = new TextDecoder()
   for (let index = 0; index < modes; index++) {
     const length = view.getUint16(modeBase + index * 32 + 26, true)
-    names.push(new TextDecoder().decode(bytes.subarray(nameAt, nameAt + length)))
-    nameAt += Math.ceil(length / 4) * 4
+    names.push(decoder.decode(bytes.subarray(nameAt, nameAt + length)))
+    nameAt += length
   }
-  return { bytes, view, crtcs, outputs, modes, ids, names }
+  return { bytes, view, crtcs, outputs, modes, ids, names, nameLength, namesBase, namesEnd: nameAt }
 }
 
 const output_info = (state, client, id) => {
@@ -114,6 +117,8 @@ await test('GetScreenResources advertises every output and every mode', () => {
   assert.equal(result.outputs, 3, 'all three connectors')
   assert.deepEqual(result.ids, [0x101, 0x102, 0x201], 'output ids in order')
   assert.equal(result.modes, 3, 'two laptop modes plus one dock mode')
+  assert.equal(result.nameLength, result.namesEnd - result.namesBase, 'mode names are packed without per-name padding')
+  assert.equal(result.bytes.length, (result.namesEnd + 3) & ~3, 'only the reply tail is padded to a word boundary')
   assert.deepEqual(result.names, ['1920x1080', '1280x720', '2560x1440'], 'every connector mode is named')
 })
 

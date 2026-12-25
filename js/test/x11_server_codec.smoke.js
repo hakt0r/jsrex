@@ -199,7 +199,7 @@ await test('replies and events are exact 32-byte multiples', () => {
 await test('the extension registry is unique and internally consistent', () => {
   const names = EXTENSIONS.map((extension) => extension.name)
   assert.equal(new Set(names).size, names.length)
-  assert.equal(names.length, 18)
+  assert.equal(names.length, 19)
 
   for (const extension of EXTENSIONS) {
     assert.equal(EXTENSION_BY_NAME[extension.name], extension)

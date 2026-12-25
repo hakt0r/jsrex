@@ -93,7 +93,7 @@ const terminate = (state, client, reason) => {
 }
 
 const FD_REQUESTS = Object.freeze({
-  DRI3: new Set([2, 4, 7]),
+  DRI3: new Set([2, 4, 7, 10]),
   'MIT-SHM': new Set([6]),
 })
 

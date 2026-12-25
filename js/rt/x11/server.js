@@ -15,7 +15,8 @@
 //                       paint_points, paint_lines, paint_rects, paint_arcs,
 //                       paint_poly, paint_text8 }
 //     hooks.input     { state_mask, warp, set_focus, keyboard_control,
-//                       set_leds, allow_events, sync_pointer_cursor }
+//                       set_leds, allow_events, pointer_window,
+//                       sync_pointer_cursor, sync_pointer_focus }
 //     hooks.present   { notify_configure, notify_msc, present,
 //                       queue_present, select_input }
 //     hooks.cursor    { cursor_from_pixmaps, hide_cursor, set_cursor,
@@ -24,9 +25,9 @@
 //                       glyphs: { ensure_atlas, glyph_rect, release_glyph,
 //                                 upload_glyph },
 //                       input: { device_by_id, pointer_window, set_focus,
-//                                sync_pointer_cursor, warp, keyboard_mods,
-//                                keyboard_state, set_repeat, motion,
-//                                button, key },
+//                                sync_pointer_cursor, sync_pointer_focus,
+//                                warp, keyboard_mods, keyboard_state,
+//                                set_repeat, motion, button, key },
 //                       shm: { load },
 //                       dri3: { read_gpu, free_gpu },
 //                       vblank: { current_msc, vblank_ust } }

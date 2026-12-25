@@ -1,4 +1,6 @@
-import { RENDER_ERROR, PICT_OP } from 'rt:x11/server/protocol/render.js'
+import { PICT_OP } from 'rt:x11/server/protocol/render.js'
+import { ERROR } from 'rt:x11/server/protocol/opcodes.js'
+import { FILTER_NAMES, FILTER_ALIASES, canonical_filter } from './render-filters.js'
 import {
   create_picture, free_picture, picture_format, read_picture_values, read_linear_gradient,
   read_radial_gradient, read_conical_gradient, set_clip_mask, set_clip_rectangles,
@@ -6,7 +8,7 @@ import {
 import { rect } from 'rt:x11/server/regions.js'
 import {
   BAD_DRAWABLE, BAD_PICTURE, blend_of, clip_of, mark, damage_box, drawable_record, mask_layer,
-  draw_source, clear, compose_request, component_alpha,
+  draw_source, clear, compose_request,
 } from './render-paint.js'
 
 const BAD_ID_CHOICE = 14
@@ -84,7 +86,6 @@ export const composite = (ctx, r) => {
   const height = r.u16()
   const request = compose_request(ctx, srcId, maskId, dstId)
   if (request.error !== undefined) return request.error
-  if (component_alpha(request.source)) return ctx.error(RENDER_ERROR.BadPictOp, op)
   const box = rect(dstX, dstY, width, height)
   const clip = clip_of(ctx.state, request.picture, box)
   if (clip === null) return null
@@ -167,7 +168,9 @@ export const set_picture_filter = (ctx, r) => {
   while (r.remaining >= 4) values.push(r.u32())
   const picture = ctx.res(id, 'picture')
   if (picture === null) return ctx.error(BAD_PICTURE, id)
-  picture.values.filter = name
+  const filter = canonical_filter(name)
+  if (filter === null) return ctx.error(ERROR.Match, 0)
+  picture.values.filter = filter
   picture.values.filterValues = values
   picture.gradientImage = null
   picture.gradientMask = null
@@ -177,5 +180,13 @@ export const set_picture_filter = (ctx, r) => {
 export const query_filters = (ctx, r) => {
   const drawable = r.u32()
   if (ctx.res(drawable, 'drawable') === null) return ctx.error(BAD_DRAWABLE, drawable)
-  return ctx.reply(0, (w) => w.u32(0).u32(0).pad(16))
+  return ctx.reply(0, (w) => {
+    w.u32(FILTER_NAMES.length).u32(FILTER_NAMES.length).pad(16)
+    for (const alias of FILTER_ALIASES) w.u16(alias)
+    w.align()
+    for (const name of FILTER_NAMES) {
+      w.u8(name.length)
+      w.string8(name)
+    }
+  })
 }

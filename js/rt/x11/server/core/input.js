@@ -62,26 +62,47 @@ const translate_coordinates = (ctx) => {
   })
 }
 
+const logical_pointer = (state) => {
+  const pointer = state.input.pointer
+  return state.view?.active === true ? state.view.toLogical(pointer.x, pointer.y) : { x: pointer.x, y: pointer.y }
+}
+
+const source_contains = (state, window, point, src) => {
+  const origin = absolute_position(state, window)
+  const width = src.width === 0 ? window.width - src.x : src.width
+  const height = src.height === 0 ? window.height - src.y : src.height
+  const left = origin.x + src.x
+  const top = origin.y + src.y
+  return point.x >= left && point.x < left + width && point.y >= top && point.y < top + height
+}
+
+export const resolve_warp = (state, { src, dst, src_x, src_y, src_width, src_height, dst_x, dst_y }) => {
+  const point = logical_pointer(state)
+  const source = { x: src_x, y: src_y, width: src_width, height: src_height }
+  if (src !== null && !source_contains(state, src, point, source)) return null
+  const base = dst === null ? point : absolute_position(state, dst)
+  return { x: base.x + dst_x, y: base.y + dst_y }
+}
+
 const warp_pointer = (ctx) => {
   const { state } = ctx
   const r = ctx.req.r
   const srcId = r.u32()
   const dstId = r.u32()
-  r.i16()
-  r.i16()
-  r.u16()
-  r.u16()
+  const srcX = r.i16()
+  const srcY = r.i16()
+  const srcWidth = r.u16()
+  const srcHeight = r.u16()
   const dstX = r.i16()
   const dstY = r.i16()
-  if (srcId !== 0 && ctx.res(srcId, 'window') === null) return ctx.error(ERROR.Window, srcId)
-  if (dstId === 0) {
-    input(state).warp(state, dstX, dstY)
-    return null
-  }
-  const dst = ctx.res(dstId, 'window')
-  if (dst === null) return ctx.error(ERROR.Window, dstId)
-  const origin = absolute_position(state, dst)
-  input(state).warp(state, origin.x + dstX, origin.y + dstY)
+  const src = srcId === 0 ? null : ctx.res(srcId, 'window')
+  if (srcId !== 0 && src === null) return ctx.error(ERROR.Window, srcId)
+  const dst = dstId === 0 ? null : ctx.res(dstId, 'window')
+  if (dstId !== 0 && dst === null) return ctx.error(ERROR.Window, dstId)
+  const target = resolve_warp(state, {
+    src, dst, src_x: srcX, src_y: srcY, src_width: srcWidth, src_height: srcHeight, dst_x: dstX, dst_y: dstY,
+  })
+  if (target !== null) input(state).warp(state, target.x, target.y)
   return null
 }
 
@@ -237,8 +258,12 @@ const set_input_focus = (ctx) => {
   const revertTo = ctx.req.data
   const focus = ctx.req.r.u32()
   ctx.req.r.u32()
-  if (focus !== FOCUS.None && focus !== FOCUS.PointerRoot && ctx.res(focus, 'window') === null)
-    return ctx.error(ERROR.Window, focus)
+  if (focus !== FOCUS.None && focus !== FOCUS.PointerRoot) {
+    const window = ctx.res(focus, 'window')
+    if (window === null) return ctx.error(ERROR.Window, focus)
+    if (!is_viewable(ctx.state, window)) return ctx.error(ERROR.Match, focus)
+  }
+  if (!Object.values(REVERT).includes(revertTo)) return ctx.error(ERROR.Value, revertTo)
   return apply_focus(ctx.state, focus, revertTo)
 }
 

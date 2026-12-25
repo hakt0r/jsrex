@@ -80,6 +80,10 @@ fn rt_scheme_resolves() {
         Some("js/rt/x11/server/core/windows.js")
     );
     assert_eq!(
+        module_path("rt:x11/server/core/pointer-focus.js"),
+        Some("js/rt/x11/server/core/pointer-focus.js")
+    );
+    assert_eq!(
         module_path("rt:x11/server/ctx.js"),
         Some("js/rt/x11/server/ctx.js")
     );

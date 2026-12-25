@@ -22,6 +22,7 @@ import {
   reset_fence,
   set_fence_triggered,
   add_await_fence,
+  query_fence,
 } from './sync-fence.js'
 
 const WAIT_CONDITION_BYTES = 28
@@ -283,8 +284,21 @@ const query_fence_request = (ctx, r) => {
   const id = r.u32()
   const fence = ctx.res(id, 'fence')
   if (fence === null) return bad_fence(ctx, id)
-  return ctx.reply(0, (w) => w.u8(fence.triggered === true ? 1 : 0).pad(3))
+  if (fence.pointer === null || fence.pointer === undefined) {
+    return ctx.reply(0, (w) => w.u8(fence.triggered === true ? 1 : 0).pad(3))
+  }
+  defer(async () => {
+    const triggered = await query_fence(fence)
+    ctx.client.out.push(ctx.reply(0, (w) => w.u8(triggered === true ? 1 : 0).pad(3)))
+    return null
+  })
+  return null
 }
+
+const defer = (task) => Promise.resolve().then(task).catch((error) => {
+  console.error('dominux: sync reply failed:', error?.stack ?? error)
+  return null
+})
 
 const await_fence_request = (ctx, r) => {
   if (r.remaining === 0 || r.remaining % 4 !== 0) return ctx.error(ERROR.Value, 0)

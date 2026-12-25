@@ -17,15 +17,12 @@ fn uploads() -> &'static Mutex<HashMap<u32, Upload>> {
 
 pub fn register_upload(id: u32) {
     if let Ok(mut map) = uploads().lock() {
-        map.insert(
-            id,
-            Upload {
-                chunks: VecDeque::new(),
-                ended: false,
-                cancelled: false,
-                waker: None,
-            },
-        );
+        map.entry(id).or_insert_with(|| Upload {
+            chunks: VecDeque::new(),
+            ended: false,
+            cancelled: false,
+            waker: None,
+        });
     }
 }
 
@@ -98,4 +95,49 @@ fn cancelled() -> io::Error {
         io::ErrorKind::ConnectionAborted,
         "rt-net fetch: upload cancelled",
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::future::Future;
+    use std::time::Duration;
+
+    fn run<F: Future>(future: F) -> F::Output {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_time()
+            .build()
+            .expect("build runtime")
+            .block_on(future)
+    }
+
+    fn next_chunk(id: u32) -> io::Result<Option<Vec<u8>>> {
+        run(async {
+            tokio::time::timeout(
+                Duration::from_secs(1),
+                std::future::poll_fn(|cx| poll_upload(id, cx)),
+            )
+            .await
+            .expect("upload stalled")
+        })
+    }
+
+    #[test]
+    fn registering_again_keeps_a_chunk_pushed_before_start() {
+        register_upload(501);
+        push_upload(501, b"first".to_vec(), true);
+        register_upload(501);
+        let chunk = next_chunk(501).expect("poll").expect("chunk");
+        assert_eq!(chunk, b"first");
+        assert!(next_chunk(501).expect("poll").is_none());
+    }
+
+    #[test]
+    fn a_finished_upload_is_no_longer_known() {
+        register_upload(502);
+        push_upload(502, Vec::new(), true);
+        assert!(next_chunk(502).expect("poll").is_none());
+        let error = next_chunk(502).expect_err("unknown after finish");
+        assert_eq!(error.kind(), io::ErrorKind::NotFound);
+    }
 }

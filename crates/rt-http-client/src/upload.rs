@@ -207,4 +207,36 @@ mod tests {
             io::ErrorKind::ConnectionAborted
         );
     }
+
+    #[tokio::test]
+    async fn a_push_before_register_is_unknown() {
+        let error = push(91, 4).await.expect_err("unregistered upload");
+        assert_eq!(error.kind(), io::ErrorKind::NotFound);
+    }
+
+    #[tokio::test]
+    async fn a_push_after_the_body_ended_is_unknown() {
+        register_upload(92);
+        push_upload(92, Vec::new(), true).await.expect("end body");
+        let deadline = Instant::now() + Duration::from_secs(1);
+        let ended = next_upload(92, deadline).await.expect("pull");
+        assert!(ended.is_none());
+        let error = push(92, 4).await.expect_err("finished upload");
+        assert_eq!(error.kind(), io::ErrorKind::NotFound);
+    }
+
+    #[tokio::test]
+    async fn register_does_not_discard_a_chunk_queued_before_start() {
+        register_upload(93);
+        push_upload(93, b"first".to_vec(), false)
+            .await
+            .expect("push");
+        register_upload(93);
+        let deadline = Instant::now() + Duration::from_secs(1);
+        let chunk = next_upload(93, deadline)
+            .await
+            .expect("pull")
+            .expect("chunk");
+        assert_eq!(chunk, b"first");
+    }
 }

@@ -8,6 +8,7 @@ mod desktop;
 mod dev;
 mod dom;
 mod fetch_redirects;
+mod fetch_upload;
 mod files;
 
 mod gpu;

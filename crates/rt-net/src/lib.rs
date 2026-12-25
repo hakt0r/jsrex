@@ -30,6 +30,8 @@ pub mod ops {
     pub const OP_SERVE: &str = "op_net_serve";
     /// Perform a client request and return the response.
     pub const OP_FETCH: &str = "op_net_fetch";
+    /// Register a streamed client request body before its first chunk arrives.
+    pub const OP_FETCH_UPLOAD_REGISTER: &str = "op_net_fetch_upload_register";
     /// Append a chunk to a streamed client request body, or end it.
     pub const OP_FETCH_UPLOAD: &str = "op_net_fetch_upload";
     /// Abort a streamed client request body.
@@ -69,6 +71,7 @@ pub mod ops {
     pub const ALL: &[&str] = &[
         OP_SERVE,
         OP_FETCH,
+        OP_FETCH_UPLOAD_REGISTER,
         OP_FETCH_UPLOAD,
         OP_FETCH_UPLOAD_CANCEL,
         OP_SSE,

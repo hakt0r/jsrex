@@ -109,6 +109,13 @@ pub(crate) async fn op_net_fetch(
     })
 }
 
+/// `op_net_fetch_upload_register` — create a streamed request body queue
+/// synchronously so the first chunk cannot race the async start op.
+#[op2(fast)]
+pub(crate) fn op_net_fetch_upload_register(id: u32) {
+    rt_net::register_upload(id);
+}
+
 /// `op_net_fetch_upload` — append a chunk to a streamed request body, or end it.
 #[op2(fast)]
 pub(crate) fn op_net_fetch_upload(id: u32, #[buffer] chunk: &[u8], end: bool) {

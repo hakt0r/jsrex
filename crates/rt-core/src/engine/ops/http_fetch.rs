@@ -128,6 +128,13 @@ pub(crate) async fn op_http_fetch(
     })
 }
 
+/// `op_http_fetch_upload_register` — create a streamed HTTPS request body queue
+/// synchronously so the first chunk cannot race the async start op.
+#[op2(fast)]
+pub(crate) fn op_http_fetch_upload_register(id: u32) {
+    rt_http::register_upload(id);
+}
+
 /// `op_http_fetch_upload` — queue a chunk of a streamed HTTPS request body. The
 /// op resolves once the transport has room, so a producer cannot outrun a slow
 /// uplink.

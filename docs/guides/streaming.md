@@ -190,7 +190,8 @@ JS reaches the runtime through `core.op` only:
 | rt:http request | `op_http_request_pull`, `_cancel` |
 | rt:net response | `op_net_stream_open`, `_credit`, `_write`, `_cancel` |
 | rt:net request | `op_net_request_pull`, `_cancel` |
-| rt:net fetch upload | `op_net_fetch_upload`, `_cancel` |
+| rt:net fetch upload | `op_net_fetch_upload_register`, `op_net_fetch_upload`, `_cancel` |
+| rt:http fetch upload | `op_http_fetch_upload_register`, `op_http_fetch_upload`, `_cancel` |
 
 `ResponseDescriptor.sse_cell` carries the stream id when `sse` is false (a
 native API convenience; JS uses `stream` in the descriptor).

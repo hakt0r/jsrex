@@ -32,6 +32,7 @@ export async function performFetch(input, init, transport) {
   for (;;) {
     throwIfAborted(signal)
     const upload = uploadPlan(request, transport)
+    if (upload !== null) transport.upload.register(upload.id)
     const uploading = upload === null ? null : pump(upload, transport)
     const started = await Promise.resolve(transport.start(request, init, upload?.id ?? null)).catch(the_error)
     const uploadError = uploading === null ? null : (await uploading) ?? null

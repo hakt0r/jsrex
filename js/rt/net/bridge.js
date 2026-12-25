@@ -19,6 +19,7 @@ export function native(name, ...args) {
 export const OPS = {
   serve: 'op_net_serve',
   fetch: 'op_net_fetch',
+  fetchUploadRegister: 'op_net_fetch_upload_register',
   fetchUpload: 'op_net_fetch_upload',
   fetchUploadCancel: 'op_net_fetch_upload_cancel',
   sse: 'op_net_sse',

@@ -5,6 +5,7 @@ import { Request } from '../net/request.js'
 import { fetch as netFetch, performFetch } from '../net/fetch.js'
 
 const HTTP_UPLOAD = {
+  register: (id) => native(OPS.fetchUploadRegister, id),
   push: (id, chunk, end) => native(OPS.fetchUpload, { id, chunk, end }),
   cancel: (id) => native(OPS.fetchUploadCancel, id),
 }

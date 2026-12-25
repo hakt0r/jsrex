@@ -166,6 +166,7 @@ deno_core::extension!(
     ops = [
         op_net_serve,
         op_net_fetch,
+        op_net_fetch_upload_register,
         op_net_fetch_upload,
         op_net_fetch_upload_cancel,
         op_net_sse,
@@ -217,6 +218,7 @@ deno_core::extension!(
     ops = [
         op_http_serve,
         op_http_fetch,
+        op_http_fetch_upload_register,
         op_http_fetch_upload,
         op_http_fetch_upload_cancel,
         op_http_dispatch,

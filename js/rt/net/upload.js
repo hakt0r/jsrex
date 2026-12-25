@@ -11,6 +11,7 @@ export const newUploadId = () => nextId++
 
 /** The rt:net transport's upload sink. */
 export const NET_UPLOAD = {
+  register: (id) => native(OPS.fetchUploadRegister, id),
   push: (id, chunk, end) => native(OPS.fetchUpload, id, chunk, end),
   cancel: (id) => native(OPS.fetchUploadCancel, id),
 }

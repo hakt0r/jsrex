@@ -1,9 +1,14 @@
 // RANDR — the output table a consumer publishes, mapped into logical space.
+// hooks.ext.randr.outputs(state) records: id, name, crtc, drmCrtcId, possibleCrtcs,
+// x, y, width, height, mmWidth, mmHeight, connected, active, primary, mode, modes.
+
+import { RANDR_ROTATION } from 'rt:x11/server/protocol/randr.js'
 
 const MODE_ID_BASE = 0x100
 const FALLBACK_REFRESH = 60
 const FALLBACK_HBLANK = 160
 const FALLBACK_VBLANK = 40
+const ROTATION_MASK = 0x3f
 
 const DEFAULT_OUTPUTS = (state) => [{
   name: 'default',
@@ -39,11 +44,59 @@ const with_primary = (state, outputs) => {
 export const outputs_of = (state) =>
   with_primary(state, behind_outputs(state).map((output) => logical_output(state, output)))
 
-export const crtcs_of = (state) => {
-  const outputs = outputs_of(state)
-  const active = outputs.filter((output) => output.crtc > 0).map((output) => output.crtc)
-  return active.length > 0 ? [...new Set(active)] : [...new Set(outputs.map((output) => output.crtc))]
+export const output_of = (state, id) => outputs_of(state).find((output) => output.id === id) ?? null
+
+export const output_active = (output) =>
+  output !== null && output !== undefined && output.connected !== false &&
+  output.active !== false && (output.crtc ?? 0) > 0
+
+export const active_outputs_of = (state) => outputs_of(state).filter(output_active)
+
+const crtc_list = (raw) => {
+  if (Array.isArray(raw)) return raw.filter((id) => Number.isInteger(id) && id > 0)
+  if (raw instanceof Set) return [...raw].filter((id) => Number.isInteger(id) && id > 0)
+  return []
 }
+
+export const possible_crtcs_of = (output) => {
+  if (output === null || output === undefined) return []
+  const declared = crtc_list(output.possibleCrtcs ?? output.crtcs)
+  const assigned = (output.crtc ?? 0) > 0 ? [output.crtc] : []
+  return [...new Set([...declared, ...assigned])]
+}
+
+export const crtcs_of = (state) => {
+  const ids = []
+  const seen = new Set()
+  const add = (id) => {
+    if (!Number.isInteger(id) || id <= 0 || seen.has(id)) return
+    seen.add(id)
+    ids.push(id)
+  }
+  for (const output of outputs_of(state)) {
+    add(output.crtc)
+    for (const crtc of possible_crtcs_of(output)) add(crtc)
+  }
+  for (const crtc of state.randrCrtcs?.keys?.() ?? []) add(crtc)
+  return ids
+}
+
+export const crtc_exists = (state, crtc) => crtc > 0 && crtcs_of(state).includes(crtc)
+
+export const config_time = (state) => state.randrConfigTime ?? state.time
+
+export const touch_config = (state) => {
+  state.randrConfigTime = state.time
+  return state.randrConfigTime
+}
+
+export const rotation_of = (output) => {
+  const value = ((output?.rotation ?? RANDR_ROTATION.Rotate0) | (output?.reflect ?? 0)) & ROTATION_MASK
+  return value || RANDR_ROTATION.Rotate0
+}
+
+export const possible_rotations_of = (output) =>
+  output?.possibleRotations ?? output?.rotations ?? RANDR_ROTATION.Rotate0
 
 const descriptor_of = (output) => (typeof output?.mode === 'object' ? output.mode : null)
 
@@ -54,14 +107,33 @@ const mode_name = (output) => {
   return `${output.width}x${output.height}`
 }
 
+const same_raw = (left, right) => {
+  if (left === right) return true
+  if (left === null || left === undefined || right === null || right === undefined) return false
+  if (typeof left === 'string' || typeof right === 'string') return left === right
+  return left.name === right.name && left.clock === right.clock &&
+    left.hdisplay === right.hdisplay && left.vdisplay === right.vdisplay &&
+    left.vrefresh === right.vrefresh
+}
+
+const has_timing = (raw) => raw !== null && raw !== undefined &&
+  (raw.clock !== undefined || raw.hdisplay !== undefined || raw.vtotal !== undefined)
+
 const raw_modes = (output) => {
   if (output?.connected === false) return []
-  if (Array.isArray(output.modes) && output.modes.length > 0) return output.modes
+  if (Array.isArray(output.modes) && output.modes.length > 0) {
+    const current = descriptor_of(output)
+    if (has_timing(current) && !output.modes.some((raw) => same_raw(raw, current))) {
+      return [...output.modes, current]
+    }
+    return output.modes
+  }
   if ((output?.width ?? 0) > 0 && (output?.height ?? 0) > 0) return [descriptor_of(output)]
   return []
 }
 
 const raw_name = (output, raw) => {
+  if (typeof raw === 'string' && raw.length > 0) return raw
   if (raw === null || raw === undefined) return mode_name(output)
   if (typeof raw.name === 'string' && raw.name.length > 0) return raw.name
   const width = raw.hdisplay > 0 ? raw.hdisplay : output.width
@@ -69,11 +141,16 @@ const raw_name = (output, raw) => {
   return `${width}x${height}`
 }
 
+const clock_of = (raw, htotal, vtotal, refresh) => {
+  if (!(raw?.clock > 0)) return htotal * vtotal * refresh
+  return raw.id !== undefined ? raw.clock : raw.clock * 1000
+}
+
 const timing_of = (raw, width, height, refresh) => {
   const htotal = raw?.htotal > 0 ? raw.htotal : width + FALLBACK_HBLANK
   const vtotal = raw?.vtotal > 0 ? raw.vtotal : height + FALLBACK_VBLANK
   return {
-    clock: raw?.clock > 0 ? raw.clock * 1000 : htotal * vtotal * refresh,
+    clock: clock_of(raw, htotal, vtotal, refresh),
     hdisplay: raw?.hdisplay > 0 ? raw.hdisplay : width,
     hsyncStart: raw?.hsyncStart > 0 ? raw.hsyncStart : width + 8,
     hsyncEnd: raw?.hsyncEnd > 0 ? raw.hsyncEnd : width + 16,
@@ -108,30 +185,51 @@ const mode_size = (state, output, raw) => {
   }
 }
 
-const mode_id = (state, name) => {
+const mode_key = (mode) => [
+  mode.name, mode.width, mode.height, mode.clock,
+  mode.hsyncStart, mode.hsyncEnd, mode.htotal, mode.hskew,
+  mode.vsyncStart, mode.vsyncEnd, mode.vtotal,
+].join(':')
+
+const mode_id = (state, key) => {
   state.randrModeIds ??= new Map()
   state.randrModeCount ??= MODE_ID_BASE
-  const known = state.randrModeIds.get(name)
+  const known = state.randrModeIds.get(key)
   if (known !== undefined) return known
   const id = state.randrModeCount
   state.randrModeCount += 1
-  state.randrModeIds.set(name, id)
+  state.randrModeIds.set(key, id)
   return id
+}
+
+const entry_for_raw = (state, output, raw) => {
+  const name = raw_name(output, raw)
+  const { width, height } = mode_size(state, output, raw)
+  if (!(width > 0) || !(height > 0)) return null
+  const refresh = raw?.vrefresh > 0 ? raw.vrefresh : FALLBACK_REFRESH
+  const timing = logical_timing(state, timing_of(raw, width, height, refresh))
+  const base = { name, width, height, ...timing }
+  const key = mode_key(base)
+  return { key, mode: { id: mode_id(state, key), ...base } }
+}
+
+const entries_of = (state, output) => {
+  const entries = []
+  for (const raw of raw_modes(output)) {
+    const entry = entry_for_raw(state, output, raw)
+    if (entry !== null) entries.push(entry)
+  }
+  return entries
 }
 
 export const modes_of = (state) => {
   const modes = []
   const seen = new Set()
   for (const output of outputs_of(state)) {
-    for (const raw of raw_modes(output)) {
-      const name = raw_name(output, raw)
-      if (seen.has(name)) continue
-      const { width, height } = mode_size(state, output, raw)
-      if (!(width > 0) || !(height > 0)) continue
-      seen.add(name)
-      const refresh = raw?.vrefresh > 0 ? raw.vrefresh : FALLBACK_REFRESH
-      const timing = logical_timing(state, timing_of(raw, width, height, refresh))
-      modes.push({ id: mode_id(state, name), name, width, height, ...timing })
+    for (const entry of entries_of(state, output)) {
+      if (seen.has(entry.key)) continue
+      seen.add(entry.key)
+      modes.push(entry.mode)
     }
   }
   return modes
@@ -139,15 +237,41 @@ export const modes_of = (state) => {
 
 export const mode_ids_of = (state, output) => {
   if (output === null || output === undefined || output.connected === false) return []
-  const wanted = new Set(raw_modes(output).map((raw) => raw_name(output, raw)))
-  return modes_of(state).filter((mode) => wanted.has(mode.name)).map((mode) => mode.id)
+  const seen = new Set()
+  const ids = []
+  for (const entry of entries_of(state, output)) {
+    if (seen.has(entry.key)) continue
+    seen.add(entry.key)
+    ids.push(entry.mode.id)
+  }
+  return ids
 }
 
 export const mode_of = (state, output) => {
   if (output === null || output === undefined || output.connected === false) return null
   if (output.active === false) return null
-  const modes = modes_of(state)
-  if (output.selectedMode > 0) return modes.find((mode) => mode.id === output.selectedMode) ?? null
+  if (output.selectedMode > 0) {
+    const selected = modes_of(state).find((mode) => mode.id === output.selectedMode)
+    if (selected !== undefined) return selected
+  }
+  const raw = descriptor_of(output)
+  if (raw !== null && typeof raw.id === 'number') {
+    const known = modes_of(state).find((mode) => mode.id === raw.id)
+    if (known !== undefined) return known
+  }
+  const entries = entries_of(state, output)
+  if (raw !== null) {
+    const direct = entry_for_raw(state, output, raw)
+    const known = direct !== null ? modes_of(state).find((mode) => mode.id === direct.mode.id) : undefined
+    if (known !== undefined) return known
+    const name = raw_name(output, raw)
+    const width = raw.hdisplay > 0 ? raw.hdisplay : raw.width > 0 ? raw.width : output.width
+    const height = raw.vdisplay > 0 ? raw.vdisplay : raw.height > 0 ? raw.height : output.height
+    const match = entries.find((entry) =>
+      entry.mode.name === name && entry.mode.width === width && entry.mode.height === height)
+    if (match !== undefined) return match.mode
+    if (direct !== null) return direct.mode
+  }
   const name = mode_name(output)
-  return modes.find((mode) => mode.name === name) ?? null
+  return entries.find((entry) => entry.mode.name === name)?.mode ?? null
 }

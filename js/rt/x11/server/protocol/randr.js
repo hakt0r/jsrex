@@ -1,5 +1,9 @@
 // RANDR 1.6 minor opcodes, notify masks, rotations and connection states.
 
+import { EXTENSION_BY_NAME } from './extensions.js'
+
+const RANDR_FIRST_ERROR = EXTENSION_BY_NAME.RANDR.firstError
+
 export const RANDR = Object.freeze({
   QueryVersion: 0,
   OldGetScreenInfo: 1,
@@ -50,12 +54,13 @@ export const RANDR = Object.freeze({
   FreeLease: 46,
 })
 
+// Extension errors reach the wire as firstError + code; ctx.error writes the code verbatim.
 export const RANDR_ERROR = Object.freeze({
-  BadRROutput: 0,
-  BadRRCrtc: 1,
-  BadRRMode: 2,
-  BadRRProvider: 3,
-  BadRRLease: 4,
+  BadRROutput: RANDR_FIRST_ERROR,
+  BadRRCrtc: RANDR_FIRST_ERROR + 1,
+  BadRRMode: RANDR_FIRST_ERROR + 2,
+  BadRRProvider: RANDR_FIRST_ERROR + 3,
+  BadRRLease: RANDR_FIRST_ERROR + 4,
 })
 
 export const RANDR_EVENT = Object.freeze({

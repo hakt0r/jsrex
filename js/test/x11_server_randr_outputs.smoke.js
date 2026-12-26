@@ -161,8 +161,18 @@ await test('GetCrtcInfo reports the active mode and geometry', () => {
 
 await test('SetCrtcConfig calls the backend and emits RRNotify plus ScreenChange', () => {
   const calls = []
-  const configure = (_state, change) => {
+  const configure = (target, change) => {
     calls.push(change)
+    const output = target.hooks.ext.randr.outputs().find((candidate) => candidate.id === change.outputId)
+    if (output !== undefined && change.off !== true) {
+      output.active = true
+      output.crtc = change.crtc
+      output.x = change.x
+      output.y = change.y
+      output.mode = change.mode
+      output.width = change.mode.hdisplay
+      output.height = change.mode.vdisplay
+    }
     return { ok: true, status: 0 }
   }
   const { state, client } = with_outputs(configure)
@@ -189,8 +199,10 @@ await test('SetCrtcConfig calls the backend and emits RRNotify plus ScreenChange
   const screen_view = view_of(screen)
   assert.equal(screen.length, 32, 'ScreenChangeNotify is one fixed 32-byte event')
   assert.equal(screen[1], RANDR_ROTATION.Rotate0, 'rotation stays Rotate0')
-  assert.equal(screen_view.getUint16(22, true), state.screen.width, 'width follows the subpixel field')
-  assert.equal(screen_view.getUint16(24, true), state.screen.height, 'height follows width')
+  assert.equal(screen_view.getUint16(24, true), state.screen.width, 'width follows sizeID and subpixelOrder')
+  assert.equal(screen_view.getUint16(26, true), state.screen.height, 'height follows width')
+  assert.equal(screen_view.getUint16(28, true), state.screen.mmWidth, 'millimetre width')
+  assert.equal(screen_view.getUint16(30, true), state.screen.mmHeight, 'millimetre height')
 })
 
 await test('a failing backend returns the RandR failure status and no event', () => {

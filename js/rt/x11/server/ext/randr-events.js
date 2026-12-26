@@ -8,7 +8,15 @@ import {
   RANDR_NOTIFY_MASK,
   RANDR_ROTATION,
 } from 'rt:x11/server/protocol/randr.js'
-import { mode_of } from './randr-outputs.js'
+import {
+  config_time,
+  mode_of,
+  output_active,
+  output_of,
+  outputs_of,
+  rotation_of,
+  touch_config,
+} from './randr-outputs.js'
 
 const randr_base = (state) => state.byName?.get('RANDR')?.firstEvent ?? 0
 
@@ -31,29 +39,83 @@ const each_selected = (state, mask, build) => {
 export const emit_screen_change = (state) => each_selected(state, RANDR_NOTIFY_MASK.ScreenChange,
   (w, client, base, window) => {
     w.u8(base + RANDR_EVENT.ScreenChangeNotify).u8(RANDR_ROTATION.Rotate0).u16(client.sequence & 0xffff)
-    w.u32(state.time).u32(state.time).u32(state.screen.root).u32(window)
-    w.u16(0)
+    w.u32(state.time).u32(config_time(state)).u32(state.screen.root).u32(window)
+    w.u16(0).u16(0)
     w.u16(state.screen.width).u16(state.screen.height).u16(state.screen.mmWidth).u16(state.screen.mmHeight)
-    w.pad(2)
   })
 
-export const emit_crtc_change = (state, output) => each_selected(state, RANDR_NOTIFY_MASK.CrtcChange,
+export const emit_crtc_change = (state, output, crtcId = null) => each_selected(state, RANDR_NOTIFY_MASK.CrtcChange,
   (w, client, base, window) => {
-    const mode = mode_of(state, output)
+    const id = crtcId ?? output?.crtc ?? 0
+    const active = output !== null && output !== undefined && output_active(output) && (output.crtc ?? 0) === id
+    const mode = active ? mode_of(state, output) : null
+    const rotation = active ? rotation_of(output) : RANDR_ROTATION.Rotate0
+    const x = active ? output.x ?? 0 : 0
+    const y = active ? output.y ?? 0 : 0
+    const width = active && mode !== null ? output.width ?? 0 : 0
+    const height = active && mode !== null ? output.height ?? 0 : 0
     w.u8(base + RANDR_EVENT.Notify).u8(RANDR_NOTIFY.CrtcChange).u16(client.sequence & 0xffff)
-    w.u32(state.time).u32(window).u32(output.crtc).u32(mode?.id ?? 0)
-    w.u16(RANDR_ROTATION.Rotate0).u16(0)
-    w.i16(output.x ?? 0).i16(output.y ?? 0).u16(mode === null ? 0 : output.width).u16(mode === null ? 0 : output.height)
+    w.u32(state.time).u32(window).u32(id).u32(mode?.id ?? 0)
+    w.u16(rotation).u16(0)
+    w.i16(x).i16(y).u16(width).u16(height)
   })
 
-export const emit_output_change = (state, output) => each_selected(state, RANDR_NOTIFY_MASK.OutputChange,
+export const emit_output_change = (state, output) => {
+  if (output === null || output === undefined) return null
+  const mode = mode_of(state, output)
+  const connection = output.connected === false ? RANDR_CONNECTION.Disconnected : RANDR_CONNECTION.Connected
+  const crtc = output_active(output) ? output.crtc : 0
+  return each_selected(state, RANDR_NOTIFY_MASK.OutputChange,
+    (w, client, base, window) => {
+      w.u8(base + RANDR_EVENT.Notify).u8(RANDR_NOTIFY.OutputChange).u16(client.sequence & 0xffff)
+      w.u32(state.time).u32(config_time(state)).u32(window).u32(output.id).u32(crtc).u32(mode?.id ?? 0)
+      w.u16(rotation_of(output)).u8(connection).u8(0)
+    })
+}
+
+export const emit_resource_change = (state) => each_selected(state, RANDR_NOTIFY_MASK.ResourceChange,
   (w, client, base, window) => {
-    const mode = mode_of(state, output)
-    const connection = output.connected === false ? RANDR_CONNECTION.Disconnected : RANDR_CONNECTION.Connected
-    w.u8(base + RANDR_EVENT.Notify).u8(RANDR_NOTIFY.OutputChange).u16(client.sequence & 0xffff)
-    w.u32(state.time).u32(state.time).u32(window).u32(output.id).u32(output.crtc).u32(mode?.id ?? 0)
-    w.u16(RANDR_ROTATION.Rotate0).u8(connection).u8(0)
+    w.u8(base + RANDR_EVENT.Notify).u8(RANDR_NOTIFY.ResourceChange).u16(client.sequence & 0xffff)
+    w.u32(state.time).u32(window).pad(20)
   })
 
+const resolve_entry = (state, entry) => {
+  if (typeof entry === 'number') {
+    return output_of(state, entry) ?? { id: entry, crtc: 0, connected: false, active: false, mode: null }
+  }
+  return entry
+}
 
-export const notify_screen_change = (state) => emit_screen_change(state)
+const removed_entry = (state, entry) => {
+  const output = resolve_entry(state, entry)
+  return { ...output, connected: false, active: false, crtc: output.crtc ?? 0 }
+}
+
+const change_entries = (state, changes) => {
+  if (changes === null || changes === undefined) return []
+  if (Array.isArray(changes)) return changes.map((entry) => resolve_entry(state, entry))
+  if (typeof changes === 'object' && changes.id !== undefined) return [resolve_entry(state, changes)]
+  return [
+    ...(changes.added ?? []).map((entry) => resolve_entry(state, entry)),
+    ...(changes.removed ?? []).map((entry) => removed_entry(state, entry)),
+    ...(changes.changed ?? []).map((entry) => resolve_entry(state, entry)),
+    ...(changes.outputs ?? []).map((entry) => resolve_entry(state, entry)),
+  ]
+}
+
+export const notify_hotplug = (state, changes = null) => {
+  touch_config(state)
+  const changed = change_entries(state, changes)
+  const outputs = changed.length > 0 ? changed : outputs_of(state)
+  for (const output of outputs) emit_output_change(state, output)
+  for (const output of outputs) {
+    const crtc = output?.crtc ?? output?.drmCrtcId ?? 0
+    if (crtc > 0) emit_crtc_change(state, output, crtc)
+  }
+  emit_resource_change(state)
+  emit_screen_change(state)
+  state.flushRequested = true
+  return null
+}
+
+export const notify_screen_change = (state, changes = null) => notify_hotplug(state, changes)

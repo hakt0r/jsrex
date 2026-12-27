@@ -14,6 +14,7 @@ import {
 const BAD_ID_CHOICE = 14
 const MATRIX_ELEMENTS = 9
 const FIXED_ONE = 65536
+const the_error = (error) => error
 
 const render_fill = (state) => state.hooks.render.fill
 
@@ -152,9 +153,27 @@ export const create_cursor = (ctx, r) => {
   const source = r.u32()
   const x = r.u16()
   const y = r.u16()
-  if (ctx.res(source, 'picture') === null) return ctx.error(BAD_PICTURE, source)
+  const picture = ctx.res(source, 'picture')
+  if (picture === null) return ctx.error(BAD_PICTURE, source)
   if (ctx.state.resources.has(id)) return ctx.error(BAD_ID_CHOICE, id)
-  ctx.state.resources.set(id, { type: 'cursor', kind: 'picture', id, owner: ctx.client.id, source, x, y })
+  const cursor = { type: 'cursor', kind: 'picture', id, owner: ctx.client.id, source, x, y }
+  ctx.state.resources.set(id, cursor)
+  const hook = ctx.state.hooks?.cursor?.cursor_from_pixmaps
+  if (typeof hook === 'function') {
+    Promise.resolve(hook(ctx.state, picture, null, null, null, x, y, cursor)).catch(the_error)
+  }
+  return null
+}
+
+export const create_anim_cursor = (ctx, r) => {
+  const id = r.u32()
+  const frames = []
+  while (r.remaining >= 8) frames.push({ cursor: r.u32(), delay: r.u32() })
+  if (frames.length === 0) return ctx.error(ERROR.Value, 0)
+  const first = ctx.res(frames[0].cursor, 'cursor')
+  if (first === null) return ctx.error(ERROR.Cursor, frames[0].cursor)
+  if (ctx.state.resources.has(id)) return ctx.error(BAD_ID_CHOICE, id)
+  ctx.state.resources.set(id, { ...first, id, owner: ctx.client.id, frames })
   return null
 }
 

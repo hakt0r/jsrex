@@ -8,7 +8,7 @@ import {
 } from './render-glyphs.js'
 import {
   create, change, set_clip, set_transform, free, composite, fill_rectangles, solid_fill,
-  linear_gradient, radial_gradient, conical_gradient, create_cursor,
+  linear_gradient, radial_gradient, conical_gradient, create_cursor, create_anim_cursor,
   set_picture_filter, query_filters,
 } from './render-requests.js'
 import { GLYPH_DRAW } from './render-paint.js'
@@ -43,6 +43,7 @@ export const extension = {
       case RENDER.CompositeGlyphs16: return composite_glyphs(ctx, r, 2, GLYPH_DRAW)
       case RENDER.CompositeGlyphs32: return composite_glyphs(ctx, r, 4, GLYPH_DRAW)
       case RENDER.CreateCursor: return create_cursor(ctx, r)
+      case RENDER.CreateAnimCursor: return create_anim_cursor(ctx, r)
       case RENDER.SetPictureFilter: return set_picture_filter(ctx, r)
       case RENDER.QueryFilters: return query_filters(ctx, r)
       case RENDER.Trapezoids: return trapezoids(ctx, r, SHAPE_DRAW)

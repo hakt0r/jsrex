@@ -31,11 +31,30 @@ export const picture_format = (depth) => format_by_id(DEPTH_FORMAT[depth] ?? 3)
 export const direct_for_depth = (depth) => picture_format(depth).direct
 
 export const create_picture = (state, client, pid, drawable, format, values = {}) => {
-  const record = { type: 'picture', id: pid, drawable, format, values: { ...values }, source: null, release: null }
+  const record = {
+    type: 'picture', id: pid, drawable, drawableRecord: state.resources.get(drawable) ?? null,
+    format, values: { ...values }, source: null, release: null,
+  }
   return add_resource(state, client, pid, record) ? record : null
 }
 
-export const free_picture = (state, id) => state.resources.delete(id)
+const release_drawable = (state, picture) => {
+  const record = picture.drawableRecord ?? state.resources.get(picture.drawable)
+  if (record === null || record === undefined || record.type !== 'pixmap' || record.freed !== true) return null
+  const shared = [...state.resources.values()].some((other) =>
+    other.type === 'picture' && other !== picture && other.drawable === record.id)
+  if (shared) return null
+  state.hooks?.drawables?.drawable_destroy?.(state, record)
+  state.resources.delete(record.id)
+  return null
+}
+
+export const free_picture = (state, id) => {
+  const record = state.resources.get(id) ?? null
+  const removed = state.resources.delete(id)
+  if (removed && record !== null) release_drawable(state, record)
+  return removed
+}
 
 export const import_pixmap = (state, client, id, spec) => {
   const record = {

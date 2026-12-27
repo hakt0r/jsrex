@@ -6,7 +6,10 @@ import { SHAPE_OP } from 'rt:x11/server/protocol/shape.js'
 import { RENDER_ERROR } from 'rt:x11/server/protocol/render.js'
 import { set_clip_rectangles } from 'rt:x11/server/pictures.js'
 import { extents, translate, union, intersect, subtract, invert, rect } from 'rt:x11/server/regions.js'
-import { get_cursor_image, get_cursor_image_name } from './xfixes-cursor.js'
+import {
+  get_cursor_image, get_cursor_image_name, set_cursor_name, get_cursor_name, active_cursor_name,
+  change_cursor, change_cursor_by_name,
+} from './xfixes-cursor.js'
 import { apply_shape, clear_window_shape } from './shape.js'
 
 const BAD_ID_CHOICE = 14
@@ -292,51 +295,6 @@ const select_cursor = (ctx, r) => {
   const window = r.u32()
   const mask = r.u32()
   ctx.state.xfixesCursorSelections = { client: ctx.client.id, window, mask }
-  return null
-}
-
-const cursor_names = (state) => state.cursorNames ?? (state.cursorNames = new Map())
-
-const read_name = (r) => {
-  const length = r.u16()
-  r.skip(2)
-  const name = r.string8(length)
-  r.align()
-  return name
-}
-
-const set_cursor_name = (ctx, r) => {
-  const cursor = r.u32()
-  cursor_names(ctx.state).set(cursor, read_name(r))
-  return null
-}
-
-const get_cursor_name = (ctx, r) => {
-  const cursor = r.u32()
-  const name = cursor_names(ctx.state).get(cursor) ?? ''
-  return ctx.reply(0, (w) => {
-    w.u32(ctx.atom(name))
-    w.u16(name.length)
-    w.pad(18)
-    w.string8(name)
-  })
-}
-
-const active_cursor_name = (state) => {
-  const id = state.cursor?.sourceId ?? state.cursor?.id
-  return (id === undefined ? undefined : cursor_names(state).get(id)) ?? state.cursor?.name ?? ''
-}
-
-const change_cursor = (ctx, r) => {
-  const source = r.u32()
-  const target = r.u32()
-  if (cursor_names(ctx.state).has(source)) cursor_names(ctx.state).set(target, cursor_names(ctx.state).get(source))
-  return null
-}
-
-const change_cursor_by_name = (ctx, r) => {
-  const cursor = r.u32()
-  cursor_names(ctx.state).set(cursor, read_name(r))
   return null
 }
 

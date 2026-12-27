@@ -1,5 +1,8 @@
 // XFIXES cursor image replies — the active sprite as premultiplied ARGB.
 
+import { ERROR } from '../protocol/opcodes.js'
+import { refresh_cursor } from '../core/cursor.js'
+
 const argb_pixel = (pixels, offset) => {
   const b = pixels[offset] ?? 0
   const g = pixels[offset + 1] ?? 0
@@ -61,4 +64,94 @@ export const get_cursor_image_name = (ctx, name) => {
     write_cursor_image(w, info)
     w.string8(name).align()
   })
+}
+
+const cursor_names = (state) => state.cursorNames ?? (state.cursorNames = new Map())
+
+const name_of = (state, id) => {
+  const names = cursor_names(state)
+  if (names.has(id)) return names.get(id)
+  return state.resources.get(id)?.name
+}
+
+const set_name_of = (state, id, name) => {
+  const record = state.resources.get(id)
+  if (name === undefined) {
+    cursor_names(state).delete(id)
+    if (record !== undefined) delete record.name
+    return null
+  }
+  cursor_names(state).set(id, name)
+  if (record !== undefined) record.name = name
+  return null
+}
+
+export const active_cursor_name = (state) => {
+  const id = state.cursor?.sourceId ?? state.cursor?.id
+  const named = id === undefined ? undefined : name_of(state, id)
+  return named ?? state.cursor?.name ?? ''
+}
+
+const read_name = (r) => {
+  const length = r.u16()
+  r.skip(2)
+  const name = r.string8(length)
+  r.align()
+  return name
+}
+
+export const set_cursor_name = (ctx, r) => {
+  const id = r.u32()
+  if (ctx.res(id, 'cursor') === null) return ctx.error(ERROR.Cursor, id)
+  set_name_of(ctx.state, id, read_name(r))
+  return null
+}
+
+export const get_cursor_name = (ctx, r) => {
+  const id = r.u32()
+  if (ctx.res(id, 'cursor') === null) return ctx.error(ERROR.Cursor, id)
+  const name = name_of(ctx.state, id) ?? ''
+  return ctx.reply(0, (w) => {
+    w.u32(ctx.atom(name))
+    w.u16(name.length)
+    w.pad(18)
+    w.string8(name)
+  })
+}
+
+const copy_record = (target, source) => {
+  const identity = { id: target.id, owner: target.owner }
+  const copy = { ...source, ...identity, type: 'cursor' }
+  for (const key of Object.keys(target)) delete target[key]
+  Object.assign(target, copy)
+  return target
+}
+
+const replace_cursor = (state, source, target) => {
+  copy_record(target, source)
+  set_name_of(state, target.id, name_of(state, source.id))
+  if (state.pointerCursor === target.id || state.cursor?.sourceId === target.id) refresh_cursor(state, target.id)
+  return null
+}
+
+export const change_cursor = (ctx, r) => {
+  const source = r.u32()
+  const target = r.u32()
+  const source_record = ctx.res(source, 'cursor')
+  if (source_record === null) return ctx.error(ERROR.Cursor, source)
+  const target_record = ctx.res(target, 'cursor')
+  if (target_record === null) return ctx.error(ERROR.Cursor, target)
+  if (source_record !== target_record) replace_cursor(ctx.state, source_record, target_record)
+  return null
+}
+
+export const change_cursor_by_name = (ctx, r) => {
+  const source = r.u32()
+  const name = read_name(r)
+  const source_record = ctx.res(source, 'cursor')
+  if (source_record === null) return ctx.error(ERROR.Cursor, source)
+  const targets = [...ctx.state.resources.values()]
+    .filter((record) => record.type === 'cursor' && record !== source_record && name_of(ctx.state, record.id) === name)
+  for (const target of targets) replace_cursor(ctx.state, source_record, target)
+  return null
 }

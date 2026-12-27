@@ -26,10 +26,16 @@ const create_pixmap = (ctx) => {
   add_resource(state, client, pid, { type: 'pixmap', depth, width, height, drawable: true, backend: null })
   return null
 }
+const held_by_pictures = (state, id) =>
+  [...state.resources.values()].some((record) => record.type === 'picture' && record.drawable === id)
 const free_pixmap = (ctx) => {
   const id = ctx.req.r.u32()
   const record = ctx.res(id, 'pixmap')
   if (record === null) return ctx.error(ERROR.Pixmap, id)
+  if (held_by_pictures(ctx.state, id)) {
+    record.freed = true
+    return null
+  }
   drawables(ctx.state).drawable_destroy(ctx.state, record)
   free_resource(ctx.state, id)
   return null

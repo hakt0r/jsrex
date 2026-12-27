@@ -64,3 +64,28 @@ await test('a depth-8 glyph keeps its bytes unchanged', () => {
   assert.equal(glyph.depth, 8)
   assert.deepEqual([...glyph.bitmap], [1, 2, 0, 0, 3, 4, 0, 0])
 })
+
+await test('a batched multi-glyph request reads all infos before all bitmaps', () => {
+  const info = (width, height) => {
+    const header = new Uint8Array(12)
+    const view = new DataView(header.buffer)
+    view.setUint16(0, width, true)
+    view.setUint16(2, height, true)
+    view.setInt16(4, 0, true)
+    view.setInt16(6, 2, true)
+    view.setInt16(8, 2, true)
+    view.setInt16(10, 0, true)
+    return header
+  }
+  const first = [1, 2, 0, 0, 3, 4, 0, 0]
+  const second = [5, 6, 0, 0, 7, 8, 0, 0]
+  const glyphset = { format: 6, glyphs: new Map() }
+  const bytes = new Uint8Array([
+    ...words([2, 42, 43]),
+    ...info(2, 2), ...info(2, 2),
+    ...first, ...second,
+  ])
+  assert.deepEqual(read_glyphs(glyphset, reader(bytes)), [42, 43])
+  assert.deepEqual([...glyphset.glyphs.get(42).bitmap], first)
+  assert.deepEqual([...glyphset.glyphs.get(43).bitmap], second)
+})

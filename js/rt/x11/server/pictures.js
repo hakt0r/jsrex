@@ -138,14 +138,13 @@ export const read_glyphs = (glyphset, r) => {
   const count = r.u32()
   const ids = []
   for (let i = 0; i < count; i++) ids.push(r.u32())
+  const infos = []
+  for (let i = 0; i < count; i++) {
+    infos.push({ width: r.u16(), height: r.u16(), x: r.i16(), y: r.i16(), xOff: r.i16(), yOff: r.i16() })
+  }
   const depth = format_by_id(glyphset.format).depth
   for (let i = 0; i < count; i++) {
-    const width = r.u16()
-    const height = r.u16()
-    const x = r.i16()
-    const y = r.i16()
-    const xOff = r.i16()
-    const yOff = r.i16()
+    const { width, height, x, y, xOff, yOff } = infos[i]
     const decoded = read_bitmap(r, width, height, depth)
     glyphset.glyphs.set(ids[i], { width, height, x, y, xOff, yOff, depth, bitmap: decoded.bitmap, stride: decoded.stride, atlas: null })
   }

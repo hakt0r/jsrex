@@ -35,9 +35,15 @@ const install_glyph = (state, cursor) => {
 }
 
 const install_picture = (state, cursor) => {
-  cursor_hooks(state).set_cursor(state, 'default')
-  state.cursor = { ...state.cursor, id: cursor.id, sourceId: cursor.id }
-  return null
+  const source = state.resources.get(cursor.source) ?? null
+  if (source === null || !(source.drawable > 0)) {
+    cursor_hooks(state).set_cursor(state, 'default')
+    state.cursor = { ...state.cursor, id: cursor.id, sourceId: cursor.id }
+    return null
+  }
+  state.cursor = { ...cursor, id: cursor.id, sourceId: cursor.id }
+  return cursor_hooks(state).cursor_from_pixmaps(state, source, null, null, null,
+    cursor.x ?? 0, cursor.y ?? 0).catch(the_error)
 }
 
 export const apply_cursor = (state, cursor) => {

@@ -55,6 +55,19 @@ const read_points = (r) => {
   return points
 }
 
+const previous_points = (points) => {
+  let x = 0
+  let y = 0
+  return points.map((point) => {
+    x += point.x
+    y += point.y
+    return { x, y }
+  })
+}
+
+const oriented = (points, coordinateMode) =>
+  coordinateMode === 1 ? previous_points(points) : points
+
 const poly_point = (ctx) => {
   const r = ctx.req.r
   const coordinateMode = ctx.req.data
@@ -62,7 +75,7 @@ const poly_point = (ctx) => {
   const gcId = r.u32()
   const settled = resolve(ctx, drawableId, gcId)
   if (settled.error !== undefined) return settled.error
-  const points = read_points(r)
+  const points = oriented(read_points(r), coordinateMode)
   return emit(ctx, settled, bounds_of_points(points), (state, drawable, gc) => render(state).paint_points(state, drawable, gc, points))
 }
 
@@ -73,7 +86,7 @@ const poly_line = (ctx) => {
   const gcId = r.u32()
   const settled = resolve(ctx, drawableId, gcId)
   if (settled.error !== undefined) return settled.error
-  const points = read_points(r)
+  const points = oriented(read_points(r), coordinateMode)
   return emit(ctx, settled, bounds_of_points(points), (state, drawable, gc) => render(state).paint_lines(state, drawable, gc, points))
 }
 
@@ -128,7 +141,7 @@ const fill_poly = (ctx) => {
   r.pad(3)
   const settled = resolve(ctx, drawableId, gcId)
   if (settled.error !== undefined) return settled.error
-  const points = read_points(r)
+  const points = oriented(read_points(r), coordinateMode)
   return emit(ctx, settled, bounds_of_points(points), (state, drawable, gc) => render(state).paint_poly(state, drawable, gc, points, gc.values.fillRule))
 }
 

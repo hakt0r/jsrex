@@ -19,14 +19,24 @@ export const PIXMAP_FORMATS = Object.freeze([
   { depth: 32, bitsPerPixel: 32, scanlinePad: 32 },
 ])
 
-const visual = (id) => ({
+const true_color = (id, bitsPerPixel = 32) => ({
   id,
   class: 4,
-  bitsPerPixel: 32,
+  bitsPerPixel,
   colormapEntries: 256,
   redMask: 0x00ff0000,
   greenMask: 0x0000ff00,
   blueMask: 0x000000ff,
+})
+
+const static_gray = (id) => ({
+  id,
+  class: 0,
+  bitsPerPixel: 1,
+  colormapEntries: 2,
+  redMask: 0,
+  greenMask: 0,
+  blueMask: 0,
 })
 
 const screen_description = (width, height, mmWidth, mmHeight) => ({
@@ -46,9 +56,9 @@ const screen_description = (width, height, mmWidth, mmHeight) => ({
   saveUnders: 0,
   rootDepth: 24,
   depths: [
-    { depth: 1, visuals: [{ ...visual(ROOT_VISUAL + 1), bitsPerPixel: 1 }] },
-    { depth: 24, visuals: [visual(ROOT_VISUAL)] },
-    { depth: 32, visuals: [{ ...visual(ROOT_VISUAL + 2), bitsPerPixel: 32, class: 4 }] },
+    { depth: 1, visuals: [static_gray(ROOT_VISUAL + 1)] },
+    { depth: 24, visuals: [true_color(ROOT_VISUAL)] },
+    { depth: 32, visuals: [true_color(ROOT_VISUAL + 2)] },
   ],
 })
 

@@ -363,9 +363,23 @@ const fd_from_fence = (ctx, r) => {
   return null
 }
 
+// An AMD DCC modifier makes Mesa allocate colour plus two DCC metadata planes
+// and send all of them to PixmapFromBuffers. A pixmap carries one fd, so only
+// modifiers without auxiliary planes can be advertised.
+const AMD_VENDOR = 0x02n
+const AMD_DCC_SHIFT = 13n
+const needs_aux_planes = (modifier) =>
+  (modifier >> 56n) === AMD_VENDOR && ((modifier >> AMD_DCC_SHIFT) & 1n) === 1n
+
+const importable = (modifiers) => {
+  const unique = [...new Set(modifiers.map((modifier) => BigInt(modifier)))]
+  const single = unique.filter((modifier) => !needs_aux_planes(modifier))
+  return single.length > 0 || unique.length === 0 ? single : [0n]
+}
+
 const modifiers_of = (state, request) => {
   const hook = state.hooks?.ext?.dri3?.modifiers
-  return typeof hook === 'function' ? hook(state, request) : []
+  return typeof hook === 'function' ? importable(hook(state, request)) : []
 }
 
 const write_modifiers = (w, modifiers) => {

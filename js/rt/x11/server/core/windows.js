@@ -76,6 +76,9 @@ const create_window = (ctx) => {
   const windowVisual = visual === 0 ? parent.visual : visual
   const depth = depth_of_visual(state, windowVisual)
   if (depth === null) return ctx.error(ERROR.Match, wid)
+  if (values.colormap === undefined || values.colormap === 0) {
+    values.colormap = parent.attributes?.colormap ?? state.screen.defaultColormap
+  }
   const window = windows.create_window(state, client, parent, wid, {
     x, y, width, height, borderWidth,
     depth,

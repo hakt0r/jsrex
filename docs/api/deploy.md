@@ -174,5 +174,3 @@ Probes are per-worker and do not survive a restart.
   down.
 - A bundle with no `fetch` export is served as static files.
 - `createPlacement` is re-exported from [`rt:apps`](./apps.md).
-- See [deploy](../deploy/deploy.md) for the push story and
-  [CLI nodes and tokens](../deploy/cli-config.md) for `jsrex node` / `jsrex token`.

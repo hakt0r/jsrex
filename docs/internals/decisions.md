@@ -95,8 +95,7 @@ of names; only 256 at once is refused.
 
 ## ADR-0017 — The node inventory is the source of truth
 
-Status: accepted · 2026-10-29 · docs: [`cli-config.md`](../deploy/cli-config.md),
-[`node-setup.md`](../deploy/node-setup.md)
+Status: accepted · 2026-10-29
 
 **Context.** Node facts were split across three places: `nodes.json` held
 endpoints and credentials, the cloud graph held `addrs`/`rdns`/`url`, and a
@@ -276,7 +275,7 @@ replication ship in `crates/rt-cells/src/sql`.
 
 ## ADR-0014 — A zone's apex and wildcard own their addresses, not the apps
 
-Status: accepted · 2026-10-22 · affects: [`cloud-contracts.md`](../deploy/cloud-contracts.md) §3.2
+Status: accepted · 2026-10-22 · affects: cloud contract §3.2
 
 **Context.** The DNS compiler derived an `A`/`AAAA` pair for every enabled app host. The live production zone does not work that way: `example.com` publishes `example.com` and `*.example.com` from the `@web` node, and an app host such as `union.example.com` is answered by the wildcard. Seeding the graph from the live zone therefore could not pass the byte-equality gate — the compiler wanted to add address rows for hosts the wildcard already answers, and it duplicated the apex rows for apps whose primary host *is* the apex.
 
@@ -291,7 +290,7 @@ Status: accepted · 2026-10-22 · affects: [`cloud-contracts.md`](../deploy/clou
 
 ## ADR-0013 — The CLI resolves a node from local config; tokens stay local
 
-Status: accepted · 2026-10-22 · plan: [`cli-config.md`](../deploy/cli-config.md)
+Status: accepted · 2026-10-22
 
 **Context.** `jsrex deploy` and `jsrex cloud` require `--to` and a token flag on
 every call. There is no client-side node inventory, so a URL is repeated instead
@@ -320,7 +319,7 @@ can later replace the token files behind the same store.
 
 ## ADR-0012 — Cloud intent is a cell, not a file in the repo
 
-Status: accepted · 2026-10-22 · design: [`cloud-config.md`](../deploy/cloud-config.md)
+Status: accepted · 2026-10-22
 
 **Context.** The live deployment is described by three hand-maintained sources:
 the `SITES` table in `deploy.js`, the certificate plan in

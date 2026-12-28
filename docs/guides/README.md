@@ -34,5 +34,4 @@ Back to the [documentation index](../README.md) · [API reference](../api/README
 ## See also
 
 - [API: net](../api/net.md) and [API: http](../api/http.md) for the request API
-- [Deploy](../deploy/README.md) when the app is ready to ship
 - [Durable objects](../data/durable-objects.md) when the app needs state

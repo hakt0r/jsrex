@@ -14,7 +14,6 @@ the measurements. Every page links to the code it documents.
 | Folder | Scope | Start with |
 | --- | --- | --- |
 | [`guides/`](./guides/README.md) | Day-to-day app building: config, packages, HTTP, TLS, tests, services | [Streaming](./guides/streaming.md) |
-| [`deploy/`](./deploy/README.md) | Shipping and operating: nodes, tokens, cloud graph, probes, secrets | [Deploy](./deploy/deploy.md) |
 | [`data/`](./data/README.md) | Durable state: cells, object store, the admin console | [Durable objects](./data/durable-objects.md) |
 | [`internals/`](./internals/README.md) | The decisions and invariants behind the runtime | [Decision log](./internals/decisions.md) |
 | [`benchmarks/`](./benchmarks/README.md) | Measurements, method and caveats | [TLS/h1 benchmark](./benchmarks/bench-tls.md) |
@@ -49,16 +48,6 @@ the measurements. Every page links to the code it documents.
 - [Tasks](./guides/tasks.md) — `jsrex task` and the `tasks/` directory
 - [Services](./guides/service.md) — `rt:service` and systemd units
 - [Dev server](./guides/dev-server.md) — `--watch`, local CA, static fallback
-
-## Deploy — shipping and operating
-
-- [Deploy](./deploy/deploy.md) — bundles, tokens, routes, rolling replacement
-- [Node setup](./deploy/node-setup.md) — stand up a node
-- [CLI nodes and tokens](./deploy/cli-config.md) — `jsrex node`, `jsrex token`
-- [Cloud configuration](./deploy/cloud-config.md) — the graph, `apply`, `explain`
-- [Cloud contracts](./deploy/cloud-contracts.md) — the v1 wire contracts
-- [Probes](./deploy/probes.md) — health, readiness and status
-- [Secrets](./deploy/secrets.md) — the encrypted store
 
 ## Data — durable state
 
@@ -101,7 +90,7 @@ exports, their shapes, and a runnable example.
 ## Writing docs
 
 - One page, one job. Put the file in the scope that matches the reader's task.
-- One page, one concern: a guide stays in `guides/`, `deploy/`, `data/` or
+- One page, one concern: a guide stays in `guides/`, `data/` or
   `internals/`; reference material goes in `api/`.
 - Put the runnable example first, the caveat second.
 - Link to the source file rather than restating it.

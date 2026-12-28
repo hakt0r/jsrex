@@ -34,7 +34,7 @@ import {
 | [`rt:workers`](./workers.md) | `Worker`, `parentPort`, `RUNNING`, `TERMINATED`, `shareBuffer`, `openSharedBuffer`, `isWorker` |
 | [`rt:cells`](./cells.md) | `cells`, `Cell` |
 | [`rt:apps`](./apps.md) | `openApps`, `openObjects`, `runApp`, `staticHandler`, `assetHandler`, `cgiHandler`, `fastCgiHandler` |
-| [`rt:deploy`](../deploy/deploy.md) | `deploy`, `deployServe`, `packBundle`, `parseBundle`, auth helpers, probes |
+| [`rt:deploy`](./deploy.md) | `deploy`, `deployServe`, `packBundle`, `parseBundle`, auth helpers, probes |
 | [`rt:ffi`](./ffi.md) | `dlopen`, `pointer`, `isPointer`, `parseSignature`, `formatSignature` |
 
 ## Example

@@ -153,5 +153,4 @@ The old `AUTH_*`, `DNSREX_ADMIN_*`, `GIT_*`, `COMPLAI_*`, `STORE_*`,
 `PACKAGES_*`, `CONTAINERS_*`, `MEDIA_*`, `CELLS_*` and `ITS_RU_*` process
 variables are no longer read by these apps. Move their values into the matching
 section, keep the file private, and drop the systemd `Environment=` lines.
-`jsrex task install-node` and `docs/deploy/node-setup.md` show a service that has no
-`Environment=` lines at all.
+`jsrex task install-node` shows a service that has no `Environment=` lines at all.

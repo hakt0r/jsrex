@@ -128,5 +128,3 @@ const explicit = explicit_records_from_zone(zoneText)
 - The graph stores intent; `apply` derives and reconciles. There is no hidden
   state to drift from.
 - `explain` is the debugging entry point: it shows the whole chain for one host.
-- See [cloud configuration](../deploy/cloud-config.md) for the record schema and the
-  CLI, and [cloud contracts](../deploy/cloud-contracts.md) for the wire format.

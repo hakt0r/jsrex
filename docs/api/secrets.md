@@ -58,8 +58,6 @@ jsrex secrets rm github.token
 jsrex secrets migrate systemd/system
 ```
 
-See [secrets](../deploy/secrets.md) for provider selection and deployment notes.
-
 ## Notes
 
 - `plaintext` exists for a constrained environment and is opt-in only. Prefer

@@ -75,13 +75,13 @@ functions are re-exported by `rt:std` (`loadConfig`, `configValue`, `appSection`
 | `rt:apps` | Deployed app routing, object storage, static/asset/CGI/FastCGI handlers | [apps](./apps.md) |
 | `rt:cloud` | The deploy graph: schema, derivation, apply, explain, store | [cloud](./cloud.md) |
 | `rt:dns` | Authoritative DNS control, providers, replication | [dns](./dns.md) |
-| `rt:secrets` | `createSecrets` and the provider-backed encrypted store | [secrets](../deploy/secrets.md) |
+| `rt:secrets` | `createSecrets` and the provider-backed encrypted store | [secrets](./secrets.md) |
 
 ### Deploy
 
 | Module | What it gives you | Page |
 | --- | --- | --- |
-| `rt:deploy` | `deploy`, `deployServe`, `packBundle`, auth, placement, probes | [deploy](../deploy/deploy.md) |
+| `rt:deploy` | `deploy`, `deployServe`, `packBundle`, auth, placement, probes | [deploy](./deploy.md) |
 | `rt:gateway` | `startGateway`: deploy listener + HTTP/3 + plain-HTTP front | [gateway](./gateway.md) |
 | `rt:service` | `service`, `run_cli`, systemd units from JS | [service](../guides/service.md) |
 | `rt:systemd` | systemd and logind: `notify`, units, sessions, power | [systemd](./systemd.md) |
@@ -139,8 +139,8 @@ functions are re-exported by `rt:std` (`loadConfig`, `configValue`, `appSection`
 | Persist bytes durably | [`cells.open`](./cells.md#cellsopen) |
 | Commit a batch of writes | [`Cell.commit`](./cells.md#commit) |
 | Watch committed deltas | [`Cell.watch`](./cells.md#watch) |
-| Encrypt a secret at rest | [`createSecrets`](../deploy/secrets.md) |
-| Deploy a bundle | [`deployServe`](./deploy.md#deployserve) / [deploy guide](../deploy/deploy.md) |
+| Encrypt a secret at rest | [`createSecrets`](./secrets.md) |
+| Deploy a bundle | [`deployServe`](./deploy.md#deployserve) |
 | Ship a single executable | [`compile`](./compile.md) |
 | Build a live UI | [`mount`](./ui.md#mount) / [`render`](./ui.md#render) |
 | Call a C library | [`dlopen`](./ffi.md) |

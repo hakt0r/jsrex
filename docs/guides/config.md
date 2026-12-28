@@ -69,7 +69,7 @@ the queued fatal alert is flushed. See
 A node entry can also carry its own identity for the entry module to read:
 `node.host`, `node.email`, `node.name`, `node.acme.*`, `node.dns.*` and
 `node.dyndns.*`. The runtime does not interpret these; the node's dyndns task reads
-them and is the worked example. See [node-setup.md](../deploy/node-setup.md).
+them and is the worked example.
 
 ## Examples
 

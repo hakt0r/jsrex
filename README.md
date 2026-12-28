@@ -6,7 +6,7 @@
 
 <p align="center"><em>The Deno dino is the appetizer.</em></p>
 
-**Start here:** [Getting started](./docs/getting-started.md) · [API reference](./docs/api/README.md) · [Guides](./docs/README.md) · [Deploy](./docs/deploy/deploy.md) · [Benchmarks](./docs/benchmarks/benchmarks.md)
+**Start here:** [Getting started](./docs/getting-started.md) · [API reference](./docs/api/README.md) · [Guides](./docs/README.md) · [Benchmarks](./docs/benchmarks/benchmarks.md)
 
 **jsrex** (/dʒeɪ.ɛs.rænəˈsɔːrəs rɛks/ — *"jay-es-rannosaurus rex"*) is a reactive
 JavaScript runtime for Linux backends and desktop tools. Everything that keeps
@@ -102,10 +102,10 @@ the module graph, rewrites imports to relative files, vendors it under `vendor/`
 and writes one `importmap.json` entry ([packages](./docs/guides/packages.md)).
 `compile` appends your entry and its reachable modules to a copy of the binary
 ([compile](./docs/api/compile.md)). `deploy` reads `.jsrex.json`, resolves the
-node and token, and pushes a `JSRX1` bundle ([deploy](./docs/deploy/deploy.md)).
+node and token, and pushes a `JSRX1` bundle.
 `deploy engine --all --ref … --health` is the supported rollout path for the
 runtime itself: one build per architecture, install over SSH, then wait for the
-probes ([node setup](./docs/deploy/node-setup.md#7-install-and-verify)).
+probes.
 
 ## Development
 
@@ -158,9 +158,9 @@ Everything lives under [`docs/`](./docs/README.md). Start where your task is.
 | Write tests | [Test runner](./docs/guides/test-runner.md) · [API: test:runner](./docs/api/test-runner.md) |
 | Run project scripts | [Tasks](./docs/guides/tasks.md) |
 | Add a package without a package manager | [Packages](./docs/guides/packages.md) |
-| Deploy to a node | [Deploy](./docs/deploy/deploy.md) · [Node setup](./docs/deploy/node-setup.md) · [CLI nodes and tokens](./docs/deploy/cli-config.md) |
-| Operate the cloud graph | [Cloud config](./docs/deploy/cloud-config.md) · [API: cloud](./docs/api/cloud.md) |
-| Store secrets | [Secrets](./docs/deploy/secrets.md) · [API: secrets](./docs/api/secrets.md) |
+| Deploy to a node | `jsrex deploy` and `jsrex deploy engine` |
+| Operate the cloud graph | [API: cloud](./docs/api/cloud.md) |
+| Store secrets | [API: secrets](./docs/api/secrets.md) |
 | Build a desktop tool | [API: ui](./docs/api/ui.md) · [web](./docs/api/web.md) · [desktop](./docs/api/desktop.md) |
 | Understand the design | [Contracts](./contracts.md) · [ADRs](./docs/internals/decisions.md) · [Prior art](./docs/internals/prior-art.md) |
 
@@ -212,7 +212,7 @@ per-protocol matrix is in [`docs/benchmarks/benchmarks.md`](./docs/benchmarks/be
 | `crates/` | the engine and runtime crates; `rt-paths`, `rt-signals`, `rt-ring` and `rt-bus` are the base (`rt-cells` sits on `rt-paths`) |
 | `js/rt/` | the frozen JS surface: `rt:std`, `rt:signals`, `rt:net`, `rt:cells`, … |
 | `vendor/` | vendored Rust `h3` plus pinned JS: `signals-core`, `preact`, `preact-render-to-string`, `htm` |
-| `docs/` | `guides/`, `deploy/`, `data/`, `internals/`, `benchmarks/`, `api/` ([index](./docs/README.md)) |
+| `docs/` | `guides/`, `data/`, `internals/`, `benchmarks/`, `api/` ([index](./docs/README.md)) |
 | `tasks/` | repo tasks run by `jsrex task`: docs, size, release, soak and ops helpers |
 | `scripts/bench/` | the cross-runtime benchmark harness |
 

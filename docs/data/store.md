@@ -14,9 +14,7 @@ has: TLS, HTTP/2, HTTP/3, conditional GETs, ranges, immutable cache headers and
 zero-copy file responses. The bucket, the key, the listing and a permission
 model that defaults to closed are the layer it adds.
 
-The normative record and HTTP rules live in
-[`cloud-contracts.md`](../deploy/cloud-contracts.md). This document is the
-design, the reasoning and the work split.
+This document is the design, the reasoning and the work split.
 
 ## 1. What already exists
 
@@ -30,8 +28,8 @@ new engine.
 | Static file serving, MIME, traversal guard | `rt:apps/static` | `js/rt/apps/static.js` |
 | Zero-copy file responses | `file(path)` | `js/rt/net/file.js` (ADR-0002) |
 | h2/h3, TLS, SNI, HTTP/1.1 front | `startGateway` | `js/rt/gateway.js` |
-| Host records, access, derive/apply | cloud graph | `js/rt/cloud/**`, `docs/deploy/cloud-config.md` |
-| One authorization implementation | `allowed(user, app)` + `/api/session` | `docs/deploy/cloud-contracts.md` §4 |
+| Host records, access, derive/apply | cloud graph | `js/rt/cloud/**` |
+| One authorization implementation | `allowed(user, app)` + `/api/session` | cloud contract §4 |
 | Private-by-default gate | `access.public`, grants, require | `_shared/auth-gate.js` |
 | A real artifact workload | published release artifacts | on node disk, manifest browsing |
 | A real media workload | published HLS segments | on-demand cache |
@@ -504,7 +502,7 @@ not the only signal: the words `PUBLIC` and the bucket URL are always present.
 The schema, `plan_buckets` and `explain --bucket` parts are landed; the rest
 are contract edits made before the code.
 
-1. **New record kind `bucket`** in `docs/deploy/cloud-contracts.md` §1. A sixth kind
+1. **New record kind `bucket`** in the cloud contract §1. A sixth kind
    is deliberate, not an extension point.
 2. **Validation** (`js/rt/cloud/schema`): DNS-compatible name
    (`^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$`), unique by record key, `host` required

@@ -73,7 +73,7 @@ backed identity is re-read without rebinding.
 ## Notes
 
 - This module is a composition, not a new server. Every piece is the same code
-  documented in [`rt:deploy`](../deploy/deploy.md), [`rt:quic`](./quic.md) and
+  documented in [`rt:deploy`](./deploy.md), [`rt:quic`](./quic.md) and
   [`rt:net`](./net.md).
 - Deploy and HTTP/3 share one handler, so an app behaves identically on both
   transports.

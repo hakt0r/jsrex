@@ -290,8 +290,7 @@ jsrex deploy --remove site.example --to https://node.example --token-file /tmp/d
 ```
 
 Tokens are Ed25519 JWTs scoped to hostnames and expiring after `--ttl` seconds.
-A scoped token cannot deploy, list or remove another host. See
-[`deploy.md`](./deploy/deploy.md) for the full auth and lifecycle story.
+A scoped token cannot deploy, list or remove another host.
 
 ## Ship one file
 
@@ -320,8 +319,6 @@ await compile({ entry: 'main.mjs', out: './app' })
 
 ## Where to go next
 
-- [`deploy.md`](./deploy/deploy.md) — bundle format, token scopes, hot swap,
-  persistence, router/proxy, error codes.
 - [`config.md`](./guides/config.md) — the two roots, `config.json`, and how a user
   checkout or a system node is configured.
 - [`durable-objects.md`](./data/durable-objects.md) — `rt:cells`: durable state,

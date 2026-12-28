@@ -1,10 +1,19 @@
+import { XKB_ERROR } from 'rt:x11/server/protocol/xkb.js'
 import { model_of_state } from './xkb-state.js'
 import {
-  DEVICE_ID, indicator_maps_of, snapshot_for,
+  indicator_maps_of, indicator_store, resolve_xkb_master, snapshot_for, xkb_device_id,
 } from './xkb-wire.js'
 import {
   GET_COMPAT_FIELDS, GET_NAMED_FIELDS, popcount, read_fields,
 } from './xkb-codec.js'
+
+const bad_keyboard = (ctx, id) => ctx.error((ctx.extension?.firstError ?? 0) + XKB_ERROR.BadKeyboard, id)
+
+const master_for = (state, spec) => {
+  const master = resolve_xkb_master(state, spec)
+  if (master === null && (state.input?.masters instanceof Map) && spec !== 0 && spec !== 0x100) return undefined
+  return master
+}
 
 export const group_compat_default = () => [
   { mask: 0, realMods: 0, vmods: 0 },
@@ -25,12 +34,14 @@ const compat_of = (state) => {
 export const get_compat_map = (ctx, request) => {
   const { device, groups, getAllSI, firstSI, nSI } = read_fields(request, GET_COMPAT_FIELDS)
   request.rest()
+  const master = master_for(ctx.state, device)
+  if (master === undefined) return bad_keyboard(ctx, device)
   const compat = compat_of(ctx.state)
   const all = compat.interps
   const first = Math.max(0, Math.min(firstSI, all.length))
   const count = getAllSI !== 0 ? all.length - first : Math.min(nSI || all.length - first, all.length - first)
   const returnGroups = (groups === 0 ? 0x0f : groups) & 0x0f
-  return ctx.reply(DEVICE_ID, (w) => {
+  return ctx.reply(xkb_device_id(ctx.state, master), (w) => {
     w.length = 32
     const set8 = (offset, value) => {
       const next = w.at(offset + 1)
@@ -55,9 +66,9 @@ export const get_compat_map = (ctx, request) => {
   })
 }
 
-const indicator_state_of = (state, maps) => {
-  const snapshot = snapshot_for(state)
-  const override = state.xkbIndicatorOverride
+const indicator_state_of = (state, maps, master = null) => {
+  const snapshot = snapshot_for(state, master)
+  const override = indicator_store(state, master).xkbIndicatorOverride
   let bits = 0
   maps.forEach((map, index) => {
     const mask = (map.realMods ?? map.mods ?? 0) & 0xff
@@ -71,29 +82,35 @@ const indicator_state_of = (state, maps) => {
 }
 
 export const get_indicator_state = (ctx, request) => {
+  const spec = request.remaining >= 2 ? request.u16() : 0
+  if (request.remaining >= 2) request.u16()
   request.rest()
-  const maps = indicator_maps_of(ctx.state)
-  return ctx.reply(DEVICE_ID, (w) => {
-    w.u32(indicator_state_of(ctx.state, maps))
+  const master = master_for(ctx.state, spec)
+  if (master === undefined) return bad_keyboard(ctx, spec)
+  const maps = indicator_maps_of(ctx.state, master)
+  return ctx.reply(xkb_device_id(ctx.state, master), (w) => {
+    w.u32(indicator_state_of(ctx.state, maps, master))
   })
 }
 
 export const get_indicator_map = (ctx, request) => {
-  request.u16()
+  const spec = request.u16()
   request.u16()
   const whichRequested = request.u32()
   request.rest()
-  const maps = indicator_maps_of(ctx.state)
+  const master = master_for(ctx.state, spec)
+  if (master === undefined) return bad_keyboard(ctx, spec)
+  const maps = indicator_maps_of(ctx.state, master)
   const supported = (1 << maps.length) - 1
-  const stored = ctx.state.xkbIndicators
+  const stored = indicator_store(ctx.state, master).xkbIndicators
   let which = whichRequested === 0 ? 0 : whichRequested & supported
   if (which === 0 && whichRequested !== 0) which = supported
   const selected = []
   for (let bit = 0; bit < maps.length; bit++) if ((which & (1 << bit)) !== 0) selected.push(bit)
-  return ctx.reply(DEVICE_ID, (w) => {
+  return ctx.reply(xkb_device_id(ctx.state, master), (w) => {
     w.length = 32
     w.patch_u32(8, which)
-    w.patch_u32(12, indicator_state_of(ctx.state, maps))
+    w.patch_u32(12, indicator_state_of(ctx.state, maps, master))
     const set8 = (offset, value) => {
       const next = w.at(offset + 1)
       w.patch_u16(offset, w.little ? (value & 0xff) | (next << 8) : ((value & 0xff) << 8) | next)
@@ -115,34 +132,38 @@ export const get_indicator_map = (ctx, request) => {
 }
 
 export const set_indicator_map = (ctx, request) => {
-  request.u16()
+  const spec = request.u16()
   request.u16()
   const which = request.u32()
+  const master = master_for(ctx.state, spec)
+  if (master === undefined) return bad_keyboard(ctx, spec)
   const maps = []
   for (let index = 0; index < popcount(which); index++) maps.push(Uint8Array.from(request.take(12)))
-  ctx.state.xkbIndicators = { which, maps }
+  indicator_store(ctx.state, master).xkbIndicators = { which, maps }
   return null
 }
 
 const normalize_indicator_name = (text) =>
   String(text ?? '').toLowerCase().replace(/[\s_-]+/g, '')
 
-export const indicator_index = (state, atom) => {
+export const indicator_index = (state, atom, master = null) => {
   const name = normalize_indicator_name(state.atoms.name?.(atom) ?? '')
   if (name === '') return -1
-  const maps = indicator_maps_of(state)
+  const maps = indicator_maps_of(state, master)
   return maps.findIndex((map) => normalize_indicator_name(map.name) === name)
 }
 
 export const get_named_indicator = (ctx, request) => {
   const header = read_fields(request, GET_NAMED_FIELDS)
   request.rest()
-  const maps = indicator_maps_of(ctx.state)
-  const index = indicator_index(ctx.state, header.indicator)
+  const master = master_for(ctx.state, header.device)
+  if (master === undefined) return bad_keyboard(ctx, header.device)
+  const maps = indicator_maps_of(ctx.state, master)
+  const index = indicator_index(ctx.state, header.indicator, master)
   const found = index >= 0
   const map = found ? maps[index] : { flags: 0, whichGroups: 0, groups: 0, whichMods: 0, mods: 0, realMods: 0, vmods: 0, ctrls: 0 }
-  const bits = indicator_state_of(ctx.state, maps)
-  return ctx.reply(DEVICE_ID, (w) => {
+  const bits = indicator_state_of(ctx.state, maps, master)
+  return ctx.reply(xkb_device_id(ctx.state, master), (w) => {
     w.length = 32
     w.patch_u32(8, header.indicator)
     const set8 = (offset, value) => {

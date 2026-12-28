@@ -1,11 +1,12 @@
-import { XKB } from 'rt:x11/server/protocol/xkb.js'
+import { XKB, XKB_ERROR } from 'rt:x11/server/protocol/xkb.js'
 import { key_name } from 'rt:x11/server/keymap.js'
 import { change_property } from 'rt:x11/server/properties.js'
+import { keyboard_of } from 'rt:x11/server/input/masters.js'
 import { latch_lock_state, model_of_state } from './xkb-state.js'
 import {
   ENABLED_CONTROLS, KEYCODE_COUNT, KEYCODE_FIRST, KEYCODE_LAST, NAMES_ORDER,
   emit_controls_notify, emit_map_notify, emit_state_notify, install_hooks, model_names, read_get_map_request,
-  write_get_map,
+  resolve_xkb_master, write_get_map, xkb_device_id,
 } from './xkb-wire.js'
 import {
   get_geometry, set_geometry, get_kbd_by_name, set_device_info, set_debugging_flags,
@@ -19,8 +20,15 @@ const REPEAT_MASK = 0x01
 const PER_CLIENT_FLAGS = 0x1f
 const SUPPORTED_NAMES = 0x3f | 0x40 | 0x80 | 0x200 | 0x800 | 0x1000
 
-const keyboard_state = (state) => state.hooks.ext?.input?.keyboard_state?.(state) ?? {}
-const set_repeat = (state, delay, interval) => state.hooks.ext?.input?.set_repeat?.(state, delay, interval) ?? null
+const keyboard_state = (state, master = null) => state.hooks.ext?.input?.keyboard_state?.(state, master) ?? {}
+const set_repeat = (state, delay, interval, master = null) =>
+  state.hooks.ext?.input?.set_repeat?.(state, delay, interval, master) ?? null
+const bad_keyboard = (ctx, id) => ctx.error((ctx.extension?.firstError ?? 0) + XKB_ERROR.BadKeyboard, id)
+const master_for = (state, spec) => {
+  const master = resolve_xkb_master(state, spec)
+  if (master === null && (state.input?.masters instanceof Map) && spec !== 0 && spec !== 0x100) return undefined
+  return master
+}
 
 const patch8 = (w, offset, value) => {
   const next = w.at(offset + 1)
@@ -45,9 +53,9 @@ const route = (ctx) => {
     case XKB.UseExtension: return use_extension(ctx, request)
     case XKB.SelectEvents: return select_events(ctx, request)
     case XKB.Bell: return bell(ctx, request)
-    case XKB.GetState: return get_state(ctx)
+    case XKB.GetState: return get_state(ctx, request)
     case XKB.LatchLockState: return latch_lock(ctx, request)
-    case XKB.GetControls: return get_controls(ctx)
+    case XKB.GetControls: return get_controls(ctx, request)
     case XKB.SetControls: return set_controls(ctx, request)
     case XKB.GetMap: return get_map(ctx, request)
     case XKB.SetMap: return set_map(ctx, request)
@@ -121,15 +129,25 @@ const bell = (_ctx, request) => {
   return null
 }
 
-const get_state = (ctx) => {
-  const state = keyboard_state(ctx.state)
-  return ctx.reply(3, (w) => {
-    w.u8(state.mods).u8(state.baseMods).u8(state.latchedMods).u8(state.lockedMods)
-    w.u8(state.group).u8(state.lockedGroup).i16(state.baseGroup).i16(state.latchedGroup)
-    w.u8(state.compatState).u8(state.grabMods).u8(state.compatGrabMods)
-    w.u8(state.lookupMods).u8(state.compatLookupMods)
-    w.u8(0).u16(state.ptrBtnState).u16(0).u32(0)
-  })
+const get_state = (ctx, request) => {
+  if (request.remaining < 2) {
+    const state = keyboard_state(ctx.state)
+    return ctx.reply(3, (w) => write_state_reply(w, state))
+  }
+  const spec = request.u16()
+  if (request.remaining >= 2) request.u16()
+  const master = master_for(ctx.state, spec)
+  if (master === undefined) return bad_keyboard(ctx, spec)
+  const state = keyboard_state(ctx.state, master)
+  return ctx.reply(xkb_device_id(ctx.state, master), (w) => write_state_reply(w, state))
+}
+
+const write_state_reply = (w, state) => {
+  w.u8(state.mods).u8(state.baseMods).u8(state.latchedMods).u8(state.lockedMods)
+  w.u8(state.group).u8(state.lockedGroup).i16(state.baseGroup).i16(state.latchedGroup)
+  w.u8(state.compatState).u8(state.grabMods).u8(state.compatGrabMods)
+  w.u8(state.lookupMods).u8(state.compatLookupMods)
+  w.u8(0).u16(state.ptrBtnState).u16(0).u32(0)
 }
 
 const per_key_repeat = (enabled) => {
@@ -138,12 +156,16 @@ const per_key_repeat = (enabled) => {
   return bytes
 }
 
-const get_controls = (ctx) => {
-  const keyboard = ctx.state.input.keyboard
+const get_controls = (ctx, request) => {
+  const spec = request.remaining >= 2 ? request.u16() : 0
+  if (request.remaining >= 2) request.u16()
+  const master = master_for(ctx.state, spec)
+  if (master === undefined) return bad_keyboard(ctx, spec)
+  const keyboard = keyboard_of(ctx.state, master) ?? ctx.state.input.keyboard
   const model = model_of_state(ctx.state)
   const groups = Math.max(1, Math.min(4, model.groups ?? 1))
   const enabled = keyboard.repeatEnabled ? ENABLED_CONTROLS : ENABLED_CONTROLS & ~REPEAT_MASK
-  return ctx.reply(3, (w) => {
+  return ctx.reply(xkb_device_id(ctx.state, master), (w) => {
     w.u8(0).u8(groups).u8(0).u8(0)
     w.u8(0).u8(0).u8(0).u8(0)
     w.u16(0).u16(0)
@@ -162,8 +184,10 @@ const get_controls = (ctx) => {
 }
 
 const set_controls = (ctx, request) => {
-  const keyboard = ctx.state.input.keyboard
-  request.u16()
+  const spec = request.u16()
+  const master = master_for(ctx.state, spec)
+  if (master === undefined) return bad_keyboard(ctx, spec)
+  const keyboard = keyboard_of(ctx.state, master) ?? ctx.state.input.keyboard
   for (let index = 0; index < 4; index++) request.u8()
   for (let index = 0; index < 4; index++) request.u16()
   request.u8()
@@ -177,13 +201,15 @@ const set_controls = (ctx, request) => {
   const interval = request.u16()
   request.rest()
   if ((affectEnabled & REPEAT_MASK) !== 0) keyboard.repeatEnabled = (enabled & REPEAT_MASK) !== 0
-  if ((change & REPEAT_MASK) !== 0 || delay > 0 || interval > 0) set_repeat(ctx.state, delay, interval)
-  emit_controls_notify(ctx.state, change)
+  if ((change & REPEAT_MASK) !== 0 || delay > 0 || interval > 0) set_repeat(ctx.state, delay, interval, master)
+  emit_controls_notify(ctx.state, change, master)
   return null
 }
 
 const latch_lock = (ctx, request) => {
-  request.u16()
+  const spec = request.u16()
+  const master = master_for(ctx.state, spec)
+  if (master === undefined) return bad_keyboard(ctx, spec)
   const affectModLocks = request.u8()
   const modLocks = request.u8()
   const lockGroup = request.u8() !== 0
@@ -195,24 +221,28 @@ const latch_lock = (ctx, request) => {
   const groupLatch = request.i16()
   const changed = latch_lock_state(ctx.state, {
     affectModLocks, modLocks, lockGroup, groupLock, affectModLatches, modLatches, latchGroup, groupLatch,
-  })
-  emit_state_notify(ctx.state, changed)
+  }, master)
+  emit_state_notify(ctx.state, changed, 0, master)
   return null
 }
 
 const get_map = (ctx, request) => {
   const parsed = read_get_map_request(request)
   request.rest()
-  return ctx.reply(3, (w) => write_get_map(w, ctx.state, parsed))
+  const master = master_for(ctx.state, parsed.deviceSpec)
+  if (master === undefined) return bad_keyboard(ctx, parsed.deviceSpec)
+  return ctx.reply(xkb_device_id(ctx.state, master), (w) => write_get_map(w, ctx.state, parsed))
 }
 
 const level_names = (type) => Array.from({ length: type.levels }, (_, level) => `Level${level + 1}`)
 
 const get_names = (ctx, request) => {
-  request.u16()
+  const spec = request.u16()
   request.u16()
   const requested = request.u32()
   request.rest()
+  const master = master_for(ctx.state, spec)
+  if (master === undefined) return bad_keyboard(ctx, spec)
   ensure_rules(ctx)
   const state = ctx.state
   const model = model_of_state(state)
@@ -222,7 +252,7 @@ const get_names = (ctx, request) => {
   const totalLevels = types.reduce((total, type) => total + type.levels, 0)
   const vmodsMask = (which & 0x800) !== 0 ? (model.vmods?.mask ?? 0) : 0
   const groupCount = (which & 0x1000) !== 0 ? Math.max(1, model.groups ?? 1) : 0
-  return ctx.reply(3, (w) => {
+  return ctx.reply(xkb_device_id(ctx.state, master), (w) => {
     w.length = 32
     w.patch_u32(8, which)
     patch8(w, 12, KEYCODE_FIRST)
@@ -264,8 +294,10 @@ const get_names = (ctx, request) => {
 }
 
 const per_client_flags = (ctx, request) => {
+  const spec = request.u16()
   request.u16()
-  request.u16()
+  const master = master_for(ctx.state, spec)
+  if (master === undefined) return bad_keyboard(ctx, spec)
   const change = request.u32()
   const value = request.u32()
   request.u32()
@@ -275,14 +307,16 @@ const per_client_flags = (ctx, request) => {
   const applied = (value & change & PER_CLIENT_FLAGS) >>> 0
   if (ctx.state.xkbPerClient === undefined) ctx.state.xkbPerClient = new Map()
   ctx.state.xkbPerClient.set(ctx.client.id, applied)
-  return ctx.reply(3, (w) => {
+  return ctx.reply(xkb_device_id(ctx.state, master), (w) => {
     w.u32(PER_CLIENT_FLAGS).u32(applied).u32(autoCtrls).u32(autoCtrlValues).u32(0).u32(0)
   })
 }
 
 const get_device_info = (ctx, request) => {
+  const spec = request.u16()
   request.u16()
-  request.u16()
+  const master = master_for(ctx.state, spec)
+  if (master === undefined) return bad_keyboard(ctx, spec)
   const allBtns = request.u8()
   const firstBtn = request.u8()
   const nBtns = request.u8()
@@ -292,7 +326,7 @@ const get_device_info = (ctx, request) => {
   request.rest()
   const model = model_of_state(ctx.state)
   const indicators = model.indicators?.length ?? 0
-  return ctx.reply(3, (w) => {
+  return ctx.reply(xkb_device_id(ctx.state, master), (w) => {
     w.u16(0x3).u16(0x3).u16(0).u16(indicators)
     w.u8(firstBtn).u8(allBtns !== 0 ? 0 : nBtns).u8(0).u8(0)
     w.u8(5).u8(1).u16(3).u16(0)

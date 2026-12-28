@@ -1,12 +1,22 @@
 import { open_channel } from './x11/channel.js'
-import { concat, intern_atom as intern_atom_request, parse_setup, setup_request, u32_at } from './x11/wire.js'
+import { load_auth } from './x11/auth.js'
+import { concat, intern_atom as intern_atom_request, parse_setup, read_setup_packet, setup_request, u32_at } from './x11/wire.js'
+import { env, readFile } from 'rt:io'
 
 export * as dri3 from './x11/dri3.js'
 export * as present from './x11/present.js'
+export {
+  COOKIE_NAME,
+  cookie_from_xauthority,
+  display_number,
+  load_auth,
+  normalize_auth,
+  xauthority_path,
+} from './x11/auth.js'
 
-const SETUP_PREFIX_BYTES = 8
 const X11_SOCKET_DIR = '/tmp/.X11-unix'
 const DISPLAY_PATTERN = /^(?:unix\/)?([^:]*):(\d+)(?:\.\d+)?$/
+const TCP_DISPLAY_BASE = 6000
 
 export const error_text = (packet) => {
   const code = packet[1]
@@ -21,6 +31,7 @@ export const roundtrip = async (channel, packet) => {
     const reply = await channel.read_packet()
     if (reply[0] === 1) return reply
     if (reply[0] === 0) throw new Error(`x11: ${error_text(reply)}`)
+    if (typeof channel.stash === 'function') channel.stash(reply)
   }
 }
 
@@ -42,22 +53,68 @@ export const socket_of = (display) => {
   return `${X11_SOCKET_DIR}/X${match[2]}`
 }
 
-export const connect = async ({ display, socket, shim } = {}) => {
-  const path = socket ?? socket_of(display)
+export const tcp_of = (display) => {
+  if (!display) return null
+  const match = DISPLAY_PATTERN.exec(display)
+  if (match === null || match[1] === '') return null
+  return { host: match[1], port: TCP_DISPLAY_BASE + Number(match[2]) }
+}
+
+const endpoint_of = ({ display, socket, host, port, transport }) => {
+  if (socket) return { socket, label: socket }
+  if (host !== undefined || port !== undefined) {
+    const target = { host: host ?? '127.0.0.1', port: port ?? TCP_DISPLAY_BASE }
+    return { ...target, label: `${target.host}:${target.port}` }
+  }
+  if (transport === 'tcp' && display) {
+    const local = DISPLAY_PATTERN.exec(display)
+    if (local === null) throw new Error(`x11: display ${display} is not a valid TCP display`)
+    const target = { host: local[1] === '' ? '127.0.0.1' : local[1], port: TCP_DISPLAY_BASE + Number(local[2]) }
+    return { ...target, label: `${target.host}:${target.port}` }
+  }
+  const remote = tcp_of(display)
+  if (remote !== null) return { ...remote, label: `${remote.host}:${remote.port}` }
+  const path = socket_of(display)
   if (path === null) throw new Error('x11: connect needs a display or socket')
-  const channel = await open_channel(path, shim)
-  await channel.send(setup_request())
-  const setup = parse_setup(await read_setup_packet(channel))
-  return connection_of(path, channel, setup)
+  return { socket: path, label: path }
 }
 
-const read_setup_packet = async (channel) => {
-  const prefix = await channel.receive(SETUP_PREFIX_BYTES)
-  const words = prefix[6] | (prefix[7] << 8)
-  return words === 0 ? prefix : concat([prefix, await channel.receive(words * 4)])
+export const endpoint = endpoint_of
+
+export const connect = async ({
+  display, socket, shim, auth, xauthority, read_file, env: read_env,
+  connect: connector, transport, host, port, timeout_ms, recv_timeout_ms, require_auth = false,
+} = {}) => {
+  const target = endpoint_of({ display, socket, host, port, transport })
+  const channel = await open_channel(target, shim, {
+    connect: connector,
+    timeout_ms,
+    recv_timeout_ms,
+  })
+  const resolved = await load_auth({
+    auth,
+    xauthority,
+    display,
+    socket: target.socket,
+    env: read_env ?? env,
+    read_file: read_file ?? readFile,
+    require_auth,
+  })
+  if (resolved instanceof Error) {
+    await channel.close().catch(() => {})
+    throw resolved
+  }
+  try {
+    await channel.send(setup_request(resolved))
+    const setup = parse_setup(await read_setup_packet(channel))
+    return connection_of(target.label, channel, setup, resolved)
+  } catch (error) {
+    await channel.close().catch(() => {})
+    throw error
+  }
 }
 
-const connection_of = (socket, channel, setup) => ({
+const connection_of = (socket, channel, setup, auth) => ({
   socket,
   shim: channel.shim,
   fd: channel.fd,
@@ -69,11 +126,15 @@ const connection_of = (socket, channel, setup) => ({
   visual: setup.visual,
   depth: setup.depth,
   max_request: setup.max_request,
+  image_byte_order: setup.image_byte_order,
+  min_keycode: setup.min_keycode,
+  max_keycode: setup.max_keycode,
+  auth: auth === null ? null : { name: auth.name },
   send: (packet) => channel.send(packet),
   roundtrip: (packet) => roundtrip(channel, packet),
   intern_atoms: (names) => intern_atoms(channel, names),
   intern_atom: async (name) => (await intern_atoms(channel, [name]))[name],
-  pump: () => channel.pump(),
+  pump: (options) => channel.pump(options),
   wait: (ms) => channel.wait(ms),
   close: () => channel.close(),
   alive: () => channel.alive(),
@@ -87,3 +148,5 @@ const screen_of = (setup) => ({
   visual: setup.visual,
   depth: setup.depth,
 })
+
+export { concat }

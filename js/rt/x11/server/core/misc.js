@@ -17,6 +17,7 @@ import {
 
 const input = (state) => state.hooks.input
 import { read_string } from './helpers.js'
+import { client_pointer_master } from '../input/masters.js'
 
 const query_extension = (ctx) => {
   const r = ctx.req.r
@@ -84,7 +85,7 @@ const kill_client = (ctx) => {
 }
 
 const set_close_down_mode = (ctx) => {
-  ctx.state.closeDownMode = ctx.req.data
+  ctx.client.closeDownMode = ctx.req.data & 0xff
   return null
 }
 
@@ -102,16 +103,18 @@ const grab_pointer_request = (ctx) => {
   const time = r.u32()
   if (ctx.res(window, 'window') === null) return ctx.error(ERROR.Window, window)
   if (confineTo !== 0 && ctx.res(confineTo, 'window') === null) return ctx.error(ERROR.Window, confineTo)
+  const master = client_pointer_master(ctx.state, ctx.client)
   const status = grab_pointer(ctx.state, {
     client: ctx.client, window, ownerEvents, eventMask, pointerMode, keyboardMode, confineTo, cursor, time,
-  })
-  input(ctx.state).sync_pointer_cursor(ctx.state)
+  }, master)
+  input(ctx.state).sync_pointer_cursor(ctx.state, null, master)
   return ctx.reply(status)
 }
 
 const ungrab_pointer_request = (ctx) => {
-  ungrab_pointer(ctx.state, { client: ctx.client, time: ctx.req.r.u32() })
-  input(ctx.state).sync_pointer_cursor(ctx.state)
+  const master = client_pointer_master(ctx.state, ctx.client)
+  ungrab_pointer(ctx.state, { client: ctx.client, time: ctx.req.r.u32() }, master)
+  input(ctx.state).sync_pointer_cursor(ctx.state, null, master)
   return null
 }
 
@@ -121,8 +124,9 @@ const change_active_pointer_grab = (ctx) => {
   const time = r.u32()
   const eventMask = r.u16()
   r.pad(2)
-  change_active_pointer(ctx.state, { client: ctx.client, cursor, eventMask, time })
-  input(ctx.state).sync_pointer_cursor(ctx.state)
+  const master = client_pointer_master(ctx.state, ctx.client)
+  change_active_pointer(ctx.state, { client: ctx.client, cursor, eventMask, time }, master)
+  input(ctx.state).sync_pointer_cursor(ctx.state, null, master)
   return null
 }
 

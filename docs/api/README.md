@@ -95,6 +95,7 @@ functions are re-exported by `rt:std` (`loadConfig`, `configValue`, `appSection`
 | `rt:ui` | `html`, `render`, `mount`, `webview`, SSR, packaging | [ui](./ui.md) |
 | `rt:desktop` | Clipboard, `open`, `notify` | [desktop](./desktop.md) |
 | `rt:gpui` | Native GPUI window backend and widget constructors | [gpui](./gpui.md) |
+| `rt:gfx` | Native window, 3D renderer, NGF1 frame builder, mesh generators | [gfx](./gfx.md) |
 | `rt:x11` | X11 client connection, wire helpers, DRI3 and PRESENT | [x11](./x11.md) |
 | `rt:jsx` | In-loader JSX transform for app code | [jsx](./jsx.md) |
 

@@ -54,6 +54,7 @@ export const add_resource = (state, client, id, record, { steal = false } = {}) 
 const retains = (mode) =>
   mode === CLOSE_DOWN_MODE.RetainPermanent || mode === CLOSE_DOWN_MODE.RetainTemporary
 
+
 const owning_client = (state, record) =>
   state.clients.find((client) => client.id === record.owner) ?? null
 

@@ -63,6 +63,7 @@ rt-ui-webview rt:ui/webview
 rt-gpui rt:gpui
 rt-dev rt:dev
 rt-gpu rt:gpu
+rt-gfx rt:gfx
 rt-audio rt:audio
 rt-web rt:web
 rt-tokenize rt:tokenize

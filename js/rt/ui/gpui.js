@@ -38,7 +38,13 @@ export class Window {
     this.options = options
     this.id = null
     this.handlers = new Map()
+    this.key_handler = null
     this.events = signal([])
+  }
+
+  onKey(handler) {
+    this.key_handler = handler
+    return this
   }
 
   open() {
@@ -96,6 +102,7 @@ const dispatch = (win, id, batch) => {
       const handler = win.handlers.get(event.id)
       if (typeof handler === 'function') handler()
     }
+    if (event.type === 'key' && typeof win.key_handler === 'function') win.key_handler(event)
   }
 }
 

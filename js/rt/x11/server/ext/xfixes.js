@@ -306,17 +306,41 @@ const call_backend = (ctx, method) => {
   return null
 }
 
+const barrier_error = (ctx, id) => ctx.error((ctx.extension?.firstError ?? 0) + XFIXES_ERROR.BadBarrier, id)
+
+const barrier_map = (state) => {
+  if (state.pointerBarriers instanceof Map) return state.pointerBarriers
+  const map = new Map()
+  if (state.pointerBarriers instanceof Set) {
+    for (const id of state.pointerBarriers) map.set(id, { id, window: state.screen.root, x1: 0, y1: 0, x2: 0, y2: 0, directions: 0, devices: [] })
+  }
+  state.pointerBarriers = map
+  return map
+}
+
 const create_barrier = (ctx, r) => {
   const id = r.u32()
-  ctx.state.pointerBarriers ??= new Set()
-  ctx.state.pointerBarriers.add(id)
-  r.rest()
+  const windowId = r.u32()
+  if (ctx.res(windowId, 'window') === null) return ctx.error(ERROR.Window, windowId)
+  const x1 = r.i16()
+  const y1 = r.i16()
+  const x2 = r.i16()
+  const y2 = r.i16()
+  const directions = r.u32()
+  r.u16()
+  const numDevices = r.u16()
+  const devices = []
+  for (let index = 0; index < numDevices; index++) devices.push(r.u16())
+  barrier_map(ctx.state).set(id, { id, window: windowId, x1, y1, x2, y2, directions, devices, owner: ctx.client.id })
   return null
 }
 
 const destroy_barrier = (ctx, r) => {
   const id = r.u32()
-  ctx.state.pointerBarriers?.delete(id)
+  const map = barrier_map(ctx.state)
+  if (!map.has(id)) return barrier_error(ctx, id)
+  map.delete(id)
+  for (const master of ctx.state.input?.masters?.values?.() ?? []) master.barrierReleases?.delete(id)
   return null
 }
 

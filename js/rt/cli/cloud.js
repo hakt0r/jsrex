@@ -113,8 +113,6 @@ const get_json = async (ctx, path) => {
   if (!response.ok) throw await failure(response)
   return response.json()
 }
-const print_json = (value) => console.log(JSON.stringify(value, null, 2))
-
 const print_record = (record) => print_json(record)
 
 const print_records = (records) => {

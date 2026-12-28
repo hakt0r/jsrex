@@ -30,6 +30,7 @@ members = [
     "crates/rt-async",
     "crates/rt-audio",
     "crates/rt-gpu",
+    "crates/rt-gfx",
     "crates/rt-workers",
     "crates/rt-ffi",
     "crates/rt-auth",

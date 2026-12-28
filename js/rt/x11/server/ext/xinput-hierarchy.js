@@ -3,7 +3,7 @@
 import { ERROR } from 'rt:x11/server/protocol/opcodes.js'
 import { XINPUT_ERROR, XINPUT_HIERARCHY, XINPUT_HIERARCHY_FLAG } from 'rt:x11/server/protocol/xinput.js'
 import { allocate_device_id, attachment_of, use_of } from './xinput-device.js'
-import { deliver_xi_hierarchy } from './xinput-events.js'
+import { deliver_xi_device_changed, deliver_xi_hierarchy } from './xinput-events.js'
 
 const BAD_DEVICE = XINPUT_ERROR.BadDevice
 const CORE_MASTER = Object.freeze({ pointer: 2, keyboard: 3 })
@@ -31,6 +31,27 @@ const create_master = (state, name, type, enabled, paired) => {
   return device
 }
 
+const live_hooks = (state) => state.hooks?.ext?.input ?? state.hooks?.input ?? {}
+
+const add_live_master = (state, pointer, keyboard, name, enabled) => {
+  if (!(state.input?.masters instanceof Map)) return null
+  const hook = live_hooks(state).add_master ?? state.hooks?.input?.add_master
+  if (typeof hook !== 'function') return null
+  const pair = hook(state, { pointerId: pointer.id, keyboardId: keyboard.id, name, enabled })
+  if (pair !== null && pair !== undefined) state.hooks?.cursor?.set_cursor?.(state, 'default', pair)
+  return pair
+}
+
+const remove_live_masters = (state, removedIds) => {
+  if (!(state.input?.masters instanceof Map)) return
+  const hook = live_hooks(state).remove_master ?? state.hooks?.input?.remove_master
+  const pairs = [...state.input.masters.values()].filter((pair) => removedIds.has(pair.pointerId) || removedIds.has(pair.keyboardId))
+  for (const pair of pairs) {
+    if (typeof hook === 'function') hook(state, pair)
+    state.input.masters.delete(pair.pointerId)
+  }
+}
+
 const add_master_change = (ctx, r) => {
   const nameLength = r.u16()
   r.u8()
@@ -40,6 +61,7 @@ const add_master_change = (ctx, r) => {
   const pointer = create_master(ctx.state, name, 'pointer', enabled, 0)
   const keyboard = create_master(ctx.state, name, 'keyboard', enabled, pointer.id)
   pointer.paired = keyboard.id
+  add_live_master(ctx.state, pointer, keyboard, name, enabled)
   const flags = XINPUT_HIERARCHY_FLAG.MasterAdded
   deliver_xi_hierarchy(ctx.state, flags, [
     info_of(ctx.state, pointer, flags),
@@ -72,23 +94,29 @@ const remove_master_change = (ctx, r) => {
   const removed = paired === null ? [device] : [device, paired]
   const removedIds = new Set(removed.map((entry) => entry.id))
   const infos = []
+  const moved = []
   for (const slave of ctx.state.input.devices) {
     if (slave.use !== 'slave' || !removedIds.has(slave.attachment)) continue
     const targetId = slave.type === 'keyboard' ? returnKeyboard : returnPointer
-    const destination = destination_for(ctx.state, slave.type, returnMode, targetId)
+    const destination = removedIds.has(targetId) ? 0 : destination_for(ctx.state, slave.type, returnMode, targetId)
     if (slave.attachment === destination) continue
     slave.attachment = destination
     const flags = XINPUT_HIERARCHY_FLAG.SlaveDetached |
       (destination === 0 ? 0 : XINPUT_HIERARCHY_FLAG.SlaveAttached)
     infos.push(info_of(ctx.state, slave, flags))
+    moved.push({ slave, destination })
   }
   const masterFlags = XINPUT_HIERARCHY_FLAG.MasterRemoved
   for (const entry of removed) {
     infos.push({ deviceid: entry.id, attachment: 0, use: use_of(entry), enabled: entry.enabled !== false, flags: masterFlags })
   }
+  remove_live_masters(ctx.state, removedIds)
   ctx.state.input.devices = ctx.state.input.devices.filter((other) => !removedIds.has(other.id))
   const flags = infos.reduce((all, info) => all | info.flags, 0)
   deliver_xi_hierarchy(ctx.state, flags, infos)
+  for (const entry of moved) {
+    if (entry.destination !== 0) deliver_xi_device_changed(ctx.state, entry.slave, entry.destination)
+  }
   return null
 }
 
@@ -103,6 +131,7 @@ const attach_slave_change = (ctx, r) => {
   slave.attachment = masterId
   const flags = XINPUT_HIERARCHY_FLAG.SlaveAttached
   deliver_xi_hierarchy(ctx.state, flags, [info_of(ctx.state, slave, flags)])
+  deliver_xi_device_changed(ctx.state, slave, masterId)
   return null
 }
 

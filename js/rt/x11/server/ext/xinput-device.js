@@ -3,6 +3,7 @@
 import { XINPUT_CLASS } from 'rt:x11/server/protocol/xinput.js'
 import { fp3232 } from './xinput-wire.js'
 import { TABLE } from 'rt:x11/server/keymap.js'
+import { master_of_device, pointer_of } from '../input/masters.js'
 
 const LEGACY_BUTTONS = 5
 const LEGACY_INCREMENT = 1 / 120
@@ -27,7 +28,8 @@ const key_codes_of = (device) => {
 }
 
 const legacy_valuators = (state, device) => {
-  const pointer = state.input.pointer
+  const master = master_of_device(state, device.id)
+  const pointer = pointer_of(state, master) ?? state.input.pointer
   const base = device.scroll === true ? [2, 3] : []
   return [0, 1, ...base].map((number) => {
     const vertical = number === 1
@@ -139,6 +141,12 @@ export const write_device = (w, state, device) => {
 
 const paired_master = (state, device) => {
   if (device.paired !== undefined && device.paired !== null) return state.input.devices.find((other) => other.id === device.paired) ?? null
+  const core = state.input?.core
+  if (core !== undefined && core !== null && (device.id === core.pointer || device.id === core.keyboard)) {
+    const coreId = device.type === 'pointer' ? core.keyboard : core.pointer
+    const found = state.input.devices.find((other) => other.id === coreId)
+    if (found !== undefined && found.type !== device.type) return found
+  }
   return state.input.devices.find((other) => other.use === 'master' && other.type !== device.type) ?? null
 }
 

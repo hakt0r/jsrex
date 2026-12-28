@@ -2,8 +2,34 @@
 
 import { CORE, ERROR } from '../protocol/opcodes.js'
 import { add_resource, client_owns, free_resource } from '../resources.js'
+import { is_core_master, masters_of, resolve_master } from '../input/masters.js'
+import { create_animator } from './cursor-anim.js'
 
+const BAD_ID_CHOICE = 14
 const cursor_hooks = (state) => state.hooks.cursor
+
+const pair_of = (state, master = null) => {
+  if (!(state.input?.masters instanceof Map)) return null
+  const resolved = resolve_master(state, master)
+  return resolved === null || is_core_master(state, resolved) ? null : resolved
+}
+
+const target_meta = (state, master = null) => {
+  const pair = pair_of(state, master)
+  return pair === null ? state.cursor ?? null : pair.cursor.image ?? null
+}
+
+const set_target_meta = (state, meta, master = null) => {
+  const pair = pair_of(state, master)
+  if (pair === null) state.cursor = meta
+  else pair.cursor.image = meta
+  return meta
+}
+
+const target_resource_id = (state, master = null) => {
+  const pair = pair_of(state, master)
+  return pair === null ? state.pointerCursor : pair.cursor.resourceId
+}
 
 const the_error = (error) => error
 
@@ -66,11 +92,14 @@ const rgb = (color) => ({ r: right(color.red), g: right(color.green), b: right(c
 
 const has_snapshot = (cursor) => cursor.pixels instanceof Uint8Array || cursor.snapshot !== undefined
 
-const fallback_default = (state, cursor) => {
-  cursor_hooks(state).set_cursor(state, 'default')
-  state.cursor = { ...state.cursor, id: cursor.id, sourceId: cursor.id }
+const fallback_default = (state, cursor, master = null) => {
+  cursor_hooks(state).set_cursor(state, 'default', master)
+  const current = target_meta(state, master) ?? {}
+  set_target_meta(state, { ...current, id: cursor.id, sourceId: cursor.id }, master)
   return null
 }
+
+const cursor_key = (cursor) => `cursor:${cursor.id}:${cursor.version ?? 0}`
 
 const snapshot_pixmaps = (state, cursor) => {
   const hooks = cursor_hooks(state)
@@ -79,64 +108,93 @@ const snapshot_pixmaps = (state, cursor) => {
     ? null
     : state.resources.get(cursor.mask) ?? null
   const start = hooks.cursor_from_pixmaps(state, source, mask, rgb(cursor.fore), rgb(cursor.back),
-    cursor.x ?? 0, cursor.y ?? 0, cursor)
+    cursor.x ?? 0, cursor.y ?? 0, cursor, null)
   return Promise.resolve(start).catch(the_error)
 }
 
-const install_snapshot = (state, cursor) => {
+const install_snapshot = (state, cursor, master = null) => {
   const ready = cursor.snapshot ?? Promise.resolve(cursor.pixels)
   return Promise.resolve(ready).then((bytes) => {
     if (cursor.snapshot !== undefined && state.resources.get(cursor.id) !== cursor) return null
-    if (state.pointerCursor !== undefined && state.pointerCursor !== cursor.id) return null
+    const selected = target_resource_id(state, master)
+    if (selected !== undefined && selected !== cursor.id) return null
     if (bytes instanceof Uint8Array) cursor.pixels = bytes
-    if (!(cursor.pixels instanceof Uint8Array)) return fallback_default(state, cursor)
-    state.cursor = { ...cursor, id: cursor.id, sourceId: cursor.id }
+    if (!(cursor.pixels instanceof Uint8Array)) return fallback_default(state, cursor, master)
+    const current = target_meta(state, master) ?? {}
+    set_target_meta(state, { ...cursor, ...current, id: cursor.id, sourceId: cursor.id }, master)
     const x = cursor.hotspotX ?? cursor.x ?? 0
     const y = cursor.hotspotY ?? cursor.y ?? 0
-    return cursor_hooks(state).cursor_from_pixmaps(state, cursor, null, null, null, x, y)
+    return cursor_hooks(state).cursor_from_pixmaps(state, cursor, null, null, null, x, y, null, master, cursor_key(cursor))
   }).catch(the_error)
 }
 
-const install_glyph = (state, cursor) => {
-  cursor_hooks(state).set_cursor(state, GLYPH_SHAPES.get(cursor.sourceChar) ?? 'default')
-  state.cursor = { ...state.cursor, id: cursor.id, sourceId: cursor.id }
+const install_glyph = (state, cursor, master = null) => {
+  cursor_hooks(state).set_cursor(state, GLYPH_SHAPES.get(cursor.sourceChar) ?? 'default', master)
+  const current = target_meta(state, master) ?? {}
+  set_target_meta(state, { ...current, id: cursor.id, sourceId: cursor.id }, master)
   return null
 }
 
-const install_picture = (state, cursor) => {
-  if (has_snapshot(cursor)) return install_snapshot(state, cursor)
+const install_picture = (state, cursor, master = null) => {
+  if (has_snapshot(cursor)) return install_snapshot(state, cursor, master)
   const source = state.resources.get(cursor.source) ?? null
-  if (source === null || !(source.drawable > 0)) return fallback_default(state, cursor)
-  state.cursor = { ...cursor, id: cursor.id, sourceId: cursor.id }
+  if (source === null || !(source.drawable > 0)) return fallback_default(state, cursor, master)
+  set_target_meta(state, { ...cursor, id: cursor.id, sourceId: cursor.id }, master)
   return Promise.resolve(cursor_hooks(state).cursor_from_pixmaps(state, source, null, null, null,
-    cursor.x ?? 0, cursor.y ?? 0)).catch(the_error)
+    cursor.x ?? 0, cursor.y ?? 0, null, master, cursor_key(cursor))).catch(the_error)
 }
 
-const install_pixmaps = (state, cursor) => {
-  if (has_snapshot(cursor)) return install_snapshot(state, cursor)
+const install_pixmaps = (state, cursor, master = null) => {
+  if (has_snapshot(cursor)) return install_snapshot(state, cursor, master)
   const source = state.resources.get(cursor.source) ?? null
   const mask = cursor.mask === 0 || cursor.mask === null || cursor.mask === undefined
     ? null
     : state.resources.get(cursor.mask) ?? null
-  state.cursor = { ...cursor, width: source?.width ?? 24, height: source?.height ?? 24 }
+  set_target_meta(state, { ...cursor, width: source?.width ?? 24, height: source?.height ?? 24 }, master)
   return Promise.resolve(cursor_hooks(state).cursor_from_pixmaps(state, source, mask,
-    rgb(cursor.fore), rgb(cursor.back), cursor.x ?? 0, cursor.y ?? 0)).catch(the_error)
+    rgb(cursor.fore), rgb(cursor.back), cursor.x ?? 0, cursor.y ?? 0, null, master, cursor_key(cursor))).catch(the_error)
 }
 
-export const apply_cursor = (state, cursor, force = false) => {
-  if (cursor === null || cursor === undefined || cursor.type !== 'cursor') return null
-  if (!force && state.cursor?.sourceId === cursor.id) return null
-  if (cursor.kind === 'glyph') return install_glyph(state, cursor)
-  if (cursor.kind === 'picture') return install_picture(state, cursor)
-  if (cursor.kind === 'pixmap') return install_pixmaps(state, cursor)
+const animator = create_animator({
+  pair_of, cursor_key, cursor_hooks, set_target_meta, snapshot_pixmaps, install_glyph, fallback_default,
+})
+
+export const cancel_cursor_animations = animator.cancel
+
+export const create_anim_cursor_resource = (ctx, id, frames) => {
+  const { state, client } = ctx
+  if (frames.length === 0) return ctx.error(ERROR.Value, 0)
+  const records = []
+  for (const frame of frames) {
+    const record = ctx.res(frame.cursor, 'cursor')
+    if (record === null) return ctx.error(ERROR.Cursor, frame.cursor)
+    records.push(record)
+  }
+  if (state.resources.has(id)) return ctx.error(BAD_ID_CHOICE, id)
+  const cursor = animator.attach(state, {
+    ...records[0], type: 'cursor', kind: 'anim', id, owner: client.id,
+    frames: animator.prepare(state, records, frames),
+  })
+  state.resources.set(id, cursor)
   return null
 }
 
-export const refresh_cursor = (state, id) => {
+export const apply_cursor = (state, cursor, force = false, master = null) => {
+  if (cursor === null || cursor === undefined || cursor.type !== 'cursor') return null
+  if (cursor.kind === 'anim') return animator.apply_anim_cursor(state, cursor, force, master)
+  animator.stop_animation(state, master)
+  if (!force && target_meta(state, master)?.sourceId === cursor.id) return null
+  if (cursor.kind === 'glyph') return install_glyph(state, cursor, master)
+  if (cursor.kind === 'picture') return install_picture(state, cursor, master)
+  if (cursor.kind === 'pixmap') return install_pixmaps(state, cursor, master)
+  return null
+}
+
+export const refresh_cursor = (state, id, master = null) => {
   const cursor = state.resources.get(id) ?? null
   if (cursor === null || cursor.type !== 'cursor') return null
-  if (state.pointerCursor !== undefined && state.pointerCursor !== id) return null
-  return apply_cursor(state, cursor, true)
+  if (master === null && state.pointerCursor !== undefined && state.pointerCursor !== id) return null
+  return apply_cursor(state, cursor, true, master)
 }
 
 const create_cursor = (ctx) => {
@@ -175,11 +233,34 @@ const create_glyph_cursor = (ctx) => {
   return null
 }
 
+const selected_by = (state, id) => {
+  const masters = masters_of(state)
+  if (!(masters instanceof Map) || masters.size === 0) {
+    return state.cursor?.sourceId === id ? [null] : []
+  }
+  const core_id = state.input?.core?.pointer ?? 2
+  const result = []
+  for (const pair of masters.values()) {
+    if (pair.pointerId === core_id) {
+      if (state.cursor?.sourceId === id || pair.cursor.image?.sourceId === id || pair.cursor.resourceId === id) result.push(pair)
+    } else if (pair.cursor.image?.sourceId === id || pair.cursor.resourceId === id) result.push(pair)
+  }
+  return result
+}
+
 const free_cursor = (ctx) => {
   const id = ctx.req.r.u32()
   const cursor = ctx.res(id, 'cursor')
   if (cursor === null) return ctx.error(ERROR.Cursor, id)
-  if (ctx.state.cursor?.sourceId === id) cursor_hooks(ctx.state).set_cursor(ctx.state, 'default')
+  cancel_cursor_animations(ctx.state, id)
+  for (const master of selected_by(ctx.state, id)) {
+    cursor_hooks(ctx.state).set_cursor(ctx.state, 'default', master)
+    const meta = target_meta(ctx.state, master)
+    if (meta !== null && meta !== undefined) {
+      const current = master === null || is_core_master(ctx.state, master) ? ctx.state.cursor ?? {} : master.cursor.image ?? {}
+      set_target_meta(ctx.state, { ...current, sourceId: undefined, id: undefined }, master)
+    }
+  }
   ctx.state.cursorNames?.delete(id)
   free_resource(ctx.state, id)
   return null
@@ -194,8 +275,9 @@ const recolor_cursor = (ctx) => {
   if (cursor === null) return ctx.error(ERROR.Cursor, id)
   cursor.fore = fore
   cursor.back = back
+  cursor.version = (cursor.version ?? 0) + 1
   if (cursor.kind === 'pixmap' && ctx.state.resources.has(cursor.source)) snapshot_pixmaps(ctx.state, cursor)
-  if (ctx.state.cursor?.sourceId === id) refresh_cursor(ctx.state, id)
+  for (const master of selected_by(ctx.state, id)) refresh_cursor(ctx.state, id, master)
   return null
 }
 

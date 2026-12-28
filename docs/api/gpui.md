@@ -47,6 +47,7 @@ Options: `title` (default `'jsrex'`), `width` (default `1024`), `height` (defaul
 | `.setTitle(title)` | Update the title when the window is open; returns the window |
 | `.close()` | Close the window and clear its id |
 | `.events` | Signal holding the tick's UI events |
+| `.onKey(handler)` | Called with `{ type: 'key', key, ctrl, alt, shift, meta }` for each key down |
 | `.id` | Native window id, `null` before `open()` |
 
 Click handlers are recorded per window and invoked while the runtime drains UI

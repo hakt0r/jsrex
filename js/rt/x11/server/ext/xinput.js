@@ -7,6 +7,7 @@ import {
   ANY_BUTTON,
   ANY_KEY,
   ANY_MODIFIER,
+  active_of,
   grab_button,
   grab_key,
   grab_keyboard,
@@ -17,7 +18,10 @@ import {
   ungrab_pointer,
 } from 'rt:x11/server/grabs.js'
 import { KEYCODE_MAX, KEYCODE_MIN, TABLE } from 'rt:x11/server/keymap.js'
-import { absolute_position, child_at } from 'rt:x11/server/windows.js'
+import { absolute_position, child_at, is_viewable } from 'rt:x11/server/windows.js'
+import {
+  core_master, keyboard_of, master_for_keyboard, master_for_pointer, master_pointer_id, pointer_of,
+} from 'rt:x11/server/input/masters.js'
 import { fp1616, write_mods } from './xinput-wire.js'
 import { deliver_xi2 } from './xinput-events.js'
 import { write_device } from './xinput-device.js'
@@ -46,10 +50,55 @@ const NO_INPUT = Object.freeze({
 
 const input_of = (state) => state.hooks.ext?.input ?? NO_INPUT
 const device_by_id = (state, id) => input_of(state).device_by_id(state, id)
-const sync_pointer_cursor = (state) => input_of(state).sync_pointer_cursor(state)
-const warp = (state, x, y) => input_of(state).warp(state, x, y)
-const allow_input_events = (state, client, mode, device) => input_of(state).allow_events(state, client, mode, device)
-const keyboard_mods = (state) => input_of(state).keyboard_mods(state)
+const sync_pointer_cursor = (state, master = null) => input_of(state).sync_pointer_cursor(state, null, master)
+const warp = (state, x, y, master = null) => input_of(state).warp(state, x, y, master)
+const allow_input_events = (state, client, mode, device, master = null) =>
+  input_of(state).allow_events(state, client, mode, device, master)
+const keyboard_mods = (state, master = null) => input_of(state).keyboard_mods(state, master)
+const change_pointer_cursor = (state, master, window, cursor, deviceid) => {
+  const hook = input_of(state).change_cursor
+  if (typeof hook === 'function') return hook(state, master, window, cursor, deviceid)
+  const pair = master ?? core_master(state)
+  if (pair !== null && pair !== undefined) {
+    pair.cursor.xi = { window, cursor, deviceid }
+    pair.cursor.resourceId = cursor
+  }
+  return null
+}
+
+const has_masters = (state) => state.input?.masters instanceof Map
+
+const pointer_target = (state, deviceid) => {
+  if (!has_masters(state)) {
+    const device = device_by_id(state, deviceid)
+    return device === null || device.type !== 'pointer' ? null : null
+  }
+  return master_for_pointer(state, deviceid)
+}
+
+const keyboard_target = (state, deviceid) => {
+  if (!has_masters(state)) {
+    const device = device_by_id(state, deviceid)
+    return device === null || device.type !== 'keyboard' ? null : null
+  }
+  return master_for_keyboard(state, deviceid)
+}
+
+const valid_pointer_target = (state, deviceid) => {
+  if (!has_masters(state)) {
+    const device = device_by_id(state, deviceid)
+    return device !== null && device.type === 'pointer'
+  }
+  return master_for_pointer(state, deviceid) !== null
+}
+
+const valid_keyboard_target = (state, deviceid) => {
+  if (!has_masters(state)) {
+    const device = device_by_id(state, deviceid)
+    return device !== null && device.type === 'keyboard'
+  }
+  return master_for_keyboard(state, deviceid) !== null
+}
 
 export const extension = {
   name: 'XInputExtension',
@@ -82,6 +131,7 @@ export const extension = {
       case XINPUT.XIDeleteProperty: return delete_property(ctx, r)
       case XINPUT.XIGetProperty: return get_property(ctx, r)
       case XINPUT.XIGetSelectedEvents: return get_selected_events(ctx, r)
+      case XINPUT.XIBarrierReleasePointer: return barrier_release(ctx, r)
       case LEGACY.ListDeviceProperties: return legacy_list_properties(ctx, r)
       case LEGACY.ChangeDeviceProperty: return legacy_change_property(ctx, r)
       case LEGACY.DeleteDeviceProperty: return legacy_delete_property(ctx, r)
@@ -159,16 +209,19 @@ const query_device = (ctx, r) => {
 }
 const query_pointer = (ctx, r) => {
   const windowId = r.u32()
-  r.u16()
-  r.u16()
+  if (r.remaining >= 8) r.u32()
+  const deviceid = r.u16()
+  if (r.remaining >= 2) r.u16()
   const window = ctx.res(windowId, 'window')
   if (window === null) return ctx.error(ERROR.Window, windowId)
+  if (!valid_pointer_target(ctx.state, deviceid)) return bad_device(ctx, deviceid)
   const state = ctx.state
-  const pointer = state.input.pointer
+  const master = pointer_target(state, deviceid)
+  const pointer = pointer_of(state, master) ?? state.input.pointer
   const origin = absolute_position(state, window)
   const winX = pointer.x - origin.x
   const winY = pointer.y - origin.y
-  const mods = keyboard_mods(state)
+  const mods = keyboard_mods(state, master)
   return ctx.reply(XINPUT.XIQueryPointer, (w) => {
     w.u32(state.screen.root).u32(child_at(state, window, winX, winY))
     fp1616(w, pointer.x)
@@ -191,15 +244,16 @@ const warp_pointer = (ctx, r) => {
   const dstY = Math.round(r.i32() / 65536)
   const deviceid = r.u16()
   r.pad(2)
-  if (device_by_id(ctx.state, deviceid) === null) return bad_device(ctx, deviceid)
+  if (!valid_pointer_target(ctx.state, deviceid)) return bad_device(ctx, deviceid)
+  const master = pointer_target(ctx.state, deviceid)
   const src = srcId === 0 ? null : ctx.res(srcId, 'window')
   if (srcId !== 0 && src === null) return ctx.error(ERROR.Window, srcId)
   const dst = dstId === 0 ? null : ctx.res(dstId, 'window')
   if (dstId !== 0 && dst === null) return ctx.error(ERROR.Window, dstId)
   const target = resolve_warp(ctx.state, {
     src, dst, src_x: srcX, src_y: srcY, src_width: srcWidth, src_height: srcHeight, dst_x: dstX, dst_y: dstY,
-  })
-  if (target !== null) warp(ctx.state, target.x, target.y)
+  }, master)
+  if (target !== null) warp(ctx.state, target.x, target.y, master)
   return null
 }
 const change_cursor = (ctx, r) => {
@@ -207,26 +261,59 @@ const change_cursor = (ctx, r) => {
   const cursor = r.u32()
   const deviceid = r.u16()
   r.pad(2)
-  ctx.state.xiCursor = { window, cursor, deviceid }
+  if (window !== 0 && ctx.res(window, 'window') === null) return ctx.error(ERROR.Window, window)
+  if (!valid_pointer_target(ctx.state, deviceid)) return bad_device(ctx, deviceid)
+  if (cursor !== 0 && ctx.res(cursor, 'cursor') === null) return ctx.error(ERROR.Cursor, cursor)
+  const master = pointer_target(ctx.state, deviceid)
+  change_pointer_cursor(ctx.state, master, window, cursor, deviceid)
   return null
 }
 const set_client_pointer = (ctx, r) => {
   r.u32()
   const deviceid = r.u16()
   r.pad(2)
+  const device = device_by_id(ctx.state, deviceid)
+  if (device !== null) {
+    if (device.use !== 'master' || device.type !== 'pointer') return bad_device(ctx, deviceid)
+  } else if (!has_masters(ctx.state) || master_for_pointer(ctx.state, deviceid) === null) {
+    return bad_device(ctx, deviceid)
+  }
   const table = ctx.state.clientPointer ?? (ctx.state.clientPointer = new Map())
   table.set(ctx.client.id, deviceid)
   return null
 }
-const get_client_pointer = (ctx, r) => { r.u32(); const table = ctx.state.clientPointer ?? new Map(); return ctx.reply(XINPUT.XIGetClientPointer, (w) => w.u32(table.get(ctx.client.id) ?? 2)) }
+const get_client_pointer = (ctx, r) => {
+  r.u32()
+  const table = ctx.state.clientPointer ?? new Map()
+  const stored = table.get(ctx.client.id)
+  const set = stored !== undefined && valid_pointer_target(ctx.state, stored)
+  if (stored !== undefined && !set) table.delete(ctx.client.id)
+  const deviceid = set ? stored : master_pointer_id(ctx.state)
+  return ctx.reply(XINPUT.XIGetClientPointer, (w) => w.u8(set ? 1 : 0).u8(0).u16(deviceid).pad(20))
+}
 const XI_REVERT_TO_PARENT = 2
 const set_focus_device = (ctx, r) => {
   const focus = r.u32()
-  r.skip(8)
-  if (focus !== 0 && focus !== 1 && ctx.res(focus, 'window') === null) return ctx.error(ERROR.Window, focus)
-  return apply_focus(ctx.state, focus, XI_REVERT_TO_PARENT)
+  r.u32()
+  const deviceid = r.u16()
+  r.pad(2)
+  if (!valid_keyboard_target(ctx.state, deviceid)) return bad_device(ctx, deviceid)
+  if (focus !== 0 && focus !== 1) {
+    const window = ctx.res(focus, 'window')
+    if (window === null) return ctx.error(ERROR.Window, focus)
+    if (!is_viewable(ctx.state, window)) return ctx.error(ERROR.Match, focus)
+  }
+  const master = keyboard_target(ctx.state, deviceid)
+  return apply_focus(ctx.state, focus, XI_REVERT_TO_PARENT, master)
 }
-const get_focus = (ctx, r) => { r.skip(4); return ctx.reply(XINPUT.XIGetFocus, (w) => w.u32(ctx.state.input.keyboard.focus)) }
+const get_focus = (ctx, r) => {
+  const deviceid = r.u16()
+  r.pad(2)
+  if (!valid_keyboard_target(ctx.state, deviceid)) return bad_device(ctx, deviceid)
+  const master = keyboard_target(ctx.state, deviceid)
+  const focus = (keyboard_of(ctx.state, master) ?? ctx.state.input.keyboard).focus
+  return ctx.reply(XINPUT.XIGetFocus, (w) => w.u32(focus))
+}
 const grab_device = (ctx, r) => {
   const window = r.u32()
   const time = r.u32()
@@ -242,16 +329,31 @@ const grab_device = (ctx, r) => {
   if (ctx.res(window, 'window') === null) return ctx.error(ERROR.Window, window)
   const device = device_by_id(ctx.state, deviceid)
   if (device === null) return bad_device(ctx, deviceid)
+  const master = device.type === 'keyboard'
+    ? keyboard_target(ctx.state, deviceid)
+    : pointer_target(ctx.state, deviceid)
+  if (has_masters(ctx.state) && master === null) return bad_device(ctx, deviceid)
   const status = device.type === 'keyboard'
     ? grab_keyboard(ctx.state, {
       client: ctx.client, window, ownerEvents, pointerMode: pairedMode, keyboardMode: grabMode,
       time, xiMask, source: 'xi2', deviceid,
-    })
+    }, master)
     : grab_pointer(ctx.state, {
       client: ctx.client, window, ownerEvents, eventMask: 0, pointerMode: grabMode, keyboardMode: pairedMode,
       confineTo: 0, cursor, time, xiMask, source: 'xi2', deviceid,
-    })
-  if (device.type !== 'keyboard') sync_pointer_cursor(ctx.state)
+    }, master)
+  if (status === 0 && pairedMode === 0) {
+    const grabs = active_of(ctx.state, master)
+    if (device.type === 'pointer' && grabs.keyboard === null) {
+      grabs.keyboardFrozen = true
+      grabs.keyboardFrozenBy = ctx.client
+    }
+    if (device.type === 'keyboard' && grabs.pointer === null) {
+      grabs.frozen = true
+      grabs.frozenBy = ctx.client
+    }
+  }
+  if (device.type !== 'keyboard') sync_pointer_cursor(ctx.state, master)
   return ctx.reply(XINPUT.XIGrabDevice, (w) => w.u8(status).pad(23))
 }
 const ungrab_device = (ctx, r) => {
@@ -260,10 +362,14 @@ const ungrab_device = (ctx, r) => {
   r.pad(2)
   const device = device_by_id(ctx.state, deviceid)
   if (device === null) return bad_device(ctx, deviceid)
-  if (device.type === 'keyboard') ungrab_keyboard(ctx.state, { client: ctx.client, time })
+  const master = device.type === 'keyboard'
+    ? keyboard_target(ctx.state, deviceid)
+    : pointer_target(ctx.state, deviceid)
+  if (has_masters(ctx.state) && master === null) return bad_device(ctx, deviceid)
+  if (device.type === 'keyboard') ungrab_keyboard(ctx.state, { client: ctx.client, time }, master)
   else {
-    ungrab_pointer(ctx.state, { client: ctx.client, time })
-    sync_pointer_cursor(ctx.state)
+    ungrab_pointer(ctx.state, { client: ctx.client, time }, master)
+    sync_pointer_cursor(ctx.state, master)
   }
   return null
 }
@@ -275,7 +381,31 @@ const allow_events = (ctx, r) => {
   if (r.remaining >= 8) r.skip(8)
   const device = device_by_id(ctx.state, deviceid)
   if (device === null) return bad_device(ctx, deviceid)
-  allow_input_events(ctx.state, ctx.client, mode, device)
+  const master = device.type === 'keyboard'
+    ? keyboard_target(ctx.state, deviceid)
+    : pointer_target(ctx.state, deviceid)
+  if (has_masters(ctx.state) && master === null) return bad_device(ctx, deviceid)
+  allow_input_events(ctx.state, ctx.client, mode, device, master)
+  return null
+}
+
+const barrier_release = (ctx, r) => {
+  const count = r.u32()
+  for (let index = 0; index < count; index++) {
+    const deviceid = r.u16()
+    r.u16()
+    const barrier = r.u32()
+    const eventid = r.u32()
+    const targetId = deviceid === 0 ? master_pointer_id(ctx.state) : deviceid
+    const device = device_by_id(ctx.state, targetId)
+    if (device === null || device.type !== 'pointer') return bad_device(ctx, deviceid)
+    const master = pointer_target(ctx.state, targetId)
+    const pair = master ?? core_master(ctx.state)
+    const held = pair?.barrierReleases?.get(barrier)
+    if (held === undefined || held.released === true) continue
+    if (eventid !== 0 && eventid !== held.eventid) continue
+    held.released = true
+  }
   return null
 }
 

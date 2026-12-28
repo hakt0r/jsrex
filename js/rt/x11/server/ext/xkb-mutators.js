@@ -3,16 +3,24 @@ import { KEYCODE_MAX, KEYCODE_MIN, MODIFIER_NAMES, put_symbols } from 'rt:x11/se
 import { attach_actions } from './xkb-model.js'
 import { model_of_state } from './xkb-state.js'
 import {
-  DEVICE_ID, KEYCODE_COUNT, KEYCODE_FIRST, KEYCODE_LAST, NAMES_ORDER,
-  indicator_maps_of, names_for, emit_map_notify, emit_new_keyboard,
+  KEYCODE_COUNT, KEYCODE_FIRST, KEYCODE_LAST, NAMES_ORDER,
+  indicator_maps_of, indicator_store, names_for, emit_map_notify, emit_new_keyboard,
+  resolve_xkb_master, xkb_device_id,
 } from './xkb-wire.js'
 import {
   GET_GEOMETRY_FIELDS, SET_COMPAT_FIELDS, SET_DEBUGGING_FIELDS, SET_DEVICE_INFO_FIELDS, SET_GEOMETRY_FIELDS,
   SET_MAP_FIELDS, SET_NAMED_FIELDS, SET_NAMES_FIELDS, align_request, popcount, read_fields,
 } from './xkb-codec.js'
+import { XKB_ERROR } from 'rt:x11/server/protocol/xkb.js'
 import { group_compat_default, indicator_index } from './xkb-indicators.js'
 
 const device_by_id = (state, id) => state.hooks.ext?.input?.device_by_id?.(state, id) ?? null
+const bad_keyboard = (ctx, id) => ctx.error((ctx.extension?.firstError ?? 0) + XKB_ERROR.BadKeyboard, id)
+const master_for = (state, spec) => {
+  const master = resolve_xkb_master(state, spec)
+  if (master === null && (state.input?.masters instanceof Map) && spec !== 0 && spec !== 0x100) return undefined
+  return master
+}
 const NEW_KEYBOARD_CHANGED = 0x3
 const MOD_BIT = Object.freeze({ shift: 1, lock: 2, control: 4, mod1: 8, mod2: 0x10, mod3: 0x20, mod4: 0x40, mod5: 0x80 })
 const keymap_overrides = (state) => state.keymap ?? (state.keymap = new Map())
@@ -245,12 +253,14 @@ export const set_compat_map = (ctx, request) => {
 }
 
 export const set_indicator_map = (ctx, request) => {
-  request.u16()
+  const spec = request.u16()
   request.u16()
   const which = request.u32()
+  const master = master_for(ctx.state, spec)
+  if (master === undefined) return bad_keyboard(ctx, spec)
   const maps = []
   for (let index = 0; index < popcount(which); index++) maps.push(Uint8Array.from(request.take(12)))
-  ctx.state.xkbIndicators = { which, maps }
+  indicator_store(ctx.state, master).xkbIndicators = { which, maps }
   return null
 }
 
@@ -258,30 +268,35 @@ export const set_named_indicator = (ctx, request) => {
   const header = read_fields(request, SET_NAMED_FIELDS)
   request.rest()
   const state = ctx.state
-  const index = indicator_index(state, header.indicator)
+  const master = master_for(state, header.device)
+  if (master === undefined) return bad_keyboard(ctx, header.device)
+  const index = indicator_index(state, header.indicator, master)
   if (index < 0) return null
+  const store = indicator_store(state, master)
   if (header.setState !== 0) {
-    const previous = state.xkbIndicatorOverride ?? { mask: 0, value: 0 }
+    const previous = store.xkbIndicatorOverride ?? { mask: 0, value: 0 }
     const bit = 1 << index
     const value = header.on !== 0 ? previous.value | bit : previous.value & ~bit
-    state.xkbIndicatorOverride = { mask: previous.mask | bit, value }
+    store.xkbIndicatorOverride = { mask: previous.mask | bit, value }
   }
   if (header.setMap !== 0) {
-    const maps = indicator_maps_of(state).map((map) => ({ ...map }))
+    const maps = indicator_maps_of(state, master).map((map) => ({ ...map }))
     maps[index] = {
       ...maps[index],
       flags: header.flags, whichGroups: header.whichGroups, groups: header.groups,
       whichMods: header.whichMods, realMods: header.realMods, vmods: header.virtualMods, ctrls: header.ctrls,
       mods: header.realMods,
     }
-    state.xkbIndicatorMaps = maps
+    store.xkbIndicatorMaps = maps
   }
   return null
 }
 
 export const get_geometry = (ctx, request) => {
-  const { name } = read_fields(request, GET_GEOMETRY_FIELDS)
-  return ctx.reply(DEVICE_ID, (w) => {
+  const { device, name } = read_fields(request, GET_GEOMETRY_FIELDS)
+  const master = master_for(ctx.state, device)
+  if (master === undefined) return bad_keyboard(ctx, device)
+  return ctx.reply(xkb_device_id(ctx.state, master), (w) => {
     w.length = 8
     w.u32(name).u8(0).u8(0)
     w.u16(0).u16(0).u16(0).u16(0).u16(0).u16(0).u16(0).u16(0)
@@ -298,7 +313,7 @@ export const set_geometry = (ctx, request) => {
 
 export const get_kbd_by_name = (ctx, request) => {
   request.rest()
-  return ctx.reply(DEVICE_ID, (w) => {
+  return ctx.reply(3, (w) => {
     w.length = 8
     w.u8(KEYCODE_FIRST).u8(KEYCODE_LAST).u8(0).u8(0)
     w.u16(0).u16(0)

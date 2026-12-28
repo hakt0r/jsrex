@@ -10,6 +10,7 @@ import {
   BAD_DRAWABLE, BAD_PICTURE, blend_of, clip_of, mark, damage_box, drawable_record, mask_layer,
   draw_source, clear, compose_request,
 } from './render-paint.js'
+import { create_anim_cursor_resource } from '../core/cursor.js'
 
 const BAD_ID_CHOICE = 14
 const MATRIX_ELEMENTS = 9
@@ -169,12 +170,7 @@ export const create_anim_cursor = (ctx, r) => {
   const id = r.u32()
   const frames = []
   while (r.remaining >= 8) frames.push({ cursor: r.u32(), delay: r.u32() })
-  if (frames.length === 0) return ctx.error(ERROR.Value, 0)
-  const first = ctx.res(frames[0].cursor, 'cursor')
-  if (first === null) return ctx.error(ERROR.Cursor, frames[0].cursor)
-  if (ctx.state.resources.has(id)) return ctx.error(BAD_ID_CHOICE, id)
-  ctx.state.resources.set(id, { ...first, id, owner: ctx.client.id, frames })
-  return null
+  return create_anim_cursor_resource(ctx, id, frames)
 }
 
 export const set_picture_filter = (ctx, r) => {

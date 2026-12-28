@@ -25,6 +25,7 @@ const MARKERS: &[(&str, &[&str])] = &[
     ("rt:dev", &["op_core_dev_"]),
     ("rt:fcgi", &["op_fcgi_"]),
     ("rt:ffi", &["op_ffi_"]),
+    ("rt:gfx", &["op_gfx_", "rt:gfx"]),
     ("rt:gpui", &["op_gpui_"]),
     ("rt:gpu", &["op_gpu_", "navigator.gpu"]),
     ("rt:secrets", &["op_secret_"]),

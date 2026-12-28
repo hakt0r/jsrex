@@ -74,8 +74,8 @@ export const XFIXES_CURSOR_NOTIFY_MASK = Object.freeze({
 })
 
 export const XFIXES_BARRIER_DIRECTION = Object.freeze({
-  PositiveX: 0,
-  PositiveY: 1,
-  NegativeX: 2,
-  NegativeY: 3,
+  PositiveX: 1 << 0,
+  PositiveY: 1 << 1,
+  NegativeX: 1 << 2,
+  NegativeY: 1 << 3,
 })

@@ -1,7 +1,8 @@
 import { XKB_EVENT, XKB_EVENT_MASK, XKB_MAP_COMPONENT, XKB_STATE } from 'rt:x11/server/protocol/xkb.js'
 import { writer } from 'rt:x11/server/protocol/writer.js'
 import { key_name, keycode_range } from 'rt:x11/server/keymap.js'
-import { model_of_state, snapshot_of_state } from './xkb-state.js'
+import { model_of_state, snapshot_of_state, session_of_state } from './xkb-state.js'
+import { core_master, is_core_master, keyboard_of, master_for_keyboard, master_keyboard_id, resolve_master } from '../input/masters.js'
 
 const EMPTY_STATE = Object.freeze({
   mods: 0, baseMods: 0, latchedMods: 0, lockedMods: 0,
@@ -10,9 +11,24 @@ const EMPTY_STATE = Object.freeze({
   compatLookupMods: 0, ptrBtnState: 0,
 })
 
-const keyboard_state = (state) => state.hooks.ext?.input?.keyboard_state?.(state) ?? EMPTY_STATE
+const keyboard_state = (state, master = null) => state.hooks.ext?.input?.keyboard_state?.(state, master) ?? EMPTY_STATE
 
 export const DEVICE_ID = 3
+
+export const resolve_xkb_master = (state, deviceSpec) => {
+  if (deviceSpec === 0 || deviceSpec === 0x100) return core_master(state)
+  if (!(state.input?.masters instanceof Map)) return null
+  return master_for_keyboard(state, deviceSpec)
+}
+
+export const xkb_device_id = (state, master = null) => master_keyboard_id(state, master)
+
+export const indicator_store = (state, master = null) => {
+  if (!(state.input?.masters instanceof Map)) return state
+  const pair = master === null || master === undefined ? core_master(state) : resolve_master(state, master)
+  if (pair === null || pair === undefined || is_core_master(state, pair)) return state
+  return keyboard_of(state, pair) ?? state.input?.keyboard ?? state
+}
 export const KEYCODE_FIRST = keycode_range().first
 export const KEYCODE_LAST = keycode_range().last
 export const KEYCODE_COUNT = keycode_range().count
@@ -321,7 +337,7 @@ const write_map_header = (w, map) => {
 }
 
 export const install_hooks = (state) => {
-  state.xkbNotifyState = (target, changed, keycode) => emit_state_notify(target, changed, keycode)
+  state.xkbNotifyState = (target, changed, keycode, master) => emit_state_notify(target, changed, keycode, master)
 }
 
 export const emit_to = (state, bit, build) => {
@@ -335,12 +351,12 @@ export const emit_to = (state, bit, build) => {
   }
 }
 
-export const emit_state_notify = (state, changed = XKB_STATE.ModifierState, keycode = 0) => {
+export const emit_state_notify = (state, changed = XKB_STATE.ModifierState, keycode = 0, master = null) => {
   emit_to(state, XKB_EVENT_MASK.StateNotify, (client, firstEvent) => {
-    const current = keyboard_state(state)
+    const current = keyboard_state(state, master)
     const w = writer({ little: client.little, size: 32 })
     w.u8(firstEvent).u8(XKB_EVENT.StateNotify).u16(client.sequence & 0xffff)
-    w.u32(state.time).u8(DEVICE_ID)
+    w.u32(state.time).u8(xkb_device_id(state, master))
     w.u8(current.mods).u8(current.baseMods).u8(current.latchedMods).u8(current.lockedMods)
     w.u8(current.group).i16(current.baseGroup).i16(current.latchedGroup).u8(current.lockedGroup)
     w.u8(current.compatState).u8(current.grabMods).u8(current.compatGrabMods)
@@ -351,13 +367,13 @@ export const emit_state_notify = (state, changed = XKB_STATE.ModifierState, keyc
   })
 }
 
-export const emit_controls_notify = (state, changed) => {
+export const emit_controls_notify = (state, changed, master = null) => {
   emit_to(state, XKB_EVENT_MASK.ControlsNotify, (client, firstEvent) => {
-    const keyboard = state.input.keyboard
+    const keyboard = keyboard_of(state, master) ?? state.input.keyboard
     const enabled = keyboard.repeatEnabled ? ENABLED_CONTROLS : ENABLED_CONTROLS & ~REPEAT_MASK
     const w = writer({ little: client.little, size: 32 })
     w.u8(firstEvent).u8(XKB_EVENT.ControlsNotify).u16(client.sequence & 0xffff)
-    w.u32(state.time).u8(DEVICE_ID).u8(4).u16(0)
+    w.u32(state.time).u8(xkb_device_id(state, master)).u8(4).u16(0)
     w.u32(changed).u32(enabled).u32(changed & enabled)
     w.u8(0).u8(0).u8(0).u8(0).u32(0)
     return w.finish()
@@ -401,16 +417,17 @@ export const emit_map_notify = (state) => {
   })
 }
 
-export const indicator_maps_of = (state) => {
+export const indicator_maps_of = (state, master = null) => {
   const model = model_of_state(state)
-  if (state.xkbIndicatorMaps !== undefined) return state.xkbIndicatorMaps
+  const store = indicator_store(state, master)
+  if (store.xkbIndicatorMaps !== undefined) return store.xkbIndicatorMaps
   return model.indicators ?? []
 }
 
-export const snapshot_for = (state) => {
-  const session = state.xkb?.snapshot !== undefined ? state.xkb : state.builtinSession
+export const snapshot_for = (state, master = null) => {
+  const session = session_of_state(state, master)
   if (session?.snapshot !== undefined) return session.snapshot()
-  const hook = keyboard_state(state)
+  const hook = keyboard_state(state, master)
   return snapshot_of_state({
     baseMods: hook.baseMods, latchedMods: hook.latchedMods, lockedMods: hook.lockedMods,
     baseGroup: hook.baseGroup, latchedGroup: hook.latchedGroup, lockedGroup: hook.lockedGroup,

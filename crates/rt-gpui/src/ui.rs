@@ -13,8 +13,8 @@ use std::time::Duration;
 
 use gpui::prelude::*;
 use gpui::{
-    div, px, size, App, AsyncApp, Context, Entity, IntoElement, Render, SharedString, TitlebarOptions,
-    Window, WindowBounds, WindowHandle, WindowOptions as GpuiWindowOptions,
+    div, px, size, App, AsyncApp, Context, Entity, FocusHandle, IntoElement, Render, SharedString,
+    TitlebarOptions, Window, WindowBounds, WindowHandle, WindowOptions as GpuiWindowOptions,
 };
 
 use crate::app::{push_event, Command, Event};
@@ -52,13 +52,34 @@ struct Root {
     id: u32,
     scene: Scene,
     background: gpui::Rgba,
+    focus: FocusHandle,
 }
 
 impl Render for Root {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let id = self.id;
+        let focus = self.focus.clone();
         div()
             .size_full()
+            .flex()
+            .flex_col()
+            .justify_center()
             .bg(self.background)
+            .track_focus(&focus)
+            .on_key_down(move |event, _, _| {
+                let keystroke = &event.keystroke;
+                let modifiers = keystroke.modifiers;
+                push_event(
+                    id,
+                    Event::key(
+                        keystroke.key.clone(),
+                        modifiers.control,
+                        modifiers.alt,
+                        modifiers.shift,
+                        modifiers.platform,
+                    ),
+                );
+            })
             .child(render_scene(&self.scene, self.id))
     }
 }
@@ -147,10 +168,12 @@ async fn apply_command(
 
 fn begin_open(cx: &mut App, id: u32, options: WindowOptions) -> Opening {
     let background = parse_color(&options.background);
+    let focus = cx.focus_handle();
     let entity = cx.new(|_| Root {
         id,
         scene: Scene::default(),
         background,
+        focus,
     });
     let window_options = build_window_options(&options, cx);
     let root = entity.clone();
@@ -175,9 +198,14 @@ fn build_window_options(options: &WindowOptions, cx: &App) -> GpuiWindowOptions 
 
 fn render_window(cx: &mut App, windows: &HashMap<u32, OpenWindow>, id: u32, scene: Scene) {
     if let Some(window) = windows.get(&id) {
+        let handle = window.handle;
         let _ = window.entity.update(cx, |root, cx| {
             root.scene = scene;
             cx.notify();
+        });
+        let _ = handle.update(cx, |root, window, cx| {
+            let focus = root.focus.clone();
+            window.focus(&focus, cx);
         });
     }
 }

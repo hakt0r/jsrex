@@ -6,12 +6,28 @@ import { generic_event } from 'rt:x11/server/protocol/events.js'
 import { absolute_position } from 'rt:x11/server/windows.js'
 import { fp1616, fp3232, has_event, mask_has, write_mods } from './xinput-wire.js'
 import { classes_of, write_classes } from './xinput-device.js'
+import {
+  attached_source_id, core_master, keyboard_of, master_keyboard_id, master_pointer_id, pointer_of, resolve_master,
+} from '../input/masters.js'
 
 const NEUTRAL_MODS = Object.freeze({ base: 0, latched: 0, locked: 0, effective: 0, group: 0, lockedGroup: 0 })
 
 const input_of = (state) => state.hooks.ext?.input ?? {}
-const pointer_window = (state) => input_of(state).pointer_window?.(state) ?? null
-const keyboard_mods = (state) => input_of(state).keyboard_mods?.(state) ?? NEUTRAL_MODS
+const pointer_window = (state, master = null) => input_of(state).pointer_window?.(state, master) ?? null
+const keyboard_mods = (state, master = null) => input_of(state).keyboard_mods?.(state, master) ?? NEUTRAL_MODS
+
+const pair_of_event = (state, event) => {
+  if (event?.deviceid !== undefined && event?.deviceid !== null) return resolve_master(state, event.deviceid)
+  return core_master(state)
+}
+
+const live_pointer = (state, master = null) => pointer_of(state, master) ?? state.input.pointer
+
+const default_device = (state, master, keyboard) => ({
+  deviceid: keyboard ? master_keyboard_id(state, master) : master_pointer_id(state, master),
+  sourceid: attached_source_id(state, master, keyboard ? 'keyboard' : 'pointer'),
+  master: true,
+})
 
 const describe_event = (event) => {
   if (event.type === 'motion' || event.type === 'scroll') {
@@ -47,18 +63,20 @@ const describe_event = (event) => {
   return null
 }
 
-const event_device = (event) => {
+const event_device = (state, event) => {
   const keyboard = event.type === 'key'
+  const pair = pair_of_event(state, event)
+  const fallback = default_device(state, pair, keyboard)
   return {
-    deviceid: event.deviceid ?? (keyboard ? 3 : 2),
-    sourceid: event.sourceid ?? (keyboard ? 5 : 4),
+    deviceid: event.deviceid ?? fallback.deviceid ?? (keyboard ? 3 : 2),
+    sourceid: event.sourceid ?? fallback.sourceid ?? (keyboard ? 5 : 4),
     master: event.master ?? true,
   }
 }
 
-const focus_window = (state) => {
-  const focus = state.input.keyboard.focus
-  return focus === 1 ? pointer_window(state) : focus === 0 ? null : state.resources.get(focus) ?? null
+const focus_window = (state, master = null) => {
+  const focus = (keyboard_of(state, master) ?? state.input.keyboard).focus
+  return focus === 1 ? pointer_window(state, master) : focus === 0 ? null : state.resources.get(focus) ?? null
 }
 
 const chain_of = (state, window) => {
@@ -95,7 +113,8 @@ const valuator_words = (valuators) =>
   valuators.length === 0 ? 0 : Math.floor(Math.max(...valuators.map((item) => item.number)) / 32) + 1
 
 const device_event_body = (state, event, window, mods) => (w) => {
-  const pointer = state.input.pointer
+  const pair = pair_of_event(state, event)
+  const pointer = live_pointer(state, pair)
   const x = event.x ?? pointer.x
   const y = event.y ?? pointer.y
   const origin = absolute_position(state, window)
@@ -103,7 +122,7 @@ const device_event_body = (state, event, window, mods) => (w) => {
   const winY = y - origin.y
   const motion = event.type === 'motion' || event.type === 'scroll'
   const buttons = event.type === 'key' ? 0 : 1
-  const device = event_device(event)
+  const device = event_device(state, event)
   w.patch_u16(10, device.deviceid)
   w.patch_u32(12, event.time ?? state.time)
   w.patch_u32(16, event_detail(event))
@@ -128,7 +147,9 @@ const device_event_body = (state, event, window, mods) => (w) => {
 
 const raw_event_body = (state, event) => (w) => {
   const motion = event.type === 'motion' || event.type === 'scroll'
-  const device = event_device(event)
+  const device = event_device(state, event)
+  const pair = pair_of_event(state, event)
+  const pointer = live_pointer(state, pair)
   w.patch_u16(10, device.deviceid)
   w.patch_u32(12, event.time ?? state.time)
   w.patch_u32(16, event.type === 'key' ? event.keycode : event.button ?? 0)
@@ -140,7 +161,7 @@ const raw_event_body = (state, event) => (w) => {
   const dx = event.dx ?? 0
   const dy = event.dy ?? 0
   const source = event.type === 'scroll' ? event : { type: 'motion', valuators: [{ number: 0, value: dx }, { number: 1, value: dy }] }
-  const valuators = resolve_valuators(source, event.x ?? state.input.pointer.x, event.y ?? state.input.pointer.y)
+  const valuators = resolve_valuators(source, event.x ?? pointer.x, event.y ?? pointer.y)
   const values = new Map(valuators.map((item) => [item.number, item.value]))
   const words = valuator_words(valuators)
   w.patch_u16(22, words)
@@ -149,22 +170,24 @@ const raw_event_body = (state, event) => (w) => {
   for (const item of sorted) fp3232(w, values.get(item.number) ?? 0)
 }
 
-const active_grab = (state, field) => {
-  const grab = state.input.grabs?.[field] ?? null
+const active_grab = (state, field, master = null) => {
+  const pair = resolve_master(state, master)
+  const grab = pair?.grabs?.[field] ?? state.input.grabs?.[field] ?? null
   if (grab === null || grab.client.closed === true) return null
   const window = state.resources.get(grab.window) ?? null
   return window?.type === 'window' ? { grab, window } : null
 }
 
 const grab_target = (state, event, focus) => {
-  const held = active_grab(state, event.type === 'key' ? 'keyboard' : 'pointer')
+  const pair = pair_of_event(state, event)
+  const held = active_grab(state, event.type === 'key' ? 'keyboard' : 'pointer', pair)
   if (held === null) return null
   if (held.grab.ownerEvents === true && focus !== null && focus.owner === held.grab.client.id) return null
   return held.window
 }
 
-const enter_style_body = (state, window, mods, fields) => (w) => {
-  const pointer = state.input.pointer
+const enter_style_body = (state, window, mods, fields, master = null) => (w) => {
+  const pointer = live_pointer(state, master)
   const origin = absolute_position(state, window)
   const rootX = fields.rootX ?? pointer.x
   const rootY = fields.rootY ?? pointer.y
@@ -184,8 +207,8 @@ const enter_style_body = (state, window, mods, fields) => (w) => {
   w.u32(pointer.buttons)
 }
 
-const focus_body = (state, window, mods, { detail, mode, focused }) =>
-  enter_style_body(state, window, mods, { deviceid: 3, sourceid: 5, mode, detail, focus: focused ? 1 : 0 })
+const focus_body = (state, window, mods, { detail, mode, focused, deviceid, sourceid }, master = null) =>
+  enter_style_body(state, window, mods, { deviceid, sourceid, mode, detail, focus: focused ? 1 : 0 }, master)
 
 const xi_selected = (state, client, window, bit, device) => {
   const masks = state.xiSelections?.get(`${client.id}:${window.id}`)
@@ -208,25 +231,28 @@ const hierarchy_selected = (state, client, bit, contexts) => {
   return false
 }
 
-export const deliver_xi_focus = (state, window, focused, detail, mode) => {
+export const deliver_xi_focus = (state, window, focused, detail, mode, master = null) => {
   const entry = state.byName?.get('XInputExtension')
   if (entry === undefined) return
   const bit = focused ? XINPUT_EVENT.FocusIn : XINPUT_EVENT.FocusOut
   const eventType = bit
-  const mods = keyboard_mods(state)
-  const device = { deviceid: 3, sourceid: 5, master: true }
+  const pair = master === null || master === undefined ? core_master(state) : resolve_master(state, master)
+  const mods = keyboard_mods(state, pair)
+  const device = default_device(state, pair, true)
   for (const client of state.clients) {
     if (client.closed || !xi_selected(state, client, window, bit, device)) continue
+    const body = focus_body(state, window, mods, {
+      detail, mode, focused, deviceid: device.deviceid, sourceid: device.sourceid,
+    }, pair)
     client.out.push(generic_event(client.sequence & 0xffff,
-      { extension: entry.major, eventType, body: focus_body(state, window, mods, { detail, mode, focused }) }, client.little))
+      { extension: entry.major, eventType, body }, client.little))
   }
 }
 
-const dispatch_xi = (state, target, bit, eventType, format, device) => {
+const dispatch_xi = (state, target, bit, eventType, format, device, mods) => {
   const entry = state.byName?.get('XInputExtension')
   if (entry === undefined) return
   const chain = chain_of(state, target)
-  const mods = keyboard_mods(state)
   for (const client of state.clients) {
     if (client.closed) continue
     for (const window of chain) {
@@ -238,18 +264,19 @@ const dispatch_xi = (state, target, bit, eventType, format, device) => {
   }
 }
 
-export const deliver_xi_crossings = (state, plan, { time = state.time } = {}) => {
+export const deliver_xi_crossings = (state, plan, { time = state.time, master = null } = {}) => {
   const entry = state.byName?.get('XInputExtension')
   if (entry === undefined) return
-  const mods = keyboard_mods(state)
-  const device = { deviceid: 2, sourceid: 4, master: true }
+  const pair = resolve_master(state, master) ?? core_master(state)
+  const mods = keyboard_mods(state, pair)
+  const device = default_device(state, pair, false)
   for (const crossing of plan) {
     const enter = crossing.type === EVENT.EnterNotify
     const bit = enter ? XINPUT_EVENT.Enter : XINPUT_EVENT.Leave
     const eventType = bit
     const body = enter_style_body(state, crossing.window, mods, {
-      deviceid: 2,
-      sourceid: 4,
+      deviceid: device.deviceid,
+      sourceid: device.sourceid,
       mode: crossing.mode,
       detail: crossing.detail,
       focus: crossing.focus,
@@ -259,7 +286,7 @@ export const deliver_xi_crossings = (state, plan, { time = state.time } = {}) =>
       eventX: crossing.eventX,
       eventY: crossing.eventY,
       time,
-    })
+    }, pair)
     for (const client of state.clients) {
       if (client.closed || !xi_selected(state, client, crossing.window, bit, device)) continue
       client.out.push(generic_event(client.sequence & 0xffff, { extension: entry.major, eventType, body }, client.little))
@@ -272,10 +299,12 @@ export const deliver_xi2 = (state, event) => {
   const selections = state.xiSelections
   const kind = describe_event(event)
   if (entry === undefined || selections === undefined || kind === null) return
-  const focus = event.type === 'key' ? focus_window(state) : pointer_window(state)
+  const pair = pair_of_event(state, event)
+  const focus = event.type === 'key' ? focus_window(state, pair) : pointer_window(state, pair)
   const target = grab_target(state, event, focus) ?? focus
-  const device = event_device(event)
-  dispatch_xi(state, target, kind.bit, kind.type, (window, mods) => device_event_body(state, event, window, mods), device)
+  const device = event_device(state, event)
+  const mods = keyboard_mods(state, pair)
+  dispatch_xi(state, target, kind.bit, kind.type, (window, _mods) => device_event_body(state, event, window, mods), device, mods)
   for (const client of state.clients) {
     if (client.closed) continue
     if (raw_selected(state, client, kind.raw, device)) {
@@ -298,11 +327,51 @@ export const deliver_xi_grab = (state, grab, event) => {
   if (Array.isArray(grab.xiMask) && grab.xiMask.length > 0 && !mask_has(grab.xiMask, bit)) return
   const window = state.resources.get(grab.window) ?? null
   if (window?.type !== 'window') return
-  const mods = keyboard_mods(state)
-  const device = event_device(event)
+  const device = event_device(state, event)
+  const pair = pair_of_event(state, { ...event, deviceid: device.deviceid })
+  const mods = keyboard_mods(state, pair)
   const body = device_event_body(state, { ...event, deviceid: device.deviceid, sourceid: device.sourceid }, window, mods)
   grab.client.out.push(generic_event(grab.client.sequence & 0xffff,
     { extension: entry.major, eventType: bit, body }, grab.client.little))
+}
+
+const xi_selected_id = (state, client, id, bit, device) => {
+  const masks = state.xiSelections?.get(`${client.id}:${id}`)
+  return masks !== undefined && has_event(masks, bit, device)
+}
+
+export const deliver_xi_barrier = (state, master, fields) => {
+  const entry = state.byName?.get('XInputExtension')
+  if (entry === undefined) return
+  const pair = resolve_master(state, master) ?? core_master(state)
+  const hit = fields.type === 'hit'
+  const bit = hit ? XINPUT_EVENT.BarrierHit : XINPUT_EVENT.BarrierLeave
+  const device = {
+    deviceid: fields.deviceid ?? master_pointer_id(state, pair),
+    sourceid: fields.sourceid ?? attached_source_id(state, pair, 'pointer'),
+    master: true,
+  }
+  const body = (w) => {
+    w.patch_u16(10, device.deviceid)
+    w.patch_u32(12, fields.time ?? state.time)
+    w.patch_u32(16, fields.eventid ?? 0)
+    w.patch_u32(20, fields.root ?? state.screen.root)
+    w.patch_u32(24, fields.window ?? state.screen.root)
+    w.patch_u32(28, fields.barrier ?? 0)
+    w.u32(0).u32(fields.flags ?? 0).u16(device.sourceid).i16(0)
+    fp1616(w, fields.rootX ?? 0)
+    fp1616(w, fields.rootY ?? 0)
+    fp3232(w, fields.dx ?? 0)
+    fp3232(w, fields.dy ?? 0)
+  }
+  for (const client of state.clients) {
+    if (client.closed) continue
+    const selected = xi_selected_id(state, client, fields.window ?? state.screen.root, bit, device) ||
+      xi_selected_id(state, client, fields.root ?? state.screen.root, bit, device)
+    if (!selected) continue
+    client.out.push(generic_event(client.sequence & 0xffff,
+      { extension: entry.major, eventType: bit, body }, client.little))
+  }
 }
 
 const info_fields = (info) => ({

@@ -2,6 +2,7 @@ import { XKB_STATE } from 'rt:x11/server/protocol/xkb.js'
 import { MODIFIER_NAMES } from 'rt:x11/server/keymap.js'
 import { NO_ACTION, builtin_model, clone_model, decode_action } from './xkb-model.js'
 import { create_composer } from './xkb-compose.js'
+import { core_master, is_core_master, keyboard_of, resolve_master } from '../input/masters.js'
 
 const wrap_group = (value, count) => {
   const total = Math.max(1, Math.min(4, count || 1))
@@ -187,11 +188,25 @@ const seed_session = (session, keyboard) => {
   session.state.latchedMods = (keyboard.latchedMods ?? 0) & 0xff
   session.state.lockedMods = (keyboard.lockedMods ?? 0) & 0xff
   session.state.lockedGroup = (keyboard.lockedGroup ?? 0) & 0xff
-  session.state.baseGroup = (keyboard.group ?? 0) & 0xff
+  session.state.baseGroup = (keyboard.baseGroup ?? keyboard.group ?? 0) & 0xff
+  session.state.latchedGroup = (keyboard.latchedGroup ?? 0) & 0xff
   return session
 }
 
-export const ensure_session = (state) => {
+const master_keyboard = (state, master) => {
+  const resolved = master === null || master === undefined ? core_master(state) : resolve_master(state, master)
+  return { resolved, keyboard: keyboard_of(state, resolved) ?? state.input?.keyboard }
+}
+
+export const ensure_session = (state, master = null) => {
+  const { resolved, keyboard } = master_keyboard(state, master)
+  if (resolved !== null && resolved !== undefined && !is_core_master(state, resolved)) {
+    const model = model_of_state(state)
+    if (keyboard?.xkb?.update_key === undefined || keyboard.xkb.model !== model) {
+      if (keyboard !== null && keyboard !== undefined) keyboard.xkb = seed_session(create_session(model), keyboard)
+    }
+    if (keyboard?.xkb?.update_key !== undefined) return keyboard.xkb
+  }
   if (state.xkb?.update_key !== undefined) return state.xkb
   if (state.builtinSession === undefined || state.builtinSession.model !== model_of_state(state)) {
     state.builtinSession = seed_session(create_session(model_of_state(state)), state.input?.keyboard)
@@ -206,12 +221,16 @@ export const model_of_state = (state) => {
   return state.builtinModel
 }
 
-export const session_of_state = (state) =>
-  state.xkb?.update_key !== undefined ? state.xkb : (state.builtinSession ?? null)
+export const session_of_state = (state, master = null) => {
+  const { resolved, keyboard } = master_keyboard(state, master)
+  if (resolved !== null && resolved !== undefined && !is_core_master(state, resolved)) {
+    return keyboard?.xkb?.update_key !== undefined ? keyboard.xkb : null
+  }
+  return state.xkb?.update_key !== undefined ? state.xkb : (state.builtinSession ?? null)
+}
 
-export const sync_keyboard_record = (state, snapshot) => {
-  const keyboard = state.input?.keyboard
-  if (keyboard === undefined) return snapshot
+export const write_keyboard_snapshot = (keyboard, snapshot) => {
+  if (keyboard === undefined || keyboard === null) return snapshot
   keyboard.shift = (snapshot.baseMods & 0x01) !== 0
   keyboard.lock = (snapshot.lockedMods & 0x02) !== 0
   keyboard.control = (snapshot.baseMods & 0x04) !== 0
@@ -224,18 +243,28 @@ export const sync_keyboard_record = (state, snapshot) => {
   keyboard.lockedMods = snapshot.lockedMods & 0xff
   keyboard.group = snapshot.group & 0xff
   keyboard.lockedGroup = snapshot.lockedGroup & 0xff
+  keyboard.baseGroup = snapshot.baseGroup ?? 0
+  keyboard.latchedGroup = snapshot.latchedGroup ?? 0
   keyboard.leds = leds_of_snapshot(snapshot)
   return snapshot
 }
 
-export const latch_lock_state = (state, fields) => {
-  const session = ensure_session(state)
+export const sync_keyboard_record = (state, snapshot) => {
+  const keyboard = state.input?.keyboard
+  if (keyboard === undefined) return snapshot
+  return write_keyboard_snapshot(keyboard, snapshot)
+}
+
+export const latch_lock_state = (state, fields, master = null) => {
+  const session = ensure_session(state, master)
+  const { resolved, keyboard: target } = master_keyboard(state, master)
   if (session.latch_lock !== undefined) {
     const result = session.latch_lock(fields)
-    sync_keyboard_record(state, result.after)
+    if (resolved === null || resolved === undefined || is_core_master(state, resolved)) sync_keyboard_record(state, result.after)
+    else write_keyboard_snapshot(target, result.after)
     return changed_between(result.before, result.after)
   }
-  const keyboard = state.input.keyboard
+  const keyboard = target ?? state.input.keyboard
   const lockedMask = fields.affectModLocks ?? 0
   const latchedMask = fields.affectModLatches ?? 0
   keyboard.lockedMods = ((keyboard.lockedMods & ~lockedMask) | ((fields.modLocks ?? 0) & lockedMask)) & 0xff

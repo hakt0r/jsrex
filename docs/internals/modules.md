@@ -1,9 +1,9 @@
 # Native modules — `rt:` capabilities as artifacts
 
 Status: **implemented** for the ABI (v2), the manifest and the loader
-(`crates/rt-plugin`). Thirteen capabilities ship as modules: `rt:demo` (the
+(`crates/rt-plugin`). Fourteen capabilities ship as modules: `rt:demo` (the
 reference fixture), `rt:systemd`, `rt:secrets`, `rt:ffi`, `rt:desktop`, `rt:ui`,
-`rt:dev`, `rt:gpu`, `rt:audio`, `rt:web`, `rt:tokenize`, `rt:auth` and
+`rt:gfx`, `rt:dev`, `rt:gpu`, `rt:audio`, `rt:web`, `rt:tokenize`, `rt:auth` and
 `rt:fcgi`. The per-crate plan for the rest is
 [module-split.md](./module-split.md). `rt-http` is already split into
 `rt-http-common` / `rt-http-client` / `rt-http-server` (and `rt-net` the same
@@ -23,6 +23,7 @@ crate boundary and the separate-`.so` target exist. Module packaging is
 | `rt:ui` | `rt-ui` | 2 | none (SSR is pure Rust) | shipped |
 | `rt:ui/webview` | `rt-ui-webview` | 7 | GTK thread + channel | shipped (desktop) |
 | `rt:gpui` | `rt-gpui` | 7 | per-process UI thread | shipped (desktop) |
+| `rt:gfx` | `rt-gfx` | 10 | per-window thread + GPU | shipped (desktop) |
 | `rt:dev` | `rt-dev` | 2 | none | shipped |
 | `rt:gpu` | `rt-gpu` | 37 | thread-local device | shipped |
 | `rt:audio` | `rt-audio` | 26 | thread-local graph | shipped |

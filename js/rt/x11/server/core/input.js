@@ -5,6 +5,9 @@ import { focus_event } from '../protocol/events.js'
 import { deliver_masked } from '../events.js'
 import { deliver_xi_focus } from '../ext/xinput-events.js'
 import { absolute_position, child_at, is_viewable, root_of } from '../windows.js'
+import {
+  client_pointer_master, is_core_master, keyboard_of, masters_of, pointer_of, resolve_master,
+} from '../input/masters.js'
 
 const REVERT = Object.freeze({ None: 0, PointerRoot: 1, Parent: 2 })
 
@@ -16,14 +19,15 @@ const query_pointer = (ctx) => {
   const window = ctx.res(id, 'window')
   if (window === null) return ctx.error(ERROR.Window, id)
   const root = root_of(state, window)
-  const pointer = state.input.pointer
+  const master = client_pointer_master(state, ctx.client)
+  const pointer = pointer_of(state, master) ?? state.input.pointer
   const origin = absolute_position(state, window)
   const winX = pointer.x - origin.x
   const winY = pointer.y - origin.y
   return ctx.reply(1, (w) => {
     w.u32(root?.id ?? 0).u32(child_at(state, window, winX, winY))
     w.i16(pointer.x).i16(pointer.y).i16(winX).i16(winY)
-    w.u16(input(state).state_mask(state)).pad(2)
+    w.u16(input(state).state_mask(state, master)).pad(2)
   })
 }
 
@@ -62,8 +66,8 @@ const translate_coordinates = (ctx) => {
   })
 }
 
-const logical_pointer = (state) => {
-  const pointer = state.input.pointer
+const logical_pointer = (state, master = null) => {
+  const pointer = pointer_of(state, master) ?? state.input.pointer
   return state.view?.active === true ? state.view.toLogical(pointer.x, pointer.y) : { x: pointer.x, y: pointer.y }
 }
 
@@ -76,8 +80,8 @@ const source_contains = (state, window, point, src) => {
   return point.x >= left && point.x < left + width && point.y >= top && point.y < top + height
 }
 
-export const resolve_warp = (state, { src, dst, src_x, src_y, src_width, src_height, dst_x, dst_y }) => {
-  const point = logical_pointer(state)
+export const resolve_warp = (state, { src, dst, src_x, src_y, src_width, src_height, dst_x, dst_y }, master = null) => {
+  const point = logical_pointer(state, master)
   const source = { x: src_x, y: src_y, width: src_width, height: src_height }
   if (src !== null && !source_contains(state, src, point, source)) return null
   const base = dst === null ? point : absolute_position(state, dst)
@@ -99,10 +103,11 @@ const warp_pointer = (ctx) => {
   if (srcId !== 0 && src === null) return ctx.error(ERROR.Window, srcId)
   const dst = dstId === 0 ? null : ctx.res(dstId, 'window')
   if (dstId !== 0 && dst === null) return ctx.error(ERROR.Window, dstId)
+  const master = client_pointer_master(state, ctx.client)
   const target = resolve_warp(state, {
     src, dst, src_x: srcX, src_y: srcY, src_width: srcWidth, src_height: srcHeight, dst_x: dstX, dst_y: dstY,
-  })
-  if (target !== null) input(state).warp(state, target.x, target.y)
+  }, master)
+  if (target !== null) input(state).warp(state, target.x, target.y, master)
   return null
 }
 
@@ -203,27 +208,30 @@ const focus_plan = (state, from, to) => {
   return window_change(state, sourceWindow, targetWindow)
 }
 
-const deliver_plan = (state, plan, mode) => {
+const deliver_plan = (state, plan, mode, master = null) => {
   for (const { window, type, detail } of plan) {
-    deliver_masked(state, window, EVENT_MASK.FocusChange, (client, seq) =>
-      focus_event(type, seq, { detail, event: window.id, mode }, client.little))
-    deliver_xi_focus(state, window, type === EVENT.FocusIn, detail, mode)
+    if (is_core_master(state, master)) {
+      deliver_masked(state, window, EVENT_MASK.FocusChange, (client, seq) =>
+        focus_event(type, seq, { detail, event: window.id, mode }, client.little))
+    }
+    deliver_xi_focus(state, window, type === EVENT.FocusIn, detail, mode, master)
   }
 }
 
-export const notify_focus = (state, from, to, mode = NOTIFY_MODE.Normal) =>
-  deliver_plan(state, focus_plan(state, from, to), mode)
+export const notify_focus = (state, from, to, mode = NOTIFY_MODE.Normal, master = null) =>
+  deliver_plan(state, focus_plan(state, from, to), mode, master)
 
-export const notify_focus_in = (state, id, mode = NOTIFY_MODE.Normal) => {
+export const notify_focus_in = (state, id, mode = NOTIFY_MODE.Normal, master = null) => {
   const window = focus_record(state, id)
-  if (window !== null) deliver_plan(state, [{ window, type: EVENT.FocusIn, detail: NOTIFY_DETAIL.Nonlinear }], mode)
+  if (window !== null) deliver_plan(state, [{ window, type: EVENT.FocusIn, detail: NOTIFY_DETAIL.Nonlinear }], mode, master)
 }
 
-export const apply_focus = (state, focus, revertTo) => {
-  const previous = state.input.keyboard.focus
-  state.input.keyboard.revertTo = revertTo
-  input(state).set_focus(state, focus, revertTo)
-  notify_focus(state, previous, focus)
+export const apply_focus = (state, focus, revertTo, master = null) => {
+  const keyboard = keyboard_of(state, master) ?? state.input.keyboard
+  const previous = keyboard.focus
+  keyboard.revertTo = revertTo
+  input(state).set_focus(state, focus, revertTo, master)
+  notify_focus(state, previous, focus, NOTIFY_MODE.Normal, master)
   return null
 }
 
@@ -240,18 +248,26 @@ const revert_target = (state, window, revertTo) => {
   return viewable_ancestor(state, window)?.id ?? FOCUS.None
 }
 
-export const release_focus = (state, window, { force = false } = {}) => {
-  const focus = state.input.keyboard.focus
+const release_focus_of = (state, window, force, master) => {
+  const keyboard = keyboard_of(state, master) ?? state.input.keyboard
+  const focus = keyboard.focus
   const focused = focus_record(state, focus)
   if (focused === null) return
   if (focused !== window && !is_ancestor(state, window, focused)) return
   if (!force && is_viewable(state, focused)) return
-  const revertTo = state.input.keyboard.revertTo ?? REVERT.None
+  const revertTo = keyboard.revertTo ?? REVERT.None
   const target = revert_target(state, focused, revertTo)
   const next = revertTo === REVERT.Parent ? REVERT.None : revertTo
-  state.input.keyboard.revertTo = next
-  input(state).set_focus(state, target, next)
-  notify_focus(state, focus, target)
+  keyboard.revertTo = next
+  input(state).set_focus(state, target, next, master)
+  notify_focus(state, focus, target, NOTIFY_MODE.Normal, master)
+}
+
+export const release_focus = (state, window, { force = false } = {}, master = null) => {
+  if (master !== null) return release_focus_of(state, window, force, resolve_master(state, master))
+  const masters = masters_of(state)
+  if (masters === null || masters.size === 0) return release_focus_of(state, window, force, null)
+  for (const pair of masters.values()) release_focus_of(state, window, force, pair)
 }
 
 const set_input_focus = (ctx) => {
@@ -268,13 +284,14 @@ const set_input_focus = (ctx) => {
 }
 
 const get_input_focus = (ctx) => {
-  const keyboard = ctx.state.input.keyboard
+  const keyboard = keyboard_of(ctx.state) ?? ctx.state.input.keyboard
   return ctx.reply(keyboard.revertTo, (w) => w.u32(keyboard.focus))
 }
 
 const query_keymap = (ctx) => {
   const bits = new Uint8Array(32)
-  for (const code of ctx.state.input.keysDown ?? []) {
+  const keyboard = keyboard_of(ctx.state) ?? ctx.state.input.keyboard
+  for (const code of keyboard.keysDown ?? ctx.state.input.keysDown ?? []) {
     if (code < 0 || code > 255) continue
     bits[code >> 3] |= 1 << (code & 7)
   }

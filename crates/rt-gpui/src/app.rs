@@ -33,13 +33,32 @@ pub enum Command {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Event {
     Click { id: u32 },
+    Key {
+        key: String,
+        ctrl: bool,
+        alt: bool,
+        shift: bool,
+        meta: bool,
+    },
     Closed,
 }
 
 impl Event {
+    pub fn key(key: String, ctrl: bool, alt: bool, shift: bool, meta: bool) -> Self {
+        Event::Key { key, ctrl, alt, shift, meta }
+    }
+
     pub fn to_value(&self) -> serde_json::Value {
         match self {
             Event::Click { id } => serde_json::json!({ "type": "click", "id": id }),
+            Event::Key { key, ctrl, alt, shift, meta } => serde_json::json!({
+                "type": "key",
+                "key": key,
+                "ctrl": ctrl,
+                "alt": alt,
+                "shift": shift,
+                "meta": meta,
+            }),
             Event::Closed => serde_json::json!({ "type": "closed" }),
         }
     }
@@ -211,6 +230,21 @@ mod tests {
         assert_eq!(
             Event::Closed.to_value(),
             serde_json::json!({ "type": "closed" })
+        );
+    }
+
+    #[test]
+    fn key_values_match_the_wire_shape() {
+        assert_eq!(
+            Event::key("enter".into(), false, false, false, false).to_value(),
+            serde_json::json!({
+                "type": "key",
+                "key": "enter",
+                "ctrl": false,
+                "alt": false,
+                "shift": false,
+                "meta": false,
+            })
         );
     }
 

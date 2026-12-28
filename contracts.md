@@ -30,6 +30,7 @@ Crates live under `crates/`:
 | `rt-fcgi` | — | FastCGI client over a Unix socket, `op_fcgi_*` |
 | `rt-ui` | J | Preact/htm/SSR, WebKitGTK webview, packaging, `op_ui_*` |
 | `rt-gpu` | L | compute-only WebGPU over `wgpu`, `op_gpu_*` (desktop profile) |
+| `rt-gfx` | — | native window/3D over wgpu, `op_gfx_*` |
 | `rt-audio` | M | Web Audio DSP + PipeWire/Pulse output via `cpal`, `op_audio_*` (desktop profile) |
 | `rt-stun` | N | STUN (RFC 5389) and UDP TURN (RFC 5766), `op_stun_*`/`op_turn_*` (headless) |
 | `rt-cli` | — | the `jsrex` binary: command registry, `help`/`complete`, deploy/cloud/node/token commands |
@@ -97,6 +98,7 @@ mandatory and frozen:
   compare-and-swap `op_cell_replace_snapshot`, plus the SQL surface
   `op_cell_sql_batch`, `op_cell_sql_query`, `op_cell_sql_migrate` (`rt-cells`).
 - **`op_gpu_*`** — compute-only WebGPU (`rt-gpu`, desktop).
+- **`op_gfx_*`** — native window, 3D renderer and input (`rt-gfx`).
 - **`op_audio_*`** — Web Audio graph and output (`rt-audio`, desktop).
 - **`op_stun_*`** / **`op_turn_*`** — STUN and UDP TURN (`rt-stun`, headless).
 - **`op_core_*`** — engine and loop (`rt-core`), including

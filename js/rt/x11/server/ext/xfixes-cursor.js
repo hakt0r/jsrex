@@ -2,6 +2,7 @@
 
 import { ERROR } from '../protocol/opcodes.js'
 import { refresh_cursor } from '../core/cursor.js'
+import { masters_of } from '../input/masters.js'
 
 const argb_pixel = (pixels, offset) => {
   const b = pixels[offset] ?? 0
@@ -127,10 +128,26 @@ const copy_record = (target, source) => {
   return target
 }
 
+const refresh_selected = (state, id) => {
+  const masters = masters_of(state)
+  if (!(masters instanceof Map) || masters.size === 0) {
+    if (state.pointerCursor === id || state.cursor?.sourceId === id) refresh_cursor(state, id)
+    return
+  }
+  const core_id = state.input?.core?.pointer ?? 2
+  for (const pair of masters.values()) {
+    const selected = pair.pointerId === core_id
+      ? state.pointerCursor === id || state.cursor?.sourceId === id || pair.cursor.resourceId === id
+      : pair.cursor.resourceId === id || pair.cursor.image?.sourceId === id
+    if (selected) refresh_cursor(state, id, pair)
+  }
+}
+
 const replace_cursor = (state, source, target) => {
   copy_record(target, source)
+  target.version = (target.version ?? 0) + 1
   set_name_of(state, target.id, name_of(state, source.id))
-  if (state.pointerCursor === target.id || state.cursor?.sourceId === target.id) refresh_cursor(state, target.id)
+  refresh_selected(state, target.id)
   return null
 }
 

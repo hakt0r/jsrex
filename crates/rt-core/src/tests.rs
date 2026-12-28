@@ -121,6 +121,7 @@ fn rt_scheme_resolves() {
         Some("js/rt/ui/webview_window.js")
     );
     assert_eq!(module_path("rt:gpui"), Some("js/rt/gpui.js"));
+    assert_eq!(module_path("rt:gfx"), Some("js/rt/gfx.js"));
     assert_eq!(module_path("rt:dev"), Some("js/rt/dev.js"));
     assert_eq!(module_path("rt:service"), Some("js/rt/service.js"));
     assert_eq!(module_path("rt:acme"), Some("js/rt/acme.js"));

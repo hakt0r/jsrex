@@ -1,4 +1,4 @@
-// DRI3 1.4 — the render node handle, dma-buf pixmaps and their fences.
+// DRI3 1.3 — the render node handle, dma-buf pixmaps and their fences.
 
 import { DRI3 } from 'rt:x11/server/protocol/dri3.js'
 import { ERROR } from 'rt:x11/server/protocol/opcodes.js'
@@ -14,7 +14,7 @@ import {
 } from './sync-fence.js'
 
 const SERVER_MAJOR = 1
-const SERVER_MINOR = 4
+const SERVER_MINOR = 3
 const PROT_READ = 1
 const MAP_SHARED = 1
 const O_RDONLY = 0
@@ -65,12 +65,34 @@ const query_version = (ctx, r) => {
   return ctx.reply(0, (w) => { w.u32(SERVER_MAJOR); w.u32(minor) })
 }
 
+const card_render_node = (card) => {
+  const match = /^\/dev\/dri\/card(\d+)$/.exec(String(card ?? ''))
+  return match === null ? null : `/dev/dri/renderD${128 + Number(match[1])}`
+}
+
+const primary_card = (state) => {
+  const backend = state.backend, heads = Array.isArray(backend?.heads) ? backend.heads : []
+  const head = heads.find((entry) => entry.primary === true) ?? heads[0]
+  if (typeof head?.cardPath === 'string') return head.cardPath
+  const card = state.config?.card
+  if (typeof card === 'string' && card !== '') return card
+  const cards = state.config?.cards
+  if (Array.isArray(cards) && typeof cards[0] === 'string') return cards[0]
+  return Number.isInteger(backend?.primaryCardIndex) ? `/dev/dri/card${backend.primaryCardIndex}` : null
+}
+
+const render_node_paths = (state) => {
+  const configured = typeof state.config?.renderNode === 'string' && state.config.renderNode !== ''
+    ? state.config.renderNode
+    : null
+  const derived = card_render_node(primary_card(state))
+  return [...new Set([configured, derived, ...RENDER_NODES].filter((path) => path !== null))]
+}
+
 const open_render_node = async (state) => {
   const shim = await shim_or_null(state)
   if (shim === null) return -1
-  const preferred = state.config?.renderNode
-  const paths = preferred === undefined ? RENDER_NODES : [preferred, ...RENDER_NODES]
-  for (const path of paths) {
+  for (const path of render_node_paths(state)) {
     const fd = await shim.open_card(path).catch(the_minus_one)
     if (fd >= 0) return fd
   }
@@ -242,7 +264,7 @@ const pixmap_from_buffers = (ctx, r) => {
   const modifier = BigInt(r.u32()) | (BigInt(r.u32()) << 32n)
   const stride = strides[0] ?? 0
   const fds = claim_fds(ctx, Math.max(count, 1))
-  if (count !== 1) {
+  if (count !== 1 || needs_aux_planes(modifier)) {
     close_fds(ctx.state, fds)
     return ctx.error(ERROR.Value, count)
   }
@@ -295,8 +317,6 @@ const buffers_from_pixmap = (ctx, r) => {
       w.u16(pixmap.width).u16(pixmap.height).pad(4)
       w.u32(Number(modifier & 0xffffffffn)).u32(Number((modifier >> 32n) & 0xffffffffn))
       w.u8(pixmap.depth ?? 24).u8(pixmap.bpp ?? 32).pad(6)
-      w.u32(pixmap.stride > 0 ? pixmap.stride : pixmap.width * 4)
-      w.u32(pixmap.offsets?.[0] ?? 0)
     })
   })
   return null
@@ -363,13 +383,22 @@ const fd_from_fence = (ctx, r) => {
   return null
 }
 
-// An AMD DCC modifier makes Mesa allocate colour plus two DCC metadata planes
-// and send all of them to PixmapFromBuffers. A pixmap carries one fd, so only
-// modifiers without auxiliary planes can be advertised.
+// A single-fd pixmap cannot carry the extra buffers or metadata of a compressed
+// modifier: AMD DCC and Intel CCS layouts must not be advertised.
+const INTEL_VENDOR = 0x01n
 const AMD_VENDOR = 0x02n
 const AMD_DCC_SHIFT = 13n
-const needs_aux_planes = (modifier) =>
-  (modifier >> 56n) === AMD_VENDOR && ((modifier >> AMD_DCC_SHIFT) & 1n) === 1n
+const INTEL_FORMAT_MOD_MASK = 0x00ffffffffffffffn
+const INVALID_MODIFIER = 0xffffffffffffffffn
+const INTEL_CCS_MODIFIERS = new Set([
+  4n, 5n, 6n, 7n, 8n, 10n, 11n, 12n, 13n, 14n, 15n, 16n, 17n,
+])
+const needs_aux_planes = (modifier) => {
+  if (modifier === INVALID_MODIFIER) return true
+  const vendor = (modifier >> 56n) & 0xffn
+  if (vendor === INTEL_VENDOR) return INTEL_CCS_MODIFIERS.has(modifier & INTEL_FORMAT_MOD_MASK)
+  return vendor === AMD_VENDOR && ((modifier >> AMD_DCC_SHIFT) & 1n) === 1n
+}
 
 const importable = (modifiers) => {
   const unique = [...new Set(modifiers.map((modifier) => BigInt(modifier)))]

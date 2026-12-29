@@ -5,7 +5,7 @@ export const BPP = 4
 export const XYBITMAP = 1
 
 export const bitmap_line = (width) => Math.ceil(width / 32) * 4
-const bit_set = (row, x) => (row[x >> 3] & (0x80 >> (x & 7))) !== 0
+const bit_set = (row, x) => (row[x >> 3] & (1 << (x & 7))) !== 0
 
 export const shade_bits = (record, source, request) => {
   const bits = bitmap_of(record)
@@ -40,7 +40,7 @@ const pack_bits = (pixels, width, height, planeMask) => {
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const value = view.getUint32((y * width + x) * BPP, true)
-      if ((value & planeMask) !== 0) out[y * stride + (x >> 3)] |= 0x80 >> (x & 7)
+      if ((value & planeMask) !== 0) out[y * stride + (x >> 3)] |= 1 << (x & 7)
     }
   }
   return out

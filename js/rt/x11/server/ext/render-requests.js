@@ -124,7 +124,7 @@ export const fill_rectangles = (ctx, r) => {
   while (r.remaining >= 8) {
     const box = rect(r.i16(), r.i16(), r.u16(), r.u16())
     if (clip === null || blend === 'dst') continue
-    fill(ctx.state, target, box, pixel, blend, clip)
+    fill(ctx.state, target, box, pixel, blend, clip, { packed: true })
     mark(ctx.state, picture.drawable, damage_box(box, clip))
   }
   return null

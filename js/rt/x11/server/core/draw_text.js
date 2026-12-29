@@ -3,6 +3,7 @@
 import { CORE, ERROR } from '../protocol/opcodes.js'
 import { mark_damage } from '../damage.js'
 import { CHAR_WIDTH, FONT_ASCENT, FONT_DESCENT } from './fonts.js'
+import { gc_clip } from './gc.js'
 
 const render = (state) => state.hooks.render
 
@@ -33,7 +34,12 @@ const background_rect = (gc, x, y, chars) => {
 
 const paint_image_text = (state, drawable, gc, x, y, chars, bytes, paint) => {
   const box = background_rect(gc, x, y, chars)
-  if (box !== null) render(state).fill(state, drawable, box, gc.values.background ?? 0, 'src')
+  if (box !== null) {
+    const clip = gc_clip(state, gc, drawable, box)
+    if (clip === null || clip.length > 0) {
+      render(state).fill(state, drawable, box, gc.values.background ?? 0, 'src', clip)
+    }
+  }
   paint(state, drawable, gc, x, y - FONT_ASCENT, bytes)
 }
 

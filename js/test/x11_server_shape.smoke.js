@@ -129,7 +129,7 @@ await test('ShapeMask converts depth-1 bitmap bits into offset rectangles', () =
   const gc = client.base | 3
   create_pixmap(state, client, pixmap, 1, 2, 2)
   create_gc(state, client, gc, pixmap)
-  put_bitmap(state, client, pixmap, gc, 2, 2, 0, [0xc0, 0, 0, 0, 0xc0, 0, 0, 0])
+  put_bitmap(state, client, pixmap, gc, 2, 2, 0, [0x03, 0, 0, 0, 0x03, 0, 0, 0])
   assert.equal(send(state, client, mask(major, SHAPE_OP.Set, SHAPE_KIND.Bounding, window, 1, 2, pixmap)), null)
 
   assert.deepEqual(rects_of(ask(state, client, major, SHAPE_KIND.Bounding, window)), [[1, 2, 2, 2]])
@@ -141,7 +141,7 @@ await test('ShapeMask honours leftPad and clips to the window bounds', () => {
   const gc = client.base | 5
   create_pixmap(state, client, pixmap, 1, 5, 3)
   create_gc(state, client, gc, pixmap)
-  put_bitmap(state, client, pixmap, gc, 5, 3, 3, [0x1e, 0, 0, 0, 0x0c, 0, 0, 0, 0x06, 0, 0, 0])
+  put_bitmap(state, client, pixmap, gc, 5, 3, 3, [0x78, 0, 0, 0, 0x30, 0, 0, 0, 0x60, 0, 0, 0])
   send(state, client, mask(major, SHAPE_OP.Set, SHAPE_KIND.Bounding, window, 4, 1, pixmap))
   assert.deepEqual(rects_of(ask(state, client, major, SHAPE_KIND.Bounding, window)), [
     [4, 1, 4, 1], [5,2, 2, 1], [6, 3, 2, 1],
@@ -156,7 +156,7 @@ await test('ShapeMask honours leftPad and clips to the window bounds', () => {
   const bits_gc = client.base | 8
   create_pixmap(state, client, bits, 1, 2, 2)
   create_gc(state, client, bits_gc, bits)
-  put_bitmap(state, client, bits, bits_gc, 2, 2, 0, [0xc0, 0, 0, 0, 0xc0, 0, 0, 0])
+  put_bitmap(state, client, bits, bits_gc, 2, 2, 0, [0x03, 0, 0, 0, 0x03, 0, 0, 0])
   send(state, client, mask(major, SHAPE_OP.Set, SHAPE_KIND.Bounding, small, 3, 3, bits))
   assert.deepEqual(rects_of(ask(state, client, major, SHAPE_KIND.Bounding, small)), [[3, 3, 1, 1]])
 })

@@ -1,10 +1,10 @@
-// PRESENT 1.4 — pixmap presentation, MSC notifications and completion events.
+// PRESENT 1.3 — pixmap presentation, MSC notifications and completion events.
 
 import { PRESENT, PRESENT_CAPABILITY } from 'rt:x11/server/protocol/present.js'
 import { ERROR } from 'rt:x11/server/protocol/opcodes.js'
 
 const SERVER_MAJOR = 1
-const SERVER_MINOR = 4
+const SERVER_MINOR = 3
 const TWO32 = 0x100000000
 // PixmapSynced carries acquire_syncobj, release_syncobj and two CARD64 points.
 

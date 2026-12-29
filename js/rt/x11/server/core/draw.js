@@ -1,13 +1,15 @@
 // core/draw — pixmaps, graphics contexts, area copies and images.
 
-import { CORE, ERROR, EVENT_MASK } from '../protocol/opcodes.js'
+import { CORE, ERROR, EVENT_MASK, GC } from '../protocol/opcodes.js'
 import { expose_event, graphics_expose_event, no_expose_event } from '../protocol/events.js'
 import { add_resource, client_owns, free_resource } from '../resources.js'
 import { mark_damage } from '../damage.js'
 import { deliver_masked, deliver_to_client } from '../events.js'
 import { is_viewable } from '../windows.js'
 import { bitmap_of } from '../bitmap.js'
-import { DEFAULT_GC_VALUES, copy_gc_values, read_gc_values } from './gc.js'
+import {
+  DEFAULT_GC_VALUES, clipped_copy, copy_gc_values, gc_clip, gc_clip_regions, read_gc_values,
+} from './gc.js'
 
 const drawables = (state) => state.hooks.drawables
 const render = (state) => state.hooks.render
@@ -59,7 +61,9 @@ const change_gc = (ctx) => {
   const mask = r.u32()
   const gc = ctx.res(id, 'gc')
   if (gc === null) return ctx.error(ERROR.GContext, id)
-  Object.assign(gc.values, read_gc_values(r, mask))
+  const values = read_gc_values(r, mask)
+  if ((mask & GC.ClipMask) !== 0) gc.values.clipRectangles = undefined
+  Object.assign(gc.values, values)
   return null
 }
 const copy_gc = (ctx) => {
@@ -72,6 +76,7 @@ const copy_gc = (ctx) => {
   const dst = ctx.res(dstId, 'gc')
   if (dst === null) return ctx.error(ERROR.GContext, dstId)
   Object.assign(dst.values, copy_gc_values(src.values, mask))
+  if ((mask & GC.ClipMask) !== 0) dst.values.clipRectangles = src.values.clipRectangles
   return null
 }
 const set_dashes = (ctx) => {
@@ -100,6 +105,7 @@ const set_clip_rectangles = (ctx) => {
   gc.values.clipXOrigin = clipXOrigin
   gc.values.clipYOrigin = clipYOrigin
   gc.values.clipRectangles = rectangles
+  gc.values.clipMask = 0
   return null
 }
 const free_gc = (ctx) => {
@@ -167,6 +173,50 @@ const clear_area = (ctx) => {
   }
   return null
 }
+const valid_plane = (src, bitPlane) => {
+  if (bitPlane === 0 || (bitPlane & (bitPlane - 1)) !== 0) return false
+  if (src.depth === 1) return bitPlane === 1
+  return src.depth >= 32 || bitPlane < (1 << src.depth)
+}
+const plane_set = (src, image, bitPlane, x, y) => {
+  if (src.depth === 1) {
+    const bits = bitmap_of(src)
+    return bits === null ? null : bits[y * src.width + x] !== 0
+  }
+  if (!(image?.pixels instanceof Uint8Array)) return null
+  const at = (y * image.width + x) * 4
+  const value = (image.pixels[at] | (image.pixels[at + 1] << 8) | (image.pixels[at + 2] << 16) | (image.pixels[at + 3] << 24)) >>> 0
+  return (value & bitPlane) !== 0
+}
+const plane_runs = (ctx, src, dst, gc, valid, bitPlane, clips) => {
+  const image = drawables(ctx.state).drawable_image(ctx.state, src)
+  const fill = render(ctx.state).fill
+  const left = valid.src.x, right = valid.src.x + valid.src.width
+  const top = valid.src.y, bottom = valid.src.y + valid.src.height
+  for (let y = top; y < bottom; y++) {
+    for (let x = left; x < right;) {
+      while (x < right && plane_set(src, image, bitPlane, x, y) !== true) x += 1
+      const start = x
+      while (x < right && plane_set(src, image, bitPlane, x, y) === true) x += 1
+      if (x <= start) break
+      const run = { x: start - valid.src.x + valid.dst.x, y: y - valid.src.y + valid.dst.y, width: x - start, height: 1 }
+      for (const clip of clips) {
+        const piece = intersect_box(run, clip)
+        if (piece !== null) fill(ctx.state, dst, piece, gc.values.foreground ?? 0, 'src', piece)
+      }
+    }
+  }
+}
+const copy_plane_draw = (ctx, src, dst, gc, from, to, bitPlane) => {
+  const valid = clipped_copy(src, dst, from, to)
+  if (valid === null) return null
+  const clips = gc_clip(ctx.state, gc, dst, valid.dst)
+  if (clips !== null && clips.length === 0) return null
+  const areas = clips ?? [valid.dst]
+  render(ctx.state).fill(ctx.state, dst, valid.dst, gc.values.background ?? 0, 'src', areas)
+  plane_runs(ctx, src, dst, gc, valid, bitPlane, areas)
+  return null
+}
 const copy_drawable = (ctx, with_plane) => {
   const { state } = ctx
   const r = ctx.req.r
@@ -180,11 +230,12 @@ const copy_drawable = (ctx, with_plane) => {
   if (dst === null) return ctx.error(ERROR.Drawable, dstId)
   const gc = ctx.res(gcId, 'gc')
   if (gc === null) return ctx.error(ERROR.GContext, gcId)
+  if (with_plane && !valid_plane(src, bitPlane)) return ctx.error(ERROR.Value, bitPlane)
   const from = { x: srcX, y: srcY, width, height }
   const to = { x: dstX, y: dstY, width, height }
   mark_damage(state, dstId, dstX, dstY, width, height)
-  if (with_plane && bitPlane !== 1) render(state).fill(state, dst, to, gc.values.foreground, 'src')
-  else render(state).copy(state, dst, src, from, to)
+  if (with_plane) copy_plane_draw(ctx, src, dst, gc, from, to, bitPlane)
+  else render(state).copy(state, dst, src, from, to, gc)
   const major = with_plane ? CORE.CopyPlane : CORE.CopyArea
   return copy_exposures(ctx, gc, { src, dst, from, to, major })
 }
@@ -260,17 +311,8 @@ const to_bgra = (data, spec, little, depth, crop = null) => {
   }
   return out
 }
-const gc_clips = (gc, drawable, box) => {
-  const values = gc.values ?? {}
-  const bounds = { x: 0, y: 0, width: drawable.width, height: drawable.height }
-  const rects = values.clipRectangles === undefined ? [bounds] : values.clipRectangles.map((entry) => ({
-    x: entry.x + (values.clipXOrigin ?? 0), y: entry.y + (values.clipYOrigin ?? 0),
-    width: entry.width, height: entry.height,
-  }))
-  return rects.map((entry) => intersect_box(intersect_box(box, entry), bounds)).filter((entry) => entry !== null)
-}
 const bit_at = (data, rowBytes, row, bit) =>
-  (data[row * rowBytes + (bit >> 3)] & (0x80 >> (bit & 7))) !== 0
+  (data[row * rowBytes + (bit >> 3)] & (1 << (bit & 7))) !== 0
 const each_bit = (data, layout, box, origin, visit) => {
   for (let row = 0; row < box.height; row++) {
     for (let column = 0; column < box.width; column++) {
@@ -329,7 +371,7 @@ const put_image = (ctx) => {
   } else return ctx.error(ERROR.Value, format)
   if (!(width > 0) || !(height > 0)) return null
   const box = { x: dstX, y: dstY, width, height }
-  const clips = gc_clips(gc, drawable, box)
+  const clips = gc_clip_regions(state, gc, drawable, box)
   if (clips.length === 0) return null
   const bitmapTarget = drawable.depth === 1
   const layout = bitmapTarget

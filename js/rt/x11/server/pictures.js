@@ -117,7 +117,7 @@ const glyph_stride = (width, depth) => ((width * depth + 31) & ~31) >>> 3
 
 const unpack_one_bit = (row, bitmap, offset, width) => {
   for (let x = 0; x < width; x++) {
-    bitmap[offset + x] = (row[x >> 3] & (0x80 >> (x & 7))) !== 0 ? 0xff : 0
+    bitmap[offset + x] = (row[x >> 3] & (1 << (x & 7))) !== 0 ? 0xff : 0
   }
 }
 

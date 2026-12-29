@@ -113,7 +113,9 @@ export const test_hooks = (overrides = {}) => ({
   drawables: {
     drawable_destroy: noop,
     drawable_image: noop,
+    expose_area: noop,
     mark_painted: noop,
+    notify_exposed: noop,
     notify_mapped: noop,
     window_background: noop,
   },

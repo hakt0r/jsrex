@@ -35,10 +35,27 @@ const drawables = (state) => state.hooks.drawables
 const input = (state) => state.hooks.input
 const present = (state) => state.hooks.present
 const scene_changed = (state) => drawables(state)?.scene_changed?.(state)
-
 const notify_visibility = (state, window) =>
   deliver_masked(state, window, EVENT_MASK.VisibilityChange, (client, seq) =>
     visibility_event(seq, { window: window.id, state: VISIBILITY.Unobscured }, client.little))
+const window_box = (state, window) => {
+  const origin = windows.absolute_position(state, window)
+  const border = window.borderWidth ?? 0
+  return {
+    x: origin.x - border, y: origin.y - border,
+    width: window.width + border * 2, height: window.height + border * 2,
+  }
+}
+const full_box = (window) => ({ x: 0, y: 0, width: window.width, height: window.height })
+const notify_exposed = (state, window, box = null) => {
+  const hook = drawables(state)?.notify_exposed
+  return typeof hook === 'function' ? hook(state, window, box) : 0
+}
+const expose_area = (state, box, skip = null) => {
+  const hook = drawables(state)?.expose_area
+  if (typeof hook === 'function') hook(state, box, skip)
+  return null
+}
 
 const background_defined = (values) =>
   values.backgroundPixel !== undefined || (values.backgroundPixmap !== undefined && values.backgroundPixmap > 1)
@@ -116,8 +133,10 @@ const change_window_attributes = (ctx) => {
   if (values.backgroundPixmap !== undefined || values.backgroundPixel !== undefined) values.backgroundNone = !background_defined(values)
   const previousPixel = window.attributes.backgroundPixel
   const previousPixmap = window.attributes.backgroundPixmap
+  const previousNone = window.attributes.backgroundNone
   Object.assign(window.attributes, values)
-  const backgroundChanged = previousPixel !== window.attributes.backgroundPixel ||
+  const backgroundChanged = previousNone !== window.attributes.backgroundNone ||
+    previousPixel !== window.attributes.backgroundPixel ||
     previousPixmap !== window.attributes.backgroundPixmap
   if ((values.backgroundPixmap !== undefined || values.backgroundPixel !== undefined) && backgroundChanged) {
     drawables(ctx.state).window_background(ctx.state, window)
@@ -149,6 +168,8 @@ const get_window_attributes = (ctx) => {
 
 const free_window = (state, window, emit = true) => {
   if (emit) capture_pointer_focus(state)
+  const box = emit ? window_box(state, window) : null
+  const was_viewable = emit && windows.is_viewable(state, window)
   release_focus(state, window, { force: true })
   clear_owner_of(state, window.id)
   for (const child of [...window.children]) {
@@ -164,6 +185,7 @@ const free_window = (state, window, emit = true) => {
   window.mapped = false
   if (emit) sync_pointer_focus(state)
   free_resource(state, window.id)
+  if (was_viewable) expose_area(state, box)
   scene_changed(state)
 }
 
@@ -202,9 +224,13 @@ const reparent_window = (ctx) => {
   if (parent === null) return ctx.error(ERROR.Window, parentId)
   if (is_descendant(state, id, parentId)) return ctx.error(ERROR.Match, id)
   const oldParent = state.resources.get(window.parent) ?? null
+  const was_viewable = windows.is_viewable(state, window)
+  const oldBox = window_box(state, window)
   windows.reparent(state, window, parent, x, y)
   drawables(state).window_background(state, window)
   notify_reparent(state, window, oldParent)
+  if (was_viewable) expose_area(state, oldBox, window.id)
+  if (windows.is_viewable(state, window)) notify_exposed(state, window, full_box(window))
   scene_changed(state)
   sync_pointer_focus(state)
   return null
@@ -260,9 +286,12 @@ const unmap_window = (ctx) => {
   const id = ctx.req.r.u32()
   const window = ctx.res(id, 'window')
   if (window === null) return ctx.error(ERROR.Window, id)
+  const was_viewable = windows.is_viewable(state, window)
+  const box = window_box(state, window)
   windows.unmap_one(state, window)
   notify_unmap(state, window)
   release_focus(state, window)
+  if (was_viewable) expose_area(state, box)
   scene_changed(state)
   sync_pointer_focus(state)
   return null
@@ -273,12 +302,15 @@ const unmap_subwindows = (ctx) => {
   const id = ctx.req.r.u32()
   const parent = ctx.res(id, 'window')
   if (parent === null) return ctx.error(ERROR.Window, id)
+  const exposed = []
   for (const child of [...parent.children]) {
     const window = state.resources.get(child)
     if (window === undefined || !window.mapped) continue
+    if (windows.is_viewable(state, window)) exposed.push(window_box(state, window))
     windows.unmap_one(state, window)
     notify_unmap(state, window)
   }
+  for (const box of exposed) expose_area(state, box)
   release_focus(state, parent)
   scene_changed(state)
   sync_pointer_focus(state)
@@ -311,6 +343,8 @@ const configure_window = (ctx) => {
     return null
   }
   const before = configure_state(state, window)
+  const oldBox = window_box(state, window)
+  const was_viewable = windows.is_viewable(state, window)
   if (values.x !== undefined) window.x = values.x
   if (values.y !== undefined) window.y = values.y
   if (values.width !== undefined) window.width = values.width
@@ -318,9 +352,21 @@ const configure_window = (ctx) => {
   if (values.borderWidth !== undefined) window.borderWidth = values.borderWidth
   if (values.stackMode !== undefined) windows.restack(state, window, values.sibling ?? 0, values.stackMode)
   else if (values.sibling !== undefined) windows.restack(state, window, values.sibling, STACK_MODE.Above)
-  if (same_configure(before, configure_state(state, window))) return null
+  const after = configure_state(state, window)
+  if (same_configure(before, after)) return null
+  const newBox = window_box(state, window)
+  const resized = before.width !== after.width || before.height !== after.height
+  const restacked = before.order !== after.order
+  const moved = oldBox.x !== newBox.x || oldBox.y !== newBox.y ||
+    oldBox.width !== newBox.width || oldBox.height !== newBox.height
+  if (resized && window.mapped === true) drawables(state).window_background(state, window, true)
   notify_configure(state, window)
   present(state).notify_configure(state, window)
+  if (was_viewable && resized) notify_exposed(state, window, full_box(window))
+  if (was_viewable && restacked) notify_exposed(state, window, full_box(window))
+  if (was_viewable && (moved || resized || restacked)) {
+    expose_area(state, restacked && !moved && !resized ? newBox : oldBox, window.id)
+  }
   scene_changed(state)
   sync_pointer_focus(state)
   return null
@@ -338,9 +384,17 @@ const circulate_window = (ctx) => {
       circulate_request_event(seq, { parent: parent.id, window: window.id, place: direction }, client.little))
     return null
   }
+  const was_viewable = windows.is_viewable(state, window)
+  const box = window_box(state, window)
+  const oldIndex = state.resources.get(window.parent)?.children?.indexOf(window.id) ?? -1
   if (direction === 0) windows.raise_window(state, window)
   else windows.lower_window(state, window)
+  const changed = (state.resources.get(window.parent)?.children?.indexOf(window.id) ?? -1) !== oldIndex
   notify_circulate(state, window, direction)
+  if (was_viewable && changed) {
+    notify_exposed(state, window, full_box(window))
+    expose_area(state, box, window.id)
+  }
   scene_changed(state)
   sync_pointer_focus(state)
   return null

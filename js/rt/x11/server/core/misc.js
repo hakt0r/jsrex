@@ -1,6 +1,6 @@
 // core/misc — extension lookup, best-size, screen saver and client control.
 
-import { CORE, ERROR } from '../protocol/opcodes.js'
+import { CORE, ERROR, EVENT } from '../protocol/opcodes.js'
 import { get_resource } from '../resources.js'
 import { client_mask, deliver_to_client } from '../events.js'
 import {
@@ -207,12 +207,14 @@ const selectors_of = (state, window, mask) =>
 const owners_of = (state, window) =>
   state.clients.filter((client) => !client.closed && client.id === window.owner)
 
-const addressed = (event, destination, client) => {
+const addressed = (event, client) => {
   const bytes = new Uint8Array(32)
   bytes.set(event)
+  const type = bytes[0] & 0x7f
+  if (type === EVENT.KeymapNotify) return bytes
+  bytes[0] = type | 0x80
   const view = new DataView(bytes.buffer)
   view.setUint16(2, client.sequence & 0xffff, client.little)
-  view.setUint32(4, destination, client.little)
   return bytes
 }
 
@@ -225,7 +227,7 @@ const send_event = (ctx) => {
   if (window === null) return ctx.error(ERROR.Window, destination)
   const event = r.rest().subarray(0, 32)
   const targets = mask === 0 ? owners_of(state, window) : selectors_of(state, window, mask)
-  for (const client of targets) deliver_to_client(client, addressed(event, destination, client))
+  for (const client of targets) deliver_to_client(client, addressed(event, client))
   return null
 }
 

@@ -147,6 +147,7 @@ const screen_of = (setup) => ({
   root: setup.root,
   visual: setup.visual,
   depth: setup.depth,
+  depths: setup.depths ?? [],
 })
 
 export { concat }

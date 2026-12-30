@@ -33,10 +33,11 @@ const text = (bytes) => new TextDecoder().decode(bytes)
 const the_error = (error) => error
 const failure_of = (fn) => Promise.resolve().then(fn).catch(the_error)
 
-const setup_reply = ({ width = 1280, height = 800, depth = 24, vendor = 'jsrex', formats = 1 } = {}) => {
+const setup_reply = ({ width = 1280, height = 800, depth = 24, vendor = 'jsrex', formats = 1, depths = [] } = {}) => {
   const name = new TextEncoder().encode(vendor)
   const screen = 40 + name.length + pad4(name.length) + formats * 8
-  const bytes = new Uint8Array(screen + 40)
+  const depth_bytes = depths.reduce((sum, entry) => sum + 8 + entry.visuals.length * 24, 0)
+  const bytes = new Uint8Array(screen + 40 + depth_bytes)
   const view = new DataView(bytes.buffer)
   bytes[0] = 1
   view.setUint16(2, 11, true)
@@ -52,6 +53,23 @@ const setup_reply = ({ width = 1280, height = 800, depth = 24, vendor = 'jsrex',
   view.setUint16(screen + 20, width, true)
   view.setUint16(screen + 22, height, true)
   bytes[screen + 38] = depth
+  bytes[screen + 39] = depths.length
+  let at = screen + 40
+  for (const entry of depths) {
+    bytes[at] = entry.depth
+    view.setUint16(at + 2, entry.visuals.length, true)
+    at += 8
+    for (const visual of entry.visuals) {
+      view.setUint32(at, visual.id, true)
+      bytes[at + 4] = visual.class
+      bytes[at + 5] = visual.bitsPerPixel ?? 32
+      view.setUint16(at + 6, visual.colormapEntries ?? 256, true)
+      view.setUint32(at + 8, visual.redMask ?? 0xff0000, true)
+      view.setUint32(at + 12, visual.greenMask ?? 0xff00, true)
+      view.setUint32(at + 16, visual.blueMask ?? 0xff, true)
+      at += 24
+    }
+  }
   return bytes
 }
 
@@ -82,6 +100,28 @@ await test('parse_setup walks the vendor and format tables to the screen', () =>
   assert.equal(parsed.depth, 24)
   assert.equal(parsed.visual, 0x21)
   assert.equal(parsed.screen, 0)
+  assert.deepEqual(parsed.depths, [])
+})
+
+await test('parse_setup walks each depth visual table', async () => {
+  const reply = setup_reply({
+    depths: [
+      { depth: 24, visuals: [{ id: 0x21, class: 4 }] },
+      { depth: 32, visuals: [{ id: 0x23, class: 4 }] },
+    ],
+  })
+  const parsed = parse_setup(reply)
+  assert.deepEqual(parsed.depths.map((entry) => entry.depth), [24, 32])
+  assert.deepEqual(parsed.depths[1].visuals[0], {
+    id: 0x23,
+    class: 4,
+    bitsPerPixel: 32,
+    colormapEntries: 256,
+    redMask: 0xff0000,
+    greenMask: 0xff00,
+    blueMask: 0xff,
+  })
+  assert.match((await failure_of(() => parse_setup(reply.subarray(0, reply.length - 1)))).message, /truncated/)
 })
 
 await test('parse_setup rejects a failed or truncated handshake', async () => {

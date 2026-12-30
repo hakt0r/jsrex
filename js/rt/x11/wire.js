@@ -40,6 +40,33 @@ export const setup_request = (auth = null) => {
   return bytes
 }
 
+const visual_at = (reply, at) => ({
+  id: u32_at(reply, at),
+  class: reply[at + 4],
+  bitsPerPixel: reply[at + 5],
+  colormapEntries: u16_at(reply, at + 6),
+  redMask: u32_at(reply, at + 8),
+  greenMask: u32_at(reply, at + 12),
+  blueMask: u32_at(reply, at + 16),
+})
+const depths_at = (reply, start, count) => {
+  const depths = []
+  let at = start
+  for (let index = 0; index < count; index += 1) {
+    if (at + 8 > reply.length) throw new Error('x11: the connection setup is truncated')
+    const depth = reply[at], visuals = u16_at(reply, at + 2)
+    at += 8
+    const list = []
+    for (let which = 0; which < visuals; which += 1) {
+      if (at + 24 > reply.length) throw new Error('x11: the connection setup is truncated')
+      list.push(visual_at(reply, at))
+      at += 24
+    }
+    depths.push({ depth, visuals: list })
+  }
+  return depths
+}
+
 export const parse_setup = (reply) => {
   if (reply[0] !== 1) {
     const reason_length = reply[1] ?? 0
@@ -65,6 +92,7 @@ export const parse_setup = (reply) => {
     depth: reply[screen + 38],
     screen: 0,
     visual: u32_at(reply, screen + 32),
+    depths: depths_at(reply, screen + 40, reply[screen + 39]),
     image_byte_order: reply[30],
     min_keycode: reply[34],
     max_keycode: reply[35],

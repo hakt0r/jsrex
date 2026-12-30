@@ -23,6 +23,7 @@ const WINDOW_CLASS_INPUT_OUTPUT = 1
 const FORMAT_ZPIXMAP = 2
 const CW_EVENT_MASK = 0x0800
 const CW_BACK_PIXEL = 0x0002
+const CW_COLORMAP = 0x2000
 const CW = Object.freeze({
   x: 1,
   y: 2,
@@ -97,7 +98,7 @@ export const named_body = (name) => {
 
 export const create_window = ({
   window, parent, x = 0, y = 0, width, height, border = 0,
-  background = 0, override_redirect, event_mask,
+  background = 0, override_redirect, event_mask, visual = 0, colormap, depth = 0,
 }) => {
   let mask = CW_BACK_PIXEL
   const fields = [u32(background)]
@@ -109,11 +110,18 @@ export const create_window = ({
     mask |= CW_EVENT_MASK
     fields.push(u32(event_mask >>> 0))
   }
-  return request(CORE.CreateWindow, 0, concat([
+  if (colormap !== undefined) {
+    mask |= CW_COLORMAP
+    fields.push(u32(colormap))
+  }
+  return request(CORE.CreateWindow, depth, concat([
     u32(window), u32(parent), i16(x), i16(y), u16(width), u16(height), u16(border),
-    u16(WINDOW_CLASS_INPUT_OUTPUT), u32(0), u32(mask), ...fields,
+    u16(WINDOW_CLASS_INPUT_OUTPUT), u32(visual), u32(mask), ...fields,
   ]))
 }
+
+export const create_colormap = ({ colormap, window, visual }) =>
+  request(CORE.CreateColormap, 0, concat([u32(colormap), u32(window), u32(visual)]))
 
 export const map_window = (window) => request(CORE.MapWindow, 0, u32(window))
 export const unmap_window = (window) => request(CORE.UnmapWindow, 0, u32(window))

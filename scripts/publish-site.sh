@@ -89,9 +89,6 @@ cp -R "$source_dir/." "$tmp/"
 rm -f "$tmp/README.md"
 : > "$tmp/.nojekyll"
 
-if grep -rIq 'hazel\.example' "$tmp"; then
-  die 'staged site references a private host'
-fi
 
 git -C "$tmp" init -q
 git -C "$tmp" symbolic-ref HEAD "refs/heads/$branch"

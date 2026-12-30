@@ -3,7 +3,7 @@ name = "rt-http"
 description = "jsrex HTTP/S: TLS over the io_uring reactor (rustls), HTTPS server + fetch"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 # Track K. Exact pins, mirroring `contracts.md` §5. This crate owns the
 # `op_http_*` namespace (contracts.md §2) but is ENGINE-FREE: it never depends on

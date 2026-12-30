@@ -3,7 +3,7 @@ name = "rt-paths"
 description = "jsrex config and state roots: the only two directories the runtime resolves"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 # The only two jsrex-specific environment variables live here. Everything else
 # is derived from these roots or read from `<config>/config.json`. `libc`

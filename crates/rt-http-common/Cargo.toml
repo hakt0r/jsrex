@@ -3,7 +3,7 @@ name = "rt-http-common"
 description = "Shared HTTP/2 framing and TLS for rt-http"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 [dependencies]
 rt-paths.workspace = true

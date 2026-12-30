@@ -3,6 +3,6 @@ name = "rt-signals"
 description = "jsrex signals layer: native cells, batch-per-drain scheduler"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 [dependencies]

@@ -3,7 +3,7 @@ name = "rt-fcgi"
 description = "FastCGI client with pooled Unix-socket connections"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 [lib]
 crate-type = ["rlib", "cdylib"]

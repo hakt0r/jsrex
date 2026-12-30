@@ -3,7 +3,7 @@ name = "rt-http-server"
 description = "jsrex HTTPS server: h2/h1.1, kTLS, SSE, WebSocket"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 [dependencies]
 rt-http-common.workspace = true

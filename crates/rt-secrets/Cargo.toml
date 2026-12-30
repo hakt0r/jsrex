@@ -3,7 +3,7 @@ name = "rt-secrets"
 description = "jsrex secret storage: AES-256-GCM store with systemd-creds, desktop keyring and file providers"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 [lib]
 crate-type = ["rlib", "cdylib"]

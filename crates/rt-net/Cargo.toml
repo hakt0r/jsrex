@@ -3,7 +3,7 @@ name = "rt-net"
 description = "jsrex networking: HTTP/1.1 server, fetch, Web APIs, SSE bridge"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 # The facade over the split `rt-net-common`, `rt-net-client` and `rt-net-server`
 # crates. It owns the frozen `op_net_*` namespace and re-exports the union so

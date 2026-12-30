@@ -3,7 +3,7 @@ name = "rt-ring"
 description = "jsrex io_uring reactor: one ring per runtime thread"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 # Track B, Day 1. Exact pins, mirroring the workspace pins in the root
 # `Cargo.toml` and `contracts.md` §5. `tokio` is used only for `AsyncFd` around

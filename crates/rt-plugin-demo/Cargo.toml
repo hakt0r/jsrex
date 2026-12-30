@@ -3,7 +3,7 @@ name = "rt-plugin-demo"
 description = "Reference jsrex native module: the ABI proof and test fixture"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 [lib]
 crate-type = ["cdylib", "rlib"]

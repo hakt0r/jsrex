@@ -3,7 +3,7 @@ name = "rt-cells"
 description = "jsrex durable cells: redb-backed KV, SQLite SQL cells, commit deltas, replication log"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 [features]
 default = []

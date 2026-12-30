@@ -3,7 +3,7 @@ name = "rt-plugin"
 description = "Native module ABI, manifest and loader for downloadable jsrex capabilities"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 [features]
 default = []

@@ -6,6 +6,8 @@
 
 <p align="center"><em>The Deno dino is the appetizer.</em></p>
 
+<p align="center"><a href="https://github.com/the-shop/mitnc/blob/v1.1/LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.1-red.svg" alt="License: MITNC-1.1"></a></p>
+
 **Start here:** [Getting started](./docs/getting-started.md) · [API reference](./docs/api/README.md) · [Guides](./docs/README.md) · [Benchmarks](./docs/benchmarks/benchmarks.md)
 
 **jsrex** (/dʒeɪ.ɛs.rænəˈsɔːrəs rɛks/ — *"jay-es-rannosaurus rex"*) is a reactive
@@ -294,5 +296,5 @@ same code in both binaries. The two per-crate breakdowns are in
 
 ## License
 
-MIT OR Apache-2.0. See [`LICENSE-MIT`](./LICENSE-MIT); vendored dependencies are attributed in
+MITNC-1.1. See [`LICENSE`](./LICENSE); vendored dependencies are attributed in
 [`third-party-notices.md`](./third-party-notices.md).

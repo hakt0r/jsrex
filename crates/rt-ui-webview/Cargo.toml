@@ -3,7 +3,7 @@ name = "rt-ui-webview"
 description = "jsrex WebKitGTK webview host, shipped as the rt:ui/webview module"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 [lib]
 crate-type = ["rlib", "cdylib"]

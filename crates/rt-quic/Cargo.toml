@@ -3,7 +3,7 @@ name = "rt-quic"
 description = "jsrex HTTP/3 over the io_uring reactor: quinn-proto + h3, never quinn/tokio-socket"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 # Track K. Exact pins, mirroring `contracts.md` §5. This crate owns the
 # `op_quic_*` namespace (contracts.md §2) but is ENGINE-FREE: it never depends on

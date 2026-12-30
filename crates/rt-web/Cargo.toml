@@ -3,7 +3,7 @@ name = "rt-web"
 description = "jsrex rt:web module: Web Crypto, compression, image decoding and HTML parsing without a JS engine"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 [lib]
 crate-type = ["rlib", "cdylib"]

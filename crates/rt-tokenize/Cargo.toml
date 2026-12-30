@@ -3,7 +3,7 @@ name = "rt-tokenize"
 description = "jsrex tokenizer module: character offsets from a tokenizer.json"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 [lib]
 crate-type = ["rlib", "cdylib"]

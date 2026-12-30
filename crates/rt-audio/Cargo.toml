@@ -3,7 +3,7 @@ name = "rt-audio"
 description = "Web Audio DSP core and a system audio output backend"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 [lib]
 crate-type = ["rlib", "cdylib"]

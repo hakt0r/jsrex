@@ -3,7 +3,7 @@ name = "rt-gpu"
 description = "jsrex compute-only WebGPU: a plain-Rust async facade over wgpu"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 [lib]
 crate-type = ["rlib", "cdylib"]

@@ -3,7 +3,7 @@ name = "rt-net-common"
 description = "Shared HTTP/1.1, WebSocket and socket framing for rt-net"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 [dependencies]
 rt-ring.workspace = true

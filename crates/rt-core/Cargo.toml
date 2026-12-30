@@ -3,7 +3,7 @@ name = "rt-core"
 description = "jsrex engine embedding: deno_core, ESM loader, runtime loop"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 [features]
 default = []

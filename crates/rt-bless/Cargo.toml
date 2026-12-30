@@ -3,7 +3,7 @@ name = "rt-bless"
 description = "setuid helper: grant cap_net_bind_service to a user's jsrex binary"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 # This binary is installed setuid root. It deliberately has no dependencies
 # except `libc` (for the real/effective uid checks) and invokes only setcap.

@@ -3,7 +3,7 @@ name = "rt-stun"
 description = "jsrex STUN (RFC 5389/8489) and TURN (RFC 5766/8656): codec, client, minimal server"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 # Engine-free like every API crate. STUN/TURN datagrams ride `rt-net`'s UDP
 # socket, which is `rt-ring`'s `RecvMsg`/`SendTo` — there is no second socket

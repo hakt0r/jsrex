@@ -3,7 +3,7 @@ name = "rt-bench"
 description = "io_uring HTTP/1.1 keep-alive load generator (bench client), built on rt-ring"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 [[bin]]
 name = "rt-bench"

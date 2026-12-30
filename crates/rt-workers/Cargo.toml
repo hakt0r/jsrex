@@ -3,7 +3,7 @@ name = "rt-workers"
 description = "jsrex workers: worker threads and message passing"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 # Track H. ENGINE-FREE in the base build: the default worker body is a plain
 # Rust trait hook (`WorkerBody`), so the thread + channel + trait layer is

@@ -3,7 +3,7 @@ name = "rt-os"
 description = "jsrex OS API: timeSignal, procSignal (pidfd), OS signals, runtime metrics"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 [lib]
 crate-type = ["rlib", "cdylib"]

@@ -3,7 +3,7 @@ name = "rt-bus"
 description = "jsrex zero-copy message bus: one shared-memory segment across processes"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 # Track N. ENGINE-FREE: `std` + `libc` only (the segment is a POSIX shared-memory
 # object and its lock is a process-shared robust pthread mutex), so the delivery

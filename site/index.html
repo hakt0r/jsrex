@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>jsrex — the Deno dino is the appetizer</title>
+  <meta name="description" content="jsrex is a reactive JavaScript runtime for Linux backends and desktop tools: Rust and V8 underneath, plain ESM on top, io_uring, signals, zero-copy buffers and one self-contained binary.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#05080a">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/logo.png" type="image/png">
+  <link rel="apple-touch-icon" href="assets/logo.png">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">skip to content</a>
+  <div class="scan" aria-hidden="true"></div>
+
+  <header class="top">
+    <span class="brand">
+      <img class="logo-mark" src="assets/logo.svg" width="26" height="26" alt="">
+      jsrex<span class="cursor" aria-hidden="true">_</span>
+    </span>
+    <nav aria-label="sections">
+      <a href="#start">start</a>
+      <a href="#server">server</a>
+      <a href="#features">features</a>
+      <a href="#bench">bench</a>
+      <a href="#honest">honest</a>
+      <a href="#docs">docs</a>
+      <a href="https://github.com/hakt0r/jsrex">github</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <button class="hero-logo-button" type="button" id="dino" aria-label="Cycle the jsrex tagline" disabled>
+        <img class="hero-logo" src="assets/logo.svg" width="200" height="200" alt="the jsrex logo: a teal T-rex wearing a red bandana, eating a lime-green Deno dino">
+      </button>
+      <p class="dino-hint">psst: click the rex</p>
+      <p class="kicker">rust + v8 / io_uring / signals</p>
+      <h1 class="wordmark"><span>JSREX</span></h1>
+      <p class="pitch" id="pitch" aria-live="polite">The Deno dino is the appetizer.</p>
+      <p class="sub">A reactive JavaScript runtime for Linux backends and desktop tools. Files, sockets, clocks, processes and the runtime's own lifecycle are signals. Promises are for things that happen once; signals are for things that keep happening.</p>
+      <p class="sub">Rust and V8 underneath. Plain ESM on top. One self-contained binary. No <code>package.json</code>, no lockfile, no <code>node_modules</code>, no bundler, no <code>tsconfig.json</code>.</p>
+
+      <div class="cta">
+        <a class="button primary" href="#start">get started</a>
+        <a class="button" href="https://github.com/hakt0r/jsrex">source on github</a>
+        <a class="button" href="https://github.com/hakt0r/jsrex/tree/master/docs">read the docs</a>
+      </div>
+
+      <ul class="emblems">
+        <li class="emblem">
+          <span class="emblem-chip">
+            <svg class="emblem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2.5 12h4l2.2-6 4.2 12 2.4-6h6"/>
+            </svg>
+          </span>
+          <p class="emblem-value">Signals</p>
+          <p class="emblem-label">not promises</p>
+        </li>
+        <li class="emblem">
+          <span class="emblem-chip">
+            <svg class="emblem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="8.5"/>
+              <circle cx="12" cy="12" r="3.5"/>
+              <path d="M12 3.5v5M12 15.5v5"/>
+            </svg>
+          </span>
+          <p class="emblem-value">io_uring</p>
+          <p class="emblem-label">one ring per thread</p>
+        </li>
+        <li class="emblem">
+          <span class="emblem-chip">
+            <svg class="emblem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="5" width="7" height="6" rx="1"/>
+              <rect x="14" y="13" width="7" height="6" rx="1"/>
+              <path d="M10 8h4l-2-2M14 16h-4l2 2"/>
+            </svg>
+          </span>
+          <p class="emblem-value">Zero-copy</p>
+          <p class="emblem-label">kernel → v8</p>
+        </li>
+        <li class="emblem">
+          <span class="emblem-chip">
+            <svg class="emblem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3l8 4.5-8 4.5-8-4.5z"/>
+              <path d="M4 12l8 4.5 8-4.5"/>
+              <path d="M4 16.5l8 4.5 8-4.5"/>
+            </svg>
+          </span>
+          <p class="emblem-value">One tick</p>
+          <p class="emblem-label">one drain, one batch</p>
+        </li>
+        <li class="emblem">
+          <span class="emblem-chip">
+            <svg class="emblem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2.5" y="5" width="19" height="14" rx="2"/>
+              <path d="M7 10h4M7 14h6"/>
+              <path d="M16 9l2 2-2 2"/>
+            </svg>
+          </span>
+          <p class="emblem-value">HTTP/2</p>
+          <p class="emblem-label">in-house framing</p>
+        </li>
+        <li class="emblem">
+          <span class="emblem-chip">
+            <svg class="emblem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/>
+              <path d="M12 8v8M8 10l4 2 4-2"/>
+            </svg>
+          </span>
+          <p class="emblem-value">HTTP/3</p>
+          <p class="emblem-label">over the ring</p>
+        </li>
+        <li class="emblem">
+          <span class="emblem-chip">
+            <svg class="emblem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="5" y="10" width="14" height="10" rx="2"/>
+              <path d="M8.5 10V7.5a3.5 3.5 0 0 1 7 0V10"/>
+              <path d="M12 14v2.5"/>
+            </svg>
+          </span>
+          <p class="emblem-value">TLS + SNI</p>
+          <p class="emblem-label">hot cert reload</p>
+        </li>
+        <li class="emblem">
+          <span class="emblem-chip">
+            <svg class="emblem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 8l4 4-4 4"/>
+              <path d="M20 8l-4 4 4 4"/>
+              <path d="M9 12h6"/>
+            </svg>
+          </span>
+          <p class="emblem-value">WebSocket</p>
+          <p class="emblem-label">deflate included</p>
+        </li>
+        <li class="emblem">
+          <span class="emblem-chip">
+            <svg class="emblem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="7" y="7" width="10" height="10" rx="1.5"/>
+              <path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/>
+            </svg>
+          </span>
+          <p class="emblem-value">Workers</p>
+          <p class="emblem-label">one runtime per thread</p>
+        </li>
+        <li class="emblem">
+          <span class="emblem-chip">
+            <svg class="emblem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2.5" y="8" width="7" height="8" rx="1.5"/>
+              <rect x="14.5" y="8" width="7" height="8" rx="1.5"/>
+              <path d="M9.5 12h5M12.5 9.5L15 12l-2.5 2.5"/>
+            </svg>
+          </span>
+          <p class="emblem-value">Handoff</p>
+          <p class="emblem-label">move the socket</p>
+        </li>
+        <li class="emblem">
+          <span class="emblem-chip">
+            <svg class="emblem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <ellipse cx="12" cy="6" rx="7" ry="3"/>
+              <path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/>
+              <path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>
+            </svg>
+          </span>
+          <p class="emblem-value">Cells</p>
+          <p class="emblem-label">redb + mvcc</p>
+        </li>
+        <li class="emblem">
+          <span class="emblem-chip">
+            <svg class="emblem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2"/>
+              <path d="M7 9l3 3-3 3"/>
+              <path d="M12.5 15H17"/>
+            </svg>
+          </span>
+          <p class="emblem-value">Compile</p>
+          <p class="emblem-label">one binary</p>
+        </li>
+        <li class="emblem">
+          <span class="emblem-chip">
+            <svg class="emblem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M10 4a2 2 0 0 1 4 0v1h4v4h1a2 2 0 0 1 0 4h-1v5H5v-5h1a2 2 0 0 1 0-4H5V5h5z"/>
+            </svg>
+          </span>
+          <p class="emblem-value">Modules</p>
+          <p class="emblem-label">.so plugins</p>
+        </li>
+        <li class="emblem">
+          <span class="emblem-chip">
+            <svg class="emblem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/>
+              <path d="M3 12h18"/>
+              <ellipse cx="12" cy="12" rx="4.5" ry="9"/>
+            </svg>
+          </span>
+          <p class="emblem-value">Web APIs</p>
+          <p class="emblem-label">dom, crypto, streams</p>
+        </li>
+        <li class="emblem">
+          <span class="emblem-chip">
+            <svg class="emblem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2.5" y="3.5" width="19" height="13.5" rx="2"/>
+              <path d="M8 21h8M12 17.5V21"/>
+              <path d="M7 8l3 2.5L7 13"/>
+              <path d="M11.5 13H16"/>
+            </svg>
+          </span>
+          <p class="emblem-value">Desktop</p>
+          <p class="emblem-label">x11 is the api</p>
+        </li>
+        <li class="emblem">
+          <span class="emblem-chip">
+            <svg class="emblem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M13 2.5L5.5 13H11l-1 8.5L18 10h-5.5z"/>
+            </svg>
+          </span>
+          <p class="emblem-value">QuickJS</p>
+          <p class="emblem-label">27 MiB sidekick</p>
+        </li>
+        <li class="emblem">
+          <span class="emblem-chip">
+            <svg class="emblem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 5h12M12 5v14"/>
+              <path d="M4 20L20 4"/>
+            </svg>
+          </span>
+          <p class="emblem-value">No TypeScript</p>
+          <p class="emblem-label">not even once</p>
+        </li>
+        <li class="emblem">
+          <span class="emblem-chip">
+            <svg class="emblem-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/>
+              <path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>
+              <path d="M4 20L20 4"/>
+            </svg>
+          </span>
+          <p class="emblem-value">No node_modules</p>
+          <p class="emblem-label">nothing to install</p>
+        </li>
+      </ul>
+    </section>
+
+    <section id="start" class="section">
+      <header class="sec-head">
+        <span class="sec-num">01</span>
+        <h2>quickstart</h2>
+        <span class="rule" aria-hidden="true"></span>
+      </header>
+
+      <div class="term">
+        <div class="term-bar" aria-hidden="true">
+          <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+          <span class="term-name">sh — jsrex</span>
+        </div>
+        <div class="term-line">
+          <code><span class="ps1">$</span> cargo build --release -p rt-cli</code>
+          <button class="copy" type="button" data-copy="cargo build --release -p rt-cli" aria-label="copy build command">copy</button>
+        </div>
+      </div>
+
+      <details class="audit">
+        <summary>the whole quickstart, no surprises</summary>
+        <pre><code><span class="c"># headless server runtime</span>
+cargo build --release -p rt-cli
+
+<span class="c"># + GPU, audio, webview, X11</span>
+cargo build --release -p rt-cli --features desktop
+
+<span class="c"># QuickJS instead of V8: ~27 MiB, no JIT, not for untrusted input</span>
+cargo build --release -p rt-cli --no-default-features --features quickjs
+
+<span class="c"># a persistent session with top-level await</span>
+./target/release/jsrex repl
+
+<span class="c"># or a one-liner</span>
+./target/release/jsrex eval "import { signal } from 'rt:std'; console.log(signal(41).value + 1)"
+
+<span class="c"># a path, or an rt: specifier</span>
+./target/release/jsrex run ./app.js</code></pre>
+      </details>
+
+      <p class="note">The first build compiles V8 and is long; incremental builds are seconds. The result is one self-contained binary — no <code>js/</code> directory to copy, no runtime tarball to deploy. Linux, io_uring, and a kernel that likes both.</p>
+    </section>
+
+    <section id="server" class="section">
+      <header class="sec-head">
+        <span class="sec-num">02</span>
+        <h2>a server in 20 lines</h2>
+        <span class="rule" aria-hidden="true"></span>
+      </header>
+
+      <div class="code-tabs" role="tablist" aria-label="code examples">
+        <button class="code-tab is-active" type="button" role="tab" id="tab-server" aria-controls="panel-server" aria-selected="true" data-code-tab="server">signals</button>
+        <button class="code-tab" type="button" role="tab" id="tab-router" aria-controls="panel-router" aria-selected="false" tabindex="-1" data-code-tab="router">router</button>
+        <button class="code-tab" type="button" role="tab" id="tab-tls" aria-controls="panel-tls" aria-selected="false" tabindex="-1" data-code-tab="tls">tls + sni</button>
+      </div>
+
+      <div class="code-panel" role="tabpanel" id="panel-server" aria-labelledby="tab-server" data-code-panel="server">
+        <div class="code-head">
+          <span class="code-name">server.mjs</span>
+          <button class="copy" type="button" data-copy-target="#snippet-server" aria-label="copy server example">copy</button>
+        </div>
+        <pre><code id="snippet-server">import { serve, signal, computed } from 'rt:std'
+
+const count = signal(0)
+const views = computed(() => `views: ${count.value}\n`)
+
+serve({ port: 3000 }, () => {
+  count.value += 1
+  return new Response(views.value, {
+    headers: { 'content-type': 'text/plain' },
+  })
+})</code></pre>
+      </div>
+
+      <div class="code-panel" role="tabpanel" id="panel-router" aria-labelledby="tab-router" data-code-panel="router">
+        <div class="code-head">
+          <span class="code-name">routes.mjs</span>
+          <button class="copy" type="button" data-copy-target="#snippet-router" aria-label="copy router example">copy</button>
+        </div>
+        <pre><code id="snippet-router">import { serve, router, Response } from 'rt:std'
+
+const routes = router()
+  .get('/', () => new Response('home\n'))
+  .get('/users/:id', (request, { params }) => Response.json({ id: params.id }))
+  .mount('/assets', () => new Response('asset\n'))
+  .host('*.example.com', () => new Response('wildcard\n'))
+  .fallback(() => new Response('not found\n', { status: 404 }))
+
+serve({ port: 3002 }, routes.handler)</code></pre>
+      </div>
+
+      <div class="code-panel" role="tabpanel" id="panel-tls" aria-labelledby="tab-tls" data-code-panel="tls">
+        <div class="code-head">
+          <span class="code-name">tls.mjs</span>
+          <button class="copy" type="button" data-copy-target="#snippet-tls" aria-label="copy tls example">copy</button>
+        </div>
+        <pre><code id="snippet-tls">serve(
+  {
+    port: 443,
+    tls: {
+      identities: [
+        { names: ['site.example'], certPath: '/etc/tls/site.crt', keyPath: '/etc/tls/site.key' },
+        { names: ['*.preview.example'], certPath: '/etc/tls/preview.crt', keyPath: '/etc/tls/preview.key' },
+      ],
+      default: { certPath: '/etc/tls/default.crt', keyPath: '/etc/tls/default.key' },
+      reload: true,
+    },
+  },
+  routes.handler,
+)</code></pre>
+      </div>
+
+      <p class="note"><code>serve</code> binds on the ring; the tick loop drives it. One wake is one kernel drain, one signal batch and one effect flush. Save as <code>server.mjs</code>, run <code>jsrex run server.mjs</code>, then <code>curl localhost:3000</code>. TLS with SNI and hot reload is a <code>serve({ tls })</code> option, not a sidecar. No router dependency, no middleware package, no callback pyramid to untangle at 2 a.m.</p>
+    </section>
+
+    <section id="features" class="section">
+      <header class="sec-head">
+        <span class="sec-num">03</span>
+        <h2>what you get</h2>
+        <span class="rule" aria-hidden="true"></span>
+      </header>
+
+      <div class="grid">
+        <article class="card">
+          <h3>signals, not event emitter cosplay</h3>
+          <p>Native cells plus a per-thread update buffer. One completion-queue drain per tick lands as one <code>batch()</code> and one effect flush. Files, environment, clocks, processes, sockets and the runtime's own lifecycle publish into the same system. No timer polls, no intervals.</p>
+        </article>
+        <article class="card">
+          <h3>io_uring or bust</h3>
+          <p>One ring per runtime thread: multishot accept and recv, a provided-buffer ring, fixed files and registered arenas. Kernel buffers are mapped straight into V8; the HTTP request path and kernel payloads are zero-copy arena views. The kernel talks to JS in batches, not one event at a time with a syscall bill on the invoice.</p>
+        </article>
+        <article class="card">
+          <h3>HTTP without the dependency zoo</h3>
+          <p>HTTP/1.1, in-house HTTP/2 server and client plus h2c, HTTP/3 over the ring's UDP, TLS with SNI, hot certificate reload and optional mTLS, SSE, streaming bodies, redirects, gzip and deflate, and a preware/middleware/postware pipeline. <code>router()</code> is the same shape, not a framework.</p>
+        </article>
+        <article class="card">
+          <h3>WebSockets and handoff</h3>
+          <p><code>ws://</code> and <code>wss://</code>, client and server, <code>permessage-deflate</code> with control frames left uncompressed. Accepted TCP fds, bound UDP sockets, live TLS connections, upgraded sockets and parsed requests can move to a worker on two explicit planes — no hidden global.</p>
+        </article>
+        <article class="card">
+          <h3>workers on OS threads</h3>
+          <p>Another runtime per OS thread. Messages and state land as signals in the one tick, with shared buffers and socket/fd handoff. Structured concurrency, wait groups and semaphores come along; the runtime stays alive while a listener, watcher, timer or worker is outstanding.</p>
+        </article>
+        <article class="card">
+          <h3>durable cells</h3>
+          <p><code>rt:cells</code> S0: open and wake, get/put/delete/scan, <code>commit(seq, cv)</code>, one-delta-per-commit <code>watch</code>, gap markers, atomic <code>snapshot</code>, <code>evict</code>, and durable leases with an epoch floor and fenced writes. redb per cell, MVCC reads, crash-safe commits.</p>
+        </article>
+        <article class="card">
+          <h3>the web platform is in the box</h3>
+          <p><code>crypto.subtle</code> (digest, HMAC, AES, HKDF, PBKDF2, ECDSA, Ed25519, X25519, RSA), <code>URL</code>/<code>URLPattern</code>, <code>Blob</code>/<code>File</code>/<code>FileReader</code>, <code>FormData</code>, <code>EventSource</code>, <code>AbortSignal</code>, <code>MessageChannel</code>, <code>navigator.locks</code>, streams with BYOB and <code>tee()</code>, and a headless DOM with real HTML5 tree construction.</p>
+        </article>
+        <article class="card">
+          <h3>child processes, Deno.Command-shaped</h3>
+          <p><code>rt:process</code> gives you <code>output</code>, <code>status</code> and <code>spawn</code>, piping, <code>lines()</code>, text decoding, backpressure, <code>kill</code>, <code>AbortSignal</code> and an <code>sh</code> tagged template. Process stdout and stderr chunks arrive as zero-copy arena views.</p>
+        </article>
+        <article class="card">
+          <h3>desktop is not an afterthought</h3>
+          <p>Clipboard, <code>open</code> and <code>notify</code> over X11 and XDG portals with our own D-Bus client. GPU compute over wgpu, Web Audio DSP with PipeWire/Pulse output, WebKitGTK webview and GPUI windows. X11 is the API; XWayland is the compatibility layer.</p>
+        </article>
+        <article class="card">
+          <h3>a real secret store</h3>
+          <p><code>rt:secrets</code> keeps one AES-256-GCM store in <code>$JSREX_STATE_DIR</code>, with the master key wrapped by <code>systemd-creds</code>, the desktop keyring, or a 0600 file. Built-in PAM authentication and logind sessions are a module away, not a shell-out.</p>
+        </article>
+        <article class="card">
+          <h3>tooling that fits in one binary</h3>
+          <p>REPL, in-loader JSX, network URL imports, a <code>--inspect</code> CDP endpoint, registry-driven help and shell completion, a test runner with fixtures and snapshots, <code>jsrex task</code>, and <code>jsrex serve --watch</code> with a local CA and static fallback.</p>
+        </article>
+        <article class="card">
+          <h3>packages and compile, without npm</h3>
+          <p><code>jsrex add npm:preact@10</code> fetches the module graph, rewrites imports to relative files, vendors them under <code>vendor/</code> and writes one <code>importmap.json</code> entry. <code>jsrex compile</code> appends your entry and reachable modules to a copy of the binary.</p>
+        </article>
+        <article class="card">
+          <h3>modules are <code>.so</code> plugins</h3>
+          <p>The runtime loads modules from <code>$JSREX_MODULES</code>, else <code>modules/</code> next to the executable. Only <code>rt-core</code> registers ops with the engine; the JS surface reaches native code only through <code>core.op(name, ...args)</code>. A capability becomes a module, not a monolith.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="bench" class="section">
+      <header class="sec-head">
+        <span class="sec-num">04</span>
+        <h2>benchmarks, with receipts</h2>
+        <span class="rule" aria-hidden="true"></span>
+      </header>
+
+      <div class="stats">
+        <div class="stat"><span class="stat-value">parity</span><span class="stat-label">with Bun on 12-byte throughput</span></div>
+        <div class="stat"><span class="stat-value">2.0–2.2×</span><span class="stat-label">Deno on the bulk cells</span></div>
+        <div class="stat"><span class="stat-value">2.1–2.8×</span><span class="stat-label">less CPU per request than Deno</span></div>
+        <div class="stat"><span class="stat-value">27 MiB</span><span class="stat-label">QuickJS build vs 67.7 MiB V8</span></div>
+      </div>
+
+      <figure class="chart">
+        <img src="assets/bench/bench-tls-rps.svg" width="1000" height="856" loading="lazy" decoding="async" alt="HTTPS/h1 throughput chart comparing jsrex, Bun, Deno and Node across 12-byte GET, 1 MiB GET, 64 KiB POST and 1 MiB POST.">
+        <figcaption>TLS h1, keep-alive, ECDSA P-256, reusePort, no CPU pinning. 16 server processes on a 32-thread box, two client processes × eight threads, our own <code>rt-bench</code> client, identical certificate, body and headers on every lane. Best of three; zero errors.</figcaption>
+      </figure>
+
+      <p class="note">The honest reading: parity with Bun on throughput — a small win on 64 KiB uploads, a small loss on 1 MiB static GET and uploads. Against Deno the bulk cells are 2.0–2.2×, and jsrex uses 2.1–2.8× less CPU per request. Bun still spends less CPU on uploads; jsrex has the better p99 on three of four cells. The most provisional cell is static GET, where the client can saturate before the servers.</p>
+
+      <figure class="chart">
+        <img src="assets/bench/size-compare.svg" width="880" height="460" loading="lazy" decoding="async" alt="Release binary size chart: V8 is 67.7 MiB stripped, QuickJS is 27.0 MiB stripped, 60.2 percent smaller, with the engine stack as the delta.">
+        <figcaption>One codebase, two engines. The default V8 binary is 67.7 MiB stripped; the QuickJS build is 27.0 MiB, 60.2% smaller. Same ops, same JavaScript, no JIT, and not for untrusted input.</figcaption>
+      </figure>
+
+      <p class="note">Exact harness, CPU and p99 charts, rejected experiments and caveats: <a href="https://github.com/hakt0r/jsrex/blob/master/docs/benchmarks/bench-tls.md">bench-tls.md</a> · <a href="https://github.com/hakt0r/jsrex/blob/master/docs/benchmarks/benchmarks.md">the older protocol matrix</a> · <a href="https://github.com/hakt0r/jsrex/blob/master/docs/benchmarks/size.md">size.md</a>.</p>
+    </section>
+
+    <section id="honest" class="section">
+      <header class="sec-head">
+        <span class="sec-num">05</span>
+        <h2>the honest part</h2>
+        <span class="rule" aria-hidden="true"></span>
+      </header>
+
+      <ul class="trust">
+        <li><strong>working runtime, pre-1.0.</strong> Not a scaffold and not a demo reel: server, TLS, HTTP/2, HTTP/3, WebSocket, workers and handoff are code. Contracts are frozen in <a href="https://github.com/hakt0r/jsrex/blob/master/contracts.md"><code>contracts.md</code></a>; backwards compatibility is not, even with ourselves.</li>
+        <li><strong>fleet.</strong> Replication over HTTP, late-joiner snapshots and peer-first <code>commit({ peer })</code> ship. Automatic peer/node discovery, active health probing, a QUIC transport and any quorum/consensus do not. Cells evict and wake; parked sockets and migration-on-wake do not resume yet.</li>
+        <li><strong>copies.</strong> Client-side HTTP/2 DATA and WebSocket frames still copy. Process <code>stdout</code>/<code>stderr</code> chunks are zero-copy arena views; one-shot <code>output()</code> and stdin staging copy by design. <code>request.forward</code> copies its body by design.</li>
+        <li><strong>protocol edges.</strong> The h2 client reuses a connection sequentially (no multiplexing); <code>quicFetch</code> is handshake-per-request; HTTP/3 datagrams are blocked by the vendored <code>h3</code>.</li>
+        <li><strong>not in this release.</strong> DOM layout and CSSOM, canvas/swapchain, <code>AudioWorklet</code>, <code>decodeAudioData</code>, production certificate lifecycle (rotation/CRL/OCSP), <code>RTCPeerConnection</code>, XDP/AF_XDP, a sandbox, resource quotas.</li>
+        <li><strong>where we lose.</strong> Bun beats us on 1 MiB static GET and uploads; we say so on the benchmark page instead of cropping the chart. If you want a marketing page, this is not it.</li>
+      </ul>
+
+      <div class="not-box">
+        <h3>things we are not doing</h3>
+        <p class="not-list">TypeScript · Node compatibility · a package manager · Windows · macOS · Wayland-native desktop · a sandbox · resource quotas · a registry · a bundler · a dashboard for every noun.</p>
+        <p class="note">The reasoning and exact non-goals live in <a href="https://github.com/hakt0r/jsrex/blob/master/contracts.md"><code>contracts.md</code></a> §6. If you want Node, Node is right there and it is very good at being Node.</p>
+      </div>
+    </section>
+
+    <section id="docs" class="section">
+      <header class="sec-head">
+        <span class="sec-num">06</span>
+        <h2>read the source</h2>
+        <span class="rule" aria-hidden="true"></span>
+      </header>
+
+      <ul class="links">
+        <li>
+          <a href="https://github.com/hakt0r/jsrex">github.com/hakt0r/jsrex</a>
+          <span>the public mirror: crates, <code>js/rt/</code>, tests, bench harness</span>
+        </li>
+        <li>
+          <a href="https://github.com/hakt0r/jsrex/blob/master/docs/getting-started.md">getting started</a>
+          <span>build it, first server, reactivity, routing, first tests, first deploy</span>
+        </li>
+        <li>
+          <a href="https://github.com/hakt0r/jsrex/tree/master/docs">documentation</a>
+          <span>guides, data, internals, benchmarks and the API reference</span>
+        </li>
+        <li>
+          <a href="https://github.com/hakt0r/jsrex/blob/master/docs/api/README.md">API reference</a>
+          <span>one page per built-in <code>rt:</code> module, checked against the live surface</span>
+        </li>
+        <li>
+          <a href="https://github.com/hakt0r/jsrex/blob/master/contracts.md">contracts</a>
+          <span>crate names, op naming, batch-per-drain, frozen invariants and non-goals</span>
+        </li>
+        <li>
+          <a href="https://github.com/hakt0r/jsrex/blob/master/docs/benchmarks/bench-tls.md">benchmarks</a>
+          <span>method, charts, CPU and p99, rejected experiments and caveats</span>
+        </li>
+        <li>
+          <a href="https://github.com/the-shop/mitnc/blob/v1.1/LICENSE">MITNC-1.1</a>
+          <span>the license. Read it before you ship it in a product.</span>
+        </li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span class="foot-brand"><img src="assets/logo.svg" width="18" height="18" alt=""> <a href="https://github.com/hakt0r/jsrex">github.com/hakt0r/jsrex</a></span>
+    <span><a href="https://github.com/the-shop/mitnc/blob/v1.1/LICENSE">MITNC-1.1</a></span>
+    <span>try it: <code>jsrex eval "0"</code></span>
+    <span class="foot-end">no tracking. no external assets. no node_modules.</span>
+  </footer>
+</body>
+</html>
+</span></code></code></code></h2></summary></code></h2></code></code></code></code></code></h2></h3></p></code></h3></p></h3></p></code></h3></code></code></code></h3></p></h3></code></code></code></code></code></h3></code></code></code></code></code></code></code></code></code></code></code></code></h3></code></code></code></code></code></code></code></code></h3></p></code></code></h3></code></code></h3></p></code></code></code></h3></code></code></code></code></h3></code></code></code></h2></code></figcaption></h2></strong></code></strong></code></strong></code></code></code></code></strong></code></code></strong></code></code></code></strong></h3></code></h2></span></code></span></span></span></code></span></span></span></span></code>

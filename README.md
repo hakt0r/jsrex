@@ -8,6 +8,8 @@
 
 <p align="center"><a href="https://github.com/the-shop/mitnc/blob/v1.1/LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.1-red.svg" alt="License: MITNC-1.1"></a></p>
 
+<p align="center"><a href="https://hakt0r.github.io/jsrex/">homepage</a> · <a href="https://github.com/hakt0r/jsrex">github mirror</a> · <a href="https://github.com/hakt0r/jsrex/tree/master/docs">docs</a></p>
+
 **Start here:** [Getting started](./docs/getting-started.md) · [API reference](./docs/api/README.md) · [Guides](./docs/README.md) · [Benchmarks](./docs/benchmarks/benchmarks.md)
 
 **jsrex** (/dʒeɪ.ɛs.rænəˈsɔːrəs rɛks/ — *"jay-es-rannosaurus rex"*) is a reactive
@@ -293,6 +295,13 @@ One chart, both builds: the engine is the delta. V8 and ICU are 31.7 MiB; the
 QuickJS shim and QuickJS are 1.4 MiB, and everything above the engine is the
 same code in both binaries. The two per-crate breakdowns are in
 [the size page](./docs/benchmarks/size.md).
+
+## Website
+
+The homepage lives at <https://hakt0r.github.io/jsrex/> (`site/`). Publish it to
+the `github` remote's `gh-pages` branch with `sh scripts/publish-site.sh`
+(`--dry-run` stages the tree without pushing). GitHub Pages deploys from
+`gh-pages` / root; `.github/workflows/pages.yml` republishes on changes to `site/`.
 
 ## License
 

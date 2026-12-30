@@ -17,7 +17,7 @@ The engine (`deno_core` + V8) is behind the `engine` feature; `rt-cli` defaults
 to the `headless` profile.
 
 ```sh
-git clone https://github.com/your-org/jsrex && cd jsrex
+git clone https://github.com/hakt0r/jsrex && cd jsrex
 
 cargo build --release -p rt-cli                      # headless
 cargo build --release -p rt-cli --features desktop   # + GPU, audio, webview, X11

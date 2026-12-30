@@ -7,12 +7,10 @@ set -eu
 total=${1:-100000}
 par=${2:-256}
 out=${TMPDIR:-/tmp}/jsrex-load
-# Only hosts this node serves: `echo.hazel.example` points at another machine, and its
-# refused connections cost up to 47s each under a parallel burst, starving the
-# pool and making every protocol look slow.
-hosts="hazel.example www.hazel.example cv.hazel.example lemon.example www.lemon.example apricot.example www.apricot.example
-infra.example www.infra.example indigo.example www.indigo.example koala.example www.koala.example
-compl-ai.hazel.example auth.hazel.example acid.hazel.example"
+# List only hosts this node serves: one that points at another machine can cost
+# up to 47s per refused connection under a parallel burst, starving the pool and
+# making every protocol look slow.
+hosts=${HOSTS:-"example.com www.example.com"}
 
 mkdir -p "$out"
 conf=$out/urls.conf

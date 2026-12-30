@@ -4,7 +4,7 @@
 set -eu
 count=${1:-4000}
 par=${2:-256}
-host=${3:-hazel.example}
+host=${3:-example.com}
 out=${TMPDIR:-/tmp}/jsrex-ab
 mkdir -p "$out"
 

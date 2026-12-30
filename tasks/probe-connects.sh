@@ -6,7 +6,7 @@ set -u
 proto=$1
 per=${2:-5}
 par=${3:-64}
-hosts=${HOSTS:-"hazel.example www.hazel.example cv.hazel.example lemon.example compl-ai.hazel.example auth.hazel.example apricot.example infra.example indigo.example koala.example"}
+hosts=${HOSTS:-"example.com www.example.com"}
 out=/tmp/jsrex-probe
 mkdir -p "$out"
 conf=$out/$proto.conf

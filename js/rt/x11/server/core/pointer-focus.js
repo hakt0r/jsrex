@@ -2,7 +2,7 @@
 
 import { EVENT, EVENT_MASK, NOTIFY_DETAIL, NOTIFY_MODE } from '../protocol/opcodes.js'
 import { enter_leave_event } from '../protocol/events.js'
-import { deliver_masked } from '../events.js'
+import { client_mask, deliver_masked } from '../events.js'
 import { deliver_xi_crossings } from '../ext/xinput-events.js'
 import { is_core_master, keyboard_of, pointer_of, resolve_master } from '../input/masters.js'
 
@@ -134,37 +134,53 @@ const path_to_root = (state, window) => {
   return path.reverse()
 }
 
-const active_grab_window = (state, master = null) => {
+const pointer_grab = (state, master = null) => {
   const resolved = resolve_master(state, master)
   const grab = resolved?.grabs?.pointer ?? state.input.grabs?.pointer ?? null
   if (grab === null || grab.client?.closed === true) return null
   const window = state.resources.get(grab.window) ?? null
-  return window?.type === 'window' ? window : null
+  return window?.type === 'window' ? grab : null
 }
 
 const current_window = (state, master = null) => {
-  const grab = active_grab_window(state, master)
-  if (grab !== null) return grab
   const hook = pointer_hook(state)
   return typeof hook === 'function' ? hook(state, master) ?? null : null
 }
 
+const crossing_mask = (type) =>
+  type === EVENT.EnterNotify ? EVENT_MASK.EnterWindow : EVENT_MASK.LeaveWindow
+
+const grab_crossing_mask = (grab, window, mask) =>
+  ((window.id === grab.window ? grab.eventMask : 0) |
+    (grab.ownerEvents ? client_mask(window, grab.client) : 0)) & mask
+
+const crossing_bytes = (state, crossing, time, stateMask) => (client, seq) =>
+  enter_leave_event(crossing.type, seq, {
+    detail: crossing.detail, time, root: state.screen.root, event: crossing.window.id,
+    child: crossing.child, rootX: crossing.rootX, rootY: crossing.rootY,
+    eventX: crossing.eventX, eventY: crossing.eventY, state: stateMask,
+    mode: crossing.mode, sameScreen: true, focus: crossing.focus,
+  }, client.little)
+
+const deliver_core_crossings = (state, plan, time, master, grab) => {
+  const stateMask = mask_of(state, master)
+  for (const crossing of plan) {
+    const mask = crossing_mask(crossing.type)
+    const build = crossing_bytes(state, crossing, time, stateMask)
+    if (grab === null) {
+      deliver_masked(state, crossing.window, mask, build)
+      continue
+    }
+    if (grab_crossing_mask(grab, crossing.window, mask) === 0) continue
+    grab.client.out.push(build(grab.client, grab.client.sequence & 0xffff))
+  }
+}
+
 const deliver_crossings = (state, plan, time, master = null) => {
   if (plan.length === 0) return
-  if (is_core_master(state, master)) {
-    const stateMask = mask_of(state, master)
-    for (const crossing of plan) {
-      const enter = crossing.type === EVENT.EnterNotify
-      deliver_masked(state, crossing.window, enter ? EVENT_MASK.EnterWindow : EVENT_MASK.LeaveWindow, (client, seq) =>
-        enter_leave_event(crossing.type, seq, {
-          detail: crossing.detail, time, root: state.screen.root, event: crossing.window.id,
-          child: crossing.child, rootX: crossing.rootX, rootY: crossing.rootY,
-          eventX: crossing.eventX, eventY: crossing.eventY, state: stateMask,
-          mode: crossing.mode, sameScreen: true, focus: crossing.focus,
-        }, client.little))
-    }
-  }
-  deliver_xi_crossings(state, plan, { time, master })
+  const grab = pointer_grab(state, master)
+  if (is_core_master(state, master)) deliver_core_crossings(state, plan, time, master, grab)
+  deliver_xi_crossings(state, plan, { time, master, grab })
 }
 
 const set_path = (state, path, master = null) => {
@@ -184,6 +200,24 @@ export const capture_pointer_focus = (state, master = null) => {
   set_path(state, path_to_root(state, target), master)
 }
 
+const physical_path = (state, master = null) => {
+  const target = current_window(state, master)
+  return target === null ? null : path_to_root(state, target)
+}
+
+export const pointer_transition = (state, fromWindow, toWindow, {
+  mode = NOTIFY_MODE.Normal, master = null,
+} = {}) => {
+  const pointer = live_pointer(state, master) ?? state.input.pointer
+  if (pointer.syncing === true) return []
+  const fromPath = fromWindow === null ? pointer.path ?? root_path(state) : path_to_root(state, fromWindow)
+  const toPath = toWindow === null ? physical_path(state, master) : path_to_root(state, toWindow)
+  if (toPath === null) return []
+  const plan = crossing_plan(state, fromPath, toPath, mode, master)
+  deliver_crossings(state, plan, state.time, master)
+  return plan
+}
+
 export const sync_pointer_focus = (state, options = {}) => {
   const master = options.master ?? null
   const pointer = live_pointer(state, master) ?? state.input.pointer
@@ -194,7 +228,7 @@ export const sync_pointer_focus = (state, options = {}) => {
   try {
     const fromPath = options.fromPath ?? pointer.path ?? root_path(state)
     const toPath = path_to_root(state, target)
-    const plan = crossing_plan(state, fromPath, toPath, options.mode ?? NOTIFY_MODE.Normal, master)
+    const plan = crossing_plan(state, fromPath, toPath, NOTIFY_MODE.Normal, master)
     deliver_crossings(state, plan, options.time ?? state.time, master)
     const to = set_path(state, toPath, master)
     const pathChanged = fromPath.length !== toPath.length || fromPath.some((entry, index) => entry.id !== toPath[index].id)

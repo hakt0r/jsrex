@@ -264,7 +264,7 @@ const dispatch_xi = (state, target, bit, eventType, format, device, mods) => {
   }
 }
 
-export const deliver_xi_crossings = (state, plan, { time = state.time, master = null } = {}) => {
+export const deliver_xi_crossings = (state, plan, { time = state.time, master = null, grab = null } = {}) => {
   const entry = state.byName?.get('XInputExtension')
   if (entry === undefined) return
   const pair = resolve_master(state, master) ?? core_master(state)
@@ -287,9 +287,16 @@ export const deliver_xi_crossings = (state, plan, { time = state.time, master = 
       eventY: crossing.eventY,
       time,
     }, pair)
+    if (grab !== null && grab.source === 'xi2') {
+      if (!mask_has(grab.xiMask, bit) || grab.client?.closed === true) continue
+      grab.client.out.push(generic_event(grab.client.sequence & 0xffff,
+        { extension: entry.major, eventType, body }, grab.client.little))
+      continue
+    }
     for (const client of state.clients) {
       if (client.closed || !xi_selected(state, client, crossing.window, bit, device)) continue
-      client.out.push(generic_event(client.sequence & 0xffff, { extension: entry.major, eventType, body }, client.little))
+      client.out.push(generic_event(client.sequence & 0xffff,
+        { extension: entry.major, eventType, body }, client.little))
     }
   }
 }

@@ -7,7 +7,7 @@ import { key_event } from '../protocol/events.js'
 import { deliver_to_client } from '../events.js'
 import { absolute_position, child_at, is_viewable } from '../windows.js'
 import { notify_focus, notify_focus_in } from '../core/input.js'
-import { sync_pointer_focus } from '../core/pointer-focus.js'
+import { pointer_transition } from '../core/pointer-focus.js'
 import { deliver_xi_grab } from '../ext/xinput-events.js'
 import { is_core_master, keyboard_of, pointer_of, resolve_master } from '../input/masters.js'
 import { ANY_BUTTON, ANY_KEY, choose, chain_of, create_passive, live, passive_of, record_of } from './passive.js'
@@ -204,6 +204,10 @@ export const grab_pointer = (state, {
     client, window, ownerEvents: ownerEvents !== 0, eventMask, pointerMode, keyboardMode,
     time: grab_time(state, time), confineTo, cursor, xiMask, source, deviceid,
   }
+  const previous = held === null ? null : grabbed_window(state, held.window)
+  const target = grabbed_window(state, window)
+  clamp_to_confine(state, confineTo, master)
+  pointer_transition(state, previous, target, { mode: NOTIFY_MODE.Grab, master })
   grabs.pointer = grab
   grabs.button = null
   grabs.lastPointerTime = grab.time
@@ -211,8 +215,6 @@ export const grab_pointer = (state, {
     grabs.frozen = true
     grabs.frozenBy = client
   } else thaw(state, master)
-  clamp_to_confine(state, confineTo, master)
-  sync_pointer_focus(state, { mode: NOTIFY_MODE.Grab, master })
   return GRAB_STATUS.Success
 }
 
@@ -233,22 +235,24 @@ export const ungrab_pointer = (state, { client, time }, master = null) => {
   const grabs = active_of(state, master)
   const held = active_pointer(state, master)
   if (held === null || !release_allowed(held, client, time)) return
+  const previous = grabbed_window(state, held.window)
   grabs.pointer = null
   if (grabs.frozenBy === client) thaw(state, master)
   if (grabs.keyboard === null && grabs.keyboardFrozenBy === client) clear_keyboard_freeze(grabs)
-  sync_pointer_focus(state, { mode: NOTIFY_MODE.Ungrab, master })
+  pointer_transition(state, previous, null, { mode: NOTIFY_MODE.Ungrab, master })
 }
 
 export const release_client_grabs = (state, client, master = null) => {
   const grabs = active_of(state, master)
   const keyboard = grabs.keyboard?.client === client ? grabs.keyboard : null
   const pointer = grabs.pointer?.client === client ? grabs.pointer : null
+  const previous = pointer === null ? null : grabbed_window(state, pointer.window)
   for (const field of ['key', 'button', 'keyboard', 'pointer']) {
     if (grabs[field]?.client === client) grabs[field] = null
   }
   if (grabs.frozenBy === client) thaw(state, master)
   if (grabs.keyboardFrozenBy === client) clear_keyboard_freeze(grabs)
-  if (pointer !== null) sync_pointer_focus(state, { mode: NOTIFY_MODE.Ungrab, master })
+  if (pointer !== null) pointer_transition(state, previous, null, { mode: NOTIFY_MODE.Ungrab, master })
   if (keyboard !== null) end_grab_focus(state, keyboard.window, master)
 }
 

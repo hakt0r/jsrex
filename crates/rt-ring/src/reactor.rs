@@ -94,6 +94,7 @@ impl Reactor {
             ring,
             slab: Slab::new(entries as usize),
             ready: Vec::new(),
+            ready_fds: Vec::new(),
             retained: Vec::new(),
             deferred: Vec::new(),
             arenas: Vec::new(),
@@ -106,11 +107,13 @@ impl Reactor {
             statx_arena: 0,
             recv: None,
             udp_recv: None,
+            fd_recv: None,
             prefer_buf_ring,
             cq_scratch: Vec::new(),
             sq_dirty: false,
             rearm_scratch: Vec::new(),
             udp_rearm_scratch: Vec::new(),
+            fd_rearm_scratch: Vec::new(),
             reg_syscalls: 0,
         };
         // Internal arena for `Statx` results (id 0). User arenas follow.

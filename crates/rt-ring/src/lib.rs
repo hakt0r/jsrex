@@ -35,6 +35,7 @@ use std::os::unix::io::RawFd;
 mod arena;
 mod eval;
 mod inner;
+mod msg;
 mod op;
 mod parker;
 mod pool;
@@ -113,6 +114,9 @@ pub const RECV_BUF_GROUP: u16 = 0;
 /// recv slot survives instead of being truncated (CONTRACTS §7).
 pub const UDP_RECV_BUF_GROUP: u16 = 1;
 
+/// Buffer group id used for `RecvMsgFd` (stream sockets with `SCM_RIGHTS`).
+pub const FD_RECV_BUF_GROUP: u16 = 2;
+
 /// Bytes the kernel prepends to each multishot-`recvmsg` provided buffer
 /// (`struct io_uring_recvmsg_out`).
 pub const RECVMSG_HEADER_LEN: u32 = 16;
@@ -120,6 +124,20 @@ pub const RECVMSG_HEADER_LEN: u32 = 16;
 /// Name field reserved in each `recvmsg` buffer — `sizeof(struct sockaddr_storage)`,
 /// enough for any IPv4 or IPv6 source address.
 pub const RECVMSG_NAME_LEN: u32 = std::mem::size_of::<libc::sockaddr_storage>() as u32;
+
+/// Maximum descriptors one `recvmsg` can carry (Linux `SCM_MAX_FD`). Reserving
+/// the kernel's full limit means an incoming control message never truncates.
+pub const MAX_PASSED_FDS: usize = 253;
+
+/// `CMSG_SPACE(bytes)` for `bytes` of control payload.
+pub(crate) const fn cmsg_space(bytes: usize) -> usize {
+    let align = std::mem::size_of::<usize>();
+    (std::mem::size_of::<libc::cmsghdr>() + bytes + align - 1) & !(align - 1)
+}
+
+/// Control field reserved in each `RecvMsgFd` buffer for `SCM_RIGHTS`.
+pub const RECVMSG_FD_CONTROL_LEN: usize =
+    cmsg_space(MAX_PASSED_FDS * std::mem::size_of::<RawFd>());
 
 /// Size of `struct statx`; the kernel never writes more.
 const STATX_BUF_LEN: usize = 0x100;

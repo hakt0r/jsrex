@@ -4,42 +4,8 @@ use io_uring::cqueue;
 use io_uring::types::Timespec;
 
 use crate::inner::Inner;
-use crate::{ArenaId, BufRef, Completion, OpId, RECVMSG_HEADER_LEN, RECVMSG_NAME_LEN};
-
-/// A kernel-visible `msghdr` for `sendmsg`/`recvmsg`, owning its `iovec` and
-/// name buffer inline so their addresses stay valid while the op is in flight.
-pub(crate) struct MsgHdr {
-    pub(crate) hdr: libc::msghdr,
-    pub(crate) iov: [libc::iovec; 1],
-    pub(crate) name: Vec<u8>,
-}
-
-impl std::fmt::Debug for MsgHdr {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("MsgHdr")
-            .field("name_len", &self.name.len())
-            .finish()
-    }
-}
-
-impl MsgHdr {
-    pub(crate) fn new() -> Self {
-        // SAFETY: `msghdr`/`iovec` are plain-old-data; a zeroed value is valid.
-        Self {
-            hdr: unsafe { std::mem::zeroed() },
-            iov: [libc::iovec {
-                iov_base: std::ptr::null_mut(),
-                iov_len: 0,
-            }],
-            name: Vec::new(),
-        }
-    }
-}
-
-// SAFETY: `MsgHdr` is plain-old-data plus buffers it owns; its raw pointers name
-// its own inline `iov`/`name` and arena memory. It moves only together with the
-// `Reactor` that owns the ring, so no thread ever shares it.
-unsafe impl Send for MsgHdr {}
+use crate::msg::{recvmsg_parts, MsgHdr};
+use crate::{ArenaId, BufRef, Completion, OpId, RECVMSG_FD_CONTROL_LEN, RECVMSG_NAME_LEN};
 
 /// Owns op state until its completion is reaped. All kernel-pointed data lives
 /// in arenas (stable) or the owned `Vec`s/`CString`s/`Box` here.
@@ -70,10 +36,17 @@ pub(crate) enum Pending {
     RecvMsg {
         _msg: Box<MsgHdr>,
     },
+    RecvMsgFd {
+        _msg: Box<MsgHdr>,
+    },
     Send {
         hold: Option<(ArenaId, u32)>,
     },
     SendMsg {
+        hold: Option<(ArenaId, u32)>,
+        _msg: Box<MsgHdr>,
+    },
+    SendMsgFd {
         hold: Option<(ArenaId, u32)>,
         _msg: Box<MsgHdr>,
     },
@@ -100,6 +73,10 @@ impl Pending {
                 hold: Some((arena, slot)),
             }
             | Pending::SendMsg {
+                hold: Some((arena, slot)),
+                ..
+            }
+            | Pending::SendMsgFd {
                 hold: Some((arena, slot)),
                 ..
             } => inner.release_slot(arena, slot),
@@ -196,14 +173,17 @@ pub(crate) fn reap(inner: &mut Inner, out: &mut Vec<Completion>) -> usize {
 
     let mut n = 0;
     for i in 0..inner.cq_scratch.len() {
-        let (op_id, result, flags) = inner.cq_scratch[i];
+        let (op_id, mut result, flags) = inner.cq_scratch[i];
         let Some(pending) = inner.slab.take_pending(op_id) else {
             // Unknown/internal submission (e.g. buffer provisioning).
             continue;
         };
 
         let is_accept = matches!(&pending, Pending::Accept);
-        let is_recv = matches!(&pending, Pending::RecvMulti | Pending::RecvMsg { .. });
+        let is_recv = matches!(
+            &pending,
+            Pending::RecvMulti | Pending::RecvMsg { .. } | Pending::RecvMsgFd { .. }
+        );
         let is_wait = matches!(&pending, Pending::WaitFd);
         let keep = (is_accept || is_recv || is_wait) && cqueue::more(flags);
 
@@ -249,12 +229,49 @@ pub(crate) fn reap(inner: &mut Inner, out: &mut Vec<Completion>) -> usize {
                         Some(r) => (r.arena(), r.slot()),
                         None => (0, 0),
                     };
-                    match recvmsg_payload(inner, arena, slot_size, bid, result) {
-                        Some(buf) => {
+                    match recvmsg_parts(
+                        inner,
+                        arena,
+                        slot_size,
+                        bid,
+                        result,
+                        RECVMSG_NAME_LEN as usize,
+                        0,
+                    ) {
+                        Some((buf, _)) => {
                             inner.ready.push((op_id, buf));
                             inner.acquire(arena, bid as u32);
                         }
                         None => inner.udp_rearm_scratch.push(bid),
+                    }
+                }
+            }
+            Pending::RecvMsgFd { .. } => {
+                if let Some(bid) = cqueue::buffer_select(flags) {
+                    let (arena, slot_size) = match inner.fd_recv.as_ref() {
+                        Some(r) => (r.arena(), r.slot()),
+                        None => (0, 0),
+                    };
+                    match recvmsg_parts(
+                        inner,
+                        arena,
+                        slot_size,
+                        bid,
+                        result,
+                        0,
+                        RECVMSG_FD_CONTROL_LEN,
+                    ) {
+                        Some((buf, fds)) if buf.len > 0 || !fds.is_empty() => {
+                            result = buf.len as i32;
+                            inner.ready.push((op_id, buf));
+                            inner.ready_fds.push((op_id, fds));
+                            inner.acquire(arena, bid as u32);
+                        }
+                        Some(_) => {
+                            result = 0;
+                            inner.fd_rearm_scratch.push(bid);
+                        }
+                        None => inner.fd_rearm_scratch.push(bid),
                     }
                 }
             }
@@ -281,7 +298,10 @@ pub(crate) fn reap(inner: &mut Inner, out: &mut Vec<Completion>) -> usize {
                     }
                 }
             }
-            Pending::Send { hold } | Pending::Write { hold } | Pending::SendMsg { hold, .. } => {
+            Pending::Send { hold }
+            | Pending::Write { hold }
+            | Pending::SendMsg { hold, .. }
+            | Pending::SendMsgFd { hold, .. } => {
                 if let Some((arena, slot)) = hold {
                     inner.release_slot(*arena, *slot);
                 }
@@ -304,40 +324,4 @@ pub(crate) fn reap(inner: &mut Inner, out: &mut Vec<Completion>) -> usize {
     }
 
     n
-}
-
-/// The payload [`BufRef`] of a multishot-`recvmsg` completion: the kernel writes
-/// an `io_uring_recvmsg_out` header and the reserved name field ahead of the
-/// payload in the same provided buffer, so the payload starts after both.
-fn recvmsg_payload(
-    inner: &Inner,
-    arena: ArenaId,
-    slot_size: usize,
-    bid: u16,
-    result: i32,
-) -> Option<BufRef> {
-    if result < 0 || slot_size == 0 {
-        return None;
-    }
-    let base = bid as usize * slot_size;
-    let payload_start = base
-        .checked_add(RECVMSG_HEADER_LEN as usize)?
-        .checked_add(RECVMSG_NAME_LEN as usize)?;
-    let a = inner.arena(arena)?;
-    if payload_start > a.mem.len() {
-        return None;
-    }
-    // SAFETY: `payload_start <= a.mem.len()`, so the 16-byte header is in bounds.
-    let header = unsafe {
-        std::slice::from_raw_parts(a.mem.as_ptr().add(base), RECVMSG_HEADER_LEN as usize)
-    };
-    let payload_len = u32::from_le_bytes([header[8], header[9], header[10], header[11]]) as usize;
-    if payload_start + payload_len > a.mem.len() {
-        return None;
-    }
-    Some(BufRef {
-        arena,
-        offset: payload_start as u32,
-        len: payload_len as u32,
-    })
 }

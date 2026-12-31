@@ -66,6 +66,18 @@ pub mod ops {
     pub const OP_UDP_HANDOFF: &str = "op_net_udp_handoff";
     /// Adopt a bound UDP socket passed over a named channel.
     pub const OP_UDP_ADOPT: &str = "op_net_udp_adopt";
+    /// Connect a Unix stream socket (path or abstract address).
+    pub const OP_UNIX_CONNECT: &str = "op_net_unix_connect";
+    /// Send bytes and optional `SCM_RIGHTS` descriptors on a Unix socket.
+    pub const OP_UNIX_SEND: &str = "op_net_unix_send";
+    /// Receive bytes and any `SCM_RIGHTS` descriptors from a Unix socket.
+    pub const OP_UNIX_RECV: &str = "op_net_unix_recv";
+    /// Close a Unix socket.
+    pub const OP_UNIX_CLOSE: &str = "op_net_unix_close";
+    /// Interrupt a pending Unix socket receive without closing the socket.
+    pub const OP_UNIX_CANCEL: &str = "op_net_unix_cancel";
+    /// Close a raw descriptor received on a Unix socket.
+    pub const OP_UNIX_CLOSE_FD: &str = "op_net_unix_close_fd";
 
     /// Every op this crate owns, in freeze order.
     pub const ALL: &[&str] = &[
@@ -89,10 +101,16 @@ pub mod ops {
         OP_UDP_CLOSE,
         OP_UDP_HANDOFF,
         OP_UDP_ADOPT,
+        OP_UNIX_CONNECT,
+        OP_UNIX_SEND,
+        OP_UNIX_RECV,
+        OP_UNIX_CLOSE,
+        OP_UNIX_CANCEL,
+        OP_UNIX_CLOSE_FD,
     ];
 }
 
-pub use rt_net_client::{cancel, dns, fetch, udp};
+pub use rt_net_client::{cancel, dns, fetch, udp, unix};
 pub use rt_net_common::{handoff, http, sse, sys, url};
 pub use rt_net_server::{pool, server};
 
@@ -127,6 +145,7 @@ pub use server::{
 };
 pub use sse::{ServerSentEvent, SseSource};
 pub use udp::{Datagram, UdpSocket};
+pub use unix::{UnixAddress, UnixMessage, UnixSocket};
 pub use url::{Url, UrlError};
 pub use ws::{
     accept_headers, accept_headers_with, accept_key, append_message, append_message_rsv1,

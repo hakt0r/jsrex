@@ -24,7 +24,7 @@ import {
 | From | Names |
 | --- | --- |
 | [`rt:signals`](./signals.md) | `signal`, `computed`, `effect`, `batch` |
-| [`rt:net`](./net.md) | `serve`, `fetch`, `Request`, `Response`, `Headers`, `file`, `ServerSentEvent`, `EventSource`, `sse`, `WebSocket`, `upgrade`, `ServerWebSocket`, `UdpSocket`, `udp`, `router`, `proxy`, `adoptSocket`, `adoptRequests` |
+| [`rt:net`](./net.md) | `serve`, `fetch`, `Request`, `Response`, `Headers`, `file`, `ServerSentEvent`, `EventSource`, `sse`, `WebSocket`, `upgrade`, `ServerWebSocket`, `UdpSocket`, `udp`, `UnixSocket`, `unix`, `router`, `proxy`, `adoptSocket`, `adoptRequests` |
 | [`rt:http`](./http.md) | `serve`, `fetch`, `sse`, `tunnel` (the TLS-aware versions win) |
 | [`rt:io`](./io.md) | `readFile`, `writeFile`, `appendFile`, `stat`, `readDir`, `mkdir`, `chmod`, `rename`, `remove`, `env`, `fileSignal`, `envSignal` |
 | `config.js` | `loadConfig`, `configValue`, `appSection`, `configDir`, `configFile`, `stateDir` |

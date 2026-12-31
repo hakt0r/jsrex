@@ -5,12 +5,13 @@ use std::time::Duration;
 
 use io_uring::{opcode, squeue, types};
 
-use crate::eval::{MsgHdr, Pending};
+use crate::eval::Pending;
 use crate::inner::Inner;
-use crate::sqe::fd_new;
-use crate::{
-    BufRef, FdRef, OpId, EXTERNAL_BASE, RECVMSG_NAME_LEN, RECV_BUF_GROUP, UDP_RECV_BUF_GROUP,
+use crate::msg::{
+    build_recv_msg_fd, build_recv_msg_udp, build_send_fds, build_send_to, resolve_ref,
 };
+use crate::sqe::fd_new;
+use crate::{BufRef, FdRef, OpId, RECV_BUF_GROUP};
 
 /// An operation to submit to the ring.
 ///
@@ -81,6 +82,18 @@ pub enum Op {
     /// the source address is read back with
     /// [`recvmsg_source`](crate::net::recvmsg_source).
     RecvMsg { fd: FdRef },
+    /// Multishot `recvmsg(2)` from the fd-passing provided-buffer group,
+    /// capturing `SCM_RIGHTS` descriptors. Each completion yields a [`BufRef`]
+    /// naming the payload and its descriptors via
+    /// [`Reactor::take_refs_fds`](crate::Reactor::take_refs_fds).
+    RecvMsgFd { fd: FdRef },
+    /// `sendmsg(2)` from an arena [`BufRef`] on a connected socket, attaching
+    /// `fds` with `SCM_RIGHTS`. Completes with the byte count.
+    SendMsgFd {
+        fd: FdRef,
+        buf: BufRef,
+        fds: Vec<RawFd>,
+    },
     /// Generic fd readiness via `POLL_ADD` (no payload is consumed). One-shot
     /// yields the `revents` bitmask once; `multishot` keeps producing masks
     /// until cancelled or it errors (`IORING_CQE_F_MORE` says it stays armed).
@@ -91,37 +104,6 @@ pub enum Op {
     },
     /// Cancel an in-flight operation by its [`OpId`].
     Cancel { target: OpId },
-}
-
-/// Resolve a [`BufRef`] to `(base pointer, slot size, slot index)` in `inner`.
-fn resolve_ref(inner: &Inner, r: BufRef) -> io::Result<(*const u8, usize, u32)> {
-    if r.arena >= EXTERNAL_BASE {
-        let ext =
-            inner.ext.get(&r.arena).copied().ok_or_else(|| {
-                io::Error::new(io::ErrorKind::InvalidInput, "unknown external arena")
-            })?;
-        if r.offset as usize + r.len as usize > ext.len {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "external buf ref out of bounds",
-            ));
-        }
-        return Ok((ext.ptr, ext.len.max(1), 0));
-    }
-    let a = inner
-        .arena(r.arena)
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "unknown arena"))?;
-    let end = r.offset as usize + r.len as usize;
-    if end > a.mem.len() {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "buf ref out of arena bounds",
-        ));
-    }
-    let slot = a
-        .slot_of(r.offset)
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "buf ref offset invalid"))?;
-    Ok((a.mem.as_ptr(), a.slot, slot))
 }
 
 /// Build the SQE and [`Pending`] owner for an [`Op`].
@@ -308,52 +290,10 @@ pub(crate) fn build_op(
             (entry, Pending::Connect { _addr: addr })
         }
 
-        Op::SendTo { fd, buf, addr } => {
-            let (base, _slot_size, slot) = resolve_ref(inner, buf)?;
-            // SAFETY: `resolve_ref` checked the ref lies within the arena.
-            let ptr = unsafe { base.add(buf.offset as usize) };
-            let mut msg = Box::new(MsgHdr::new());
-            msg.name = addr;
-            msg.iov[0] = libc::iovec {
-                iov_base: ptr as *mut libc::c_void,
-                iov_len: buf.len as usize,
-            };
-            msg.hdr.msg_name = msg.name.as_mut_ptr() as *mut libc::c_void;
-            msg.hdr.msg_namelen = msg.name.len() as libc::socklen_t;
-            msg.hdr.msg_iov = msg.iov.as_mut_ptr();
-            msg.hdr.msg_iovlen = 1;
-            let entry = fd_new!(fd, opcode::SendMsg::new, &msg.hdr as *const libc::msghdr)
-                .build()
-                .user_data(id);
-            inner.acquire(buf.arena, slot);
-            (
-                entry,
-                Pending::SendMsg {
-                    hold: Some((buf.arena, slot)),
-                    _msg: msg,
-                },
-            )
-        }
-
-        Op::RecvMsg { fd } => {
-            if inner.udp_recv.is_none() {
-                return Err(io::Error::new(
-                    io::ErrorKind::Unsupported,
-                    "no UDP recv buffer group registered; call ensure_udp_recv_arena first",
-                ));
-            }
-            let mut msg = Box::new(MsgHdr::new());
-            msg.hdr.msg_namelen = RECVMSG_NAME_LEN as libc::socklen_t;
-            let entry = fd_new!(
-                fd,
-                opcode::RecvMsgMulti::new,
-                &msg.hdr as *const libc::msghdr,
-                UDP_RECV_BUF_GROUP
-            )
-            .build()
-            .user_data(id);
-            (entry, Pending::RecvMsg { _msg: msg })
-        }
+        Op::SendTo { fd, buf, addr } => build_send_to(id, fd, buf, addr, inner)?,
+        Op::RecvMsg { fd } => build_recv_msg_udp(id, fd, inner)?,
+        Op::RecvMsgFd { fd } => build_recv_msg_fd(id, fd, inner)?,
+        Op::SendMsgFd { fd, buf, fds } => build_send_fds(id, fd, buf, fds, inner)?,
 
         Op::WaitFd {
             fd,

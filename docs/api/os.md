@@ -211,7 +211,9 @@ if (revents & (FD.HANGUP | FD.ERROR)) close()
 ```
 
 `options.timeout` rejects with `TimeoutError`; `options.signal` cancels through
-`op_ring_cancel`; kernel failures reject with `{ errno }`.
+`op_ring_cancel`; kernel failures reject with `{ errno }`. For a jsrex-owned
+Unix stream socket with `SCM_RIGHTS` message I/O, use [`rt:net`'s `unix`](./net.md#unix)
+instead.
 
 ## `FD`
 

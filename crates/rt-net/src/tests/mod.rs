@@ -13,6 +13,7 @@ mod client;
 mod loopback;
 mod pool;
 mod udp;
+mod unix;
 mod unit;
 mod ws;
 mod ws_deflate;

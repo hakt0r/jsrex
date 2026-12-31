@@ -16,6 +16,7 @@
 
 mod fdpass;
 mod listen;
+mod unix;
 
 /// Named socket-handoff channels.
 ///
@@ -30,6 +31,7 @@ pub mod handoff;
 
 pub use fdpass::{into_raw, raw, recv_fd, send_fd, socketpair};
 pub use listen::{listen_reuseport, ListenerPool};
+pub use unix::{unix_socket, UnixAddress};
 
 use std::io;
 use std::mem::{size_of, zeroed};

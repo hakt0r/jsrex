@@ -8,6 +8,45 @@ use crate::{ArenaId, Completion, OpId};
 use super::Reactor;
 
 impl Reactor {
+    /// Like [`take_refs`](Self::take_refs), but pairs each payload ref with the
+    /// descriptors its `RecvMsgFd` completion carried (possibly empty). Refs and
+    /// descriptors are drained in the same order the kernel produced them.
+    pub fn take_refs_fds(
+        &self,
+        id: OpId,
+    ) -> Vec<(crate::BufRef, Vec<std::os::unix::io::OwnedFd>)> {
+        let mut guard = lock(&self.inner);
+        let inner = &mut *guard;
+        let mut refs = Vec::new();
+        let mut index = 0;
+        while index < inner.ready.len() {
+            if inner.ready[index].0 == id {
+                refs.push(inner.ready.remove(index).1);
+            } else {
+                index += 1;
+            }
+        }
+        let mut fd_entries = Vec::new();
+        let mut index = 0;
+        while index < inner.ready_fds.len() {
+            if inner.ready_fds[index].0 == id {
+                fd_entries.push(inner.ready_fds.remove(index).1);
+            } else {
+                index += 1;
+            }
+        }
+        let mut out = Vec::with_capacity(refs.len());
+        let mut fd_iter = fd_entries.into_iter();
+        for buf in refs {
+            let fds = match fd_iter.next() {
+                Some(fds) => fds,
+                None => Vec::new(),
+            };
+            out.push((buf, fds));
+        }
+        out
+    }
+
     /// Watch `op` outside the routing tables. Idempotent; safe across a
     /// multishot re-arm. Its completions are parked in `retained` for the owner.
     pub fn watch_op(&self, op: OpId) {
@@ -28,6 +67,7 @@ impl Reactor {
         }
         let mut guard = lock(&self.inner);
         guard.release_ready(op);
+        guard.release_fds(op);
         guard.retained.retain(|c| c.op != op);
     }
 

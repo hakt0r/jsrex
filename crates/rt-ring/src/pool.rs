@@ -12,7 +12,7 @@ use std::io;
 use crate::inner::Inner;
 use crate::reactor::Reactor;
 use crate::sqe::lock;
-use crate::{ArenaId, UDP_RECV_BUF_GROUP};
+use crate::{ArenaId, FD_RECV_BUF_GROUP, UDP_RECV_BUF_GROUP};
 
 impl Reactor {
     /// Ensure a dedicated `RecvMsg` (UDP) buffer group exists on this reactor,
@@ -35,6 +35,25 @@ impl Reactor {
         }
         let id = inner.add_arena(slot, count)?;
         arm_udp_source(inner, id)
+    }
+
+    /// Ensure a dedicated `RecvMsgFd` (fd-passing stream) buffer group exists on
+    /// this reactor, backed by an arena of `count` slots of `slot` bytes.
+    /// Idempotent, and separate from the TCP and UDP groups.
+    pub fn ensure_fd_recv_arena(&self, slot: usize, count: usize) -> io::Result<ArenaId> {
+        if slot == 0 || count == 0 {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "arena slot and count must be non-zero",
+            ));
+        }
+        let mut guard = lock(&self.inner);
+        let inner = &mut *guard;
+        if let Some(r) = inner.fd_recv.as_ref() {
+            return Ok(r.arena());
+        }
+        let id = inner.add_arena(slot, count)?;
+        arm_fd_source(inner, id)
     }
 
     /// The number of live (registered, not dropped) arenas. Tombstoned ids left
@@ -114,6 +133,22 @@ fn arm_udp_source(inner: &mut Inner, id: ArenaId) -> io::Result<ArenaId> {
             Err(io::Error::new(
                 io::ErrorKind::Unsupported,
                 "could not register the UDP receive buffer group",
+            ))
+        }
+    }
+}
+
+fn arm_fd_source(inner: &mut Inner, id: ArenaId) -> io::Result<ArenaId> {
+    match inner.setup_source(id, FD_RECV_BUF_GROUP) {
+        Some(source) => {
+            inner.fd_recv = Some(source);
+            Ok(id)
+        }
+        None => {
+            inner.free_arena(id);
+            Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "could not register the fd-passing receive buffer group",
             ))
         }
     }

@@ -4,6 +4,23 @@ Newest first, one line per user-visible change. Rationale that matters after the
 commit lives in [`docs/internals/decisions.md`](./docs/internals/decisions.md); measured numbers live
 in [`docs/benchmarks/bench-tls.md`](./docs/benchmarks/bench-tls.md).
 
+## 0.3.0 — Unix socket message I/O
+
+### Engine
+
+- `rt_ring` gained `Op::SendMsgFd` and multishot `Op::RecvMsgFd` over dedicated
+  provided buffers: `sendmsg`/`recvmsg` attach and return `SCM_RIGHTS`
+  descriptors, with HUP, timeout and cancel handled by the reactor.
+- `rt-net` owns connected Unix stream sockets (path and Linux abstract
+  addresses) and performs their message I/O through io_uring, including
+  descriptor passing; no external-fd adopter or readiness polling is required.
+
+### Network
+
+- `rt:net` gained `unix.connect(address)` and `UnixSocket.sendmsg` /
+  `recvmsg` / `closeFd` / `close`, returning zero-copy payload views and
+  caller-owned received descriptors ([docs/api/net.md](./docs/api/net.md)).
+
 ## 0.2.0 — raw-fd readiness
 
 ### Engine

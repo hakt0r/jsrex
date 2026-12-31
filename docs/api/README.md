@@ -59,7 +59,7 @@ functions are re-exported by `rt:std` (`loadConfig`, `configValue`, `appSection`
 
 | Module | What it gives you | Page |
 | --- | --- | --- |
-| `rt:net` | `serve`, `fetch`, `router`, `WebSocket`, `sse`, `udp`, `proxy`, Web API classes | [net](./net.md) |
+| `rt:net` | `serve`, `fetch`, `router`, `WebSocket`, `sse`, `udp`, `unix`, `proxy`, Web API classes | [net](./net.md) |
 | `rt:http` | HTTPS/TLS superset of `serve`/`fetch`, `tunnel`, middleware pipeline | [http](./http.md) |
 | `rt:pubsub` | WebSocket query/response and topic fan-out for live apps | [pubsub](./pubsub.md) |
 | `rt:quic` | HTTP/3 `serve`, `quicFetch` | [quic](./quic.md) |

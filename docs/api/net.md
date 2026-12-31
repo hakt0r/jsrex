@@ -10,6 +10,7 @@ import {
   sse, ServerSentEvent, EventSource,
   WebSocket, upgrade, ServerWebSocket,
   UdpSocket, udp,
+  UnixSocket, unix,
   adoptSocket, adoptRequests,
 } from 'rt:net'
 ```
@@ -278,6 +279,48 @@ arming a second one. Datagrams already delivered are queued for the next call,
 never stolen or dropped, and the op is cancelled only after its datagram has
 been returned. One consequence for handoff: a socket cannot be passed while a
 receive is still armed.
+
+## `unix`
+
+```js
+import { unix } from 'rt:std'
+
+const socket = await unix.connect({ path: '/run/user/1000/bus' })
+// or: await unix.connect({ abstract: 'dbus-…' }) / await unix.connect('/tmp/sock')
+
+await socket.sendmsg(bytes, [fd])
+const { data, fds } = await socket.recvmsg({ timeout: 1000 })
+await socket.close()
+```
+
+`unix.connect` opens a jsrex-owned Unix stream socket and connects it through
+the reactor; no polling and no externally owned fd are needed. The address is a
+path string, `{ path }`, or a Linux `{ abstract }` name.
+
+| Member | Meaning |
+| --- | --- |
+| `sendmsg(data, fds = [], options?)` | Send bytes, attaching `fds` with `SCM_RIGHTS` on the first write; resolves the byte count |
+| `recvmsg(options?)` | Await `{ data, fds }`; `data` is a zero-copy view, `fds` are caller-owned descriptors; resolves `null` at EOF |
+| `close()` | Cancel a pending receive and close the socket |
+| `closeFd(fd)` | Close a descriptor received from `recvmsg` (also `unix.closeFd`) |
+
+Both `sendmsg` and `recvmsg` accept `{ timeout, signal }`. A timeout rejects
+with `TimeoutError` and leaves the socket usable; abort cancels a pending
+receive. The receive buffer is a provided-buffer group with the full `SCM_RIGHTS`
+control field, so stream data and descriptors arrive together; descriptor
+passing is one-shot per operation and the kernel transport (socket, sendmsg,
+recvmsg, HUP, cancel) stays in io_uring.
+
+```js
+// A D-Bus-style transport loop over the socket
+let pending = new Uint8Array(0)
+for (;;) {
+  const message = await socket.recvmsg({ timeout: 5000 })
+  if (message === null) break
+  pending = concat(pending, message.data.retain())
+  socket.closeFd(message.fds[0])
+}
+```
 
 ## `proxy(target, options)`
 

@@ -52,4 +52,10 @@ export const OPS = {
   udpClose: 'op_net_udp_close',
   udpHandoff: 'op_net_udp_handoff',
   udpAdopt: 'op_net_udp_adopt',
+  unixConnect: 'op_net_unix_connect',
+  unixSend: 'op_net_unix_send',
+  unixRecv: 'op_net_unix_recv',
+  unixClose: 'op_net_unix_close',
+  unixCancel: 'op_net_unix_cancel',
+  unixCloseFd: 'op_net_unix_close_fd',
 }

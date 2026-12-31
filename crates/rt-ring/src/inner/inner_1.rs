@@ -17,6 +17,18 @@ impl Inner {
         self.udp_recv.as_ref().map(|r| r.arena())
     }
 
+    pub(crate) fn fd_recv_arena(&self) -> Option<ArenaId> {
+        self.fd_recv.as_ref().map(|r| r.arena())
+    }
+
+    /// Close every descriptor a `RecvMsgFd` op delivered but its owner never
+    /// took (unwatch/close), so descriptors cannot leak past their op.
+    pub(crate) fn release_fds(&mut self, op: OpId) -> usize {
+        let before = self.ready_fds.len();
+        self.ready_fds.retain(|(id, _)| *id != op);
+        before - self.ready_fds.len()
+    }
+
     pub(crate) fn acquire(&mut self, arena: ArenaId, slot: u32) {
         if let Some(a) = self.arena_mut(arena) {
             if let Some(r) = a.refs.get_mut(slot as usize) {
@@ -54,6 +66,8 @@ impl Inner {
             self.rearm_scratch.push(slot as u16);
         } else if self.udp_recv_arena() == Some(arena) {
             self.udp_rearm_scratch.push(slot as u16);
+        } else if self.fd_recv_arena() == Some(arena) {
+            self.fd_rearm_scratch.push(slot as u16);
         }
     }
 
@@ -118,7 +132,13 @@ impl Inner {
             &mut self.udp_rearm_scratch,
             &self.arenas,
         );
-        recv + udp
+        let fd = rearm_source(
+            &mut self.ring,
+            &mut self.fd_recv,
+            &mut self.fd_rearm_scratch,
+            &self.arenas,
+        );
+        recv + udp + fd
     }
 
     /// Free a registered arena once no slot in it is in use. While a slot still
@@ -180,7 +200,10 @@ impl Inner {
     }
 
     pub(crate) fn is_internal(&self, id: ArenaId) -> bool {
-        id == self.statx_arena || self.recv_arena() == Some(id) || self.udp_recv_arena() == Some(id)
+        id == self.statx_arena
+            || self.recv_arena() == Some(id)
+            || self.udp_recv_arena() == Some(id)
+            || self.fd_recv_arena() == Some(id)
     }
 
     pub(crate) fn sweep_pool(&mut self) {

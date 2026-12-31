@@ -18,6 +18,7 @@ use self::inspect::*;
 use self::io::*;
 use self::net::*;
 use self::net_udp::*;
+use self::net_unix::*;
 use self::net_ws::*;
 use self::os::*;
 use self::proc::*;
@@ -50,6 +51,7 @@ pub(crate) mod inspect;
 pub(crate) mod io;
 pub(crate) mod net;
 pub(crate) mod net_udp;
+pub(crate) mod net_unix;
 pub(crate) mod net_ws;
 pub(crate) mod os;
 pub(crate) mod proc;
@@ -211,6 +213,12 @@ deno_core::extension!(
         op_net_udp_close,
         op_net_udp_handoff,
         op_net_udp_adopt,
+        op_net_unix_connect,
+        op_net_unix_send,
+        op_net_unix_recv,
+        op_net_unix_close,
+        op_net_unix_cancel,
+        op_net_unix_close_fd,
     ],
 );
 

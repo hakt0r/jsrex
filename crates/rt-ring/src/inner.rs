@@ -30,6 +30,9 @@ pub(crate) struct Inner {
     pub(crate) slab: Slab,
     /// Payload refs for completed ops, in arrival order.
     pub(crate) ready: Vec<(OpId, BufRef)>,
+    /// Descriptors delivered by `RecvMsgFd` completions, one entry per payload
+    /// ref in `ready` (possibly empty), in arrival order.
+    pub(crate) ready_fds: Vec<(OpId, Vec<std::os::unix::io::OwnedFd>)>,
     /// Completions reaped by one waiter but not meant for it. They are handed
     /// back out by the next [`drain`](crate::Reactor::drain), so two concurrent
     /// async ops cannot steal each other's completions.
@@ -61,6 +64,9 @@ pub(crate) struct Inner {
     /// [`UDP_RECV_BUF_GROUP`](crate::UDP_RECV_BUF_GROUP). Sized for a full
     /// datagram so large datagrams are not truncated by the TCP recv pool.
     pub(crate) udp_recv: Option<RecvSource>,
+    /// Dedicated fd-passing `RecvMsgFd` buffer source, in
+    /// [`FD_RECV_BUF_GROUP`](crate::FD_RECV_BUF_GROUP).
+    pub(crate) fd_recv: Option<RecvSource>,
     /// Test hook: when false, force the classic recv fallback.
     pub(crate) prefer_buf_ring: bool,
     pub(crate) cq_scratch: Vec<(u64, i32, u32)>,
@@ -69,6 +75,7 @@ pub(crate) struct Inner {
     pub(crate) sq_dirty: bool,
     pub(crate) rearm_scratch: Vec<u16>,
     pub(crate) udp_rearm_scratch: Vec<u16>,
+    pub(crate) fd_rearm_scratch: Vec<u16>,
     /// Count of `register_buffers`/`register_buffers_update` syscalls issued,
     /// for asserting that steady-state traffic stops registering arenas.
     pub(crate) reg_syscalls: u64,

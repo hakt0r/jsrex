@@ -19,6 +19,12 @@ impl CancelToken {
 
     pub fn cancel(&self) -> Option<u64> {
         self.cancelled.store(true, Ordering::SeqCst);
+        self.interrupt()
+    }
+
+    /// Cancel the currently armed op without marking the socket dead, so an
+    /// interrupted receive can re-arm later.
+    pub fn interrupt(&self) -> Option<u64> {
         match self.inflight.load(Ordering::SeqCst) {
             0 => None,
             op => Some(op),

@@ -32,14 +32,9 @@ pub const TX_SLOT: usize = 16_384;
 /// connection (one in flight, one accumulating), so this covers ~512 connections.
 pub const TX_COUNT: usize = 1024;
 
-/// Register the receive arena once per reactor. The *first* arena registered
-/// becomes the reactor's provided-buffer receive source
-/// ([`Reactor::register_arena`]).
+/// Register the receive arena once per reactor, on first use by a socket.
 pub fn ensure_recv_arena(reactor: &Reactor) -> io::Result<ArenaId> {
-    match reactor.recv_uses_buf_ring() {
-        Some(_) => Ok(0), // already registered; arena 0 is the recv source
-        None => reactor.register_arena(RECV_SLOT, RECV_COUNT),
-    }
+    reactor.ensure_recv_arena(RECV_SLOT, RECV_COUNT)
 }
 
 /// A transmit arena with a free-slot list.

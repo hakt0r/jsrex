@@ -102,7 +102,7 @@ impl OsRuntime {
     pub fn on_signal(&mut self, signals: &mut Signals, signo: i32) -> io::Result<CellId> {
         let source = signal::open(signo)?;
         // Each watch parks its read straight into its own one-slot arena.
-        let arena = self.reactor.register_arena(signal::EVENTFD_LEN, 1)?;
+        let arena = self.reactor.register_plain_arena(signal::EVENTFD_LEN, 1)?;
         let cell = signals.alloc(0u64);
         let op = signal::arm(&self.reactor, source.fd(), arena)?;
         let idx = self.signals.len();

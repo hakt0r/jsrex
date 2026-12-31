@@ -38,7 +38,7 @@ where
     F: FnMut(),
 {
     let slot_size = buf_size.max(4096);
-    let arena = reactor.register_arena(slot_size, 2)?;
+    let arena = reactor.register_plain_arena(slot_size, 2)?;
     let mut pipes = [
         Drain::new(spawned.take_stdout(), 0),
         Drain::new(spawned.take_stderr(), 1),

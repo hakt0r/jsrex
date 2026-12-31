@@ -11,7 +11,7 @@ use std::io;
 use std::rc::Rc;
 
 use deno_core::OpState;
-use rt_net::{Incoming, WsClient, WsMessage};
+use rt_net::{Incoming, WsClient, WsMessage, WsSender};
 
 use super::super::wire::{BodyBytes, Bytes};
 use super::ws_slot::ClientSlot;
@@ -29,11 +29,18 @@ pub(crate) use self::server::{
     op_net_ws_upgrade,
 };
 
+/// One live client connection: the receive slot plus a sender handle that may
+/// write while a receive op owns the client.
+pub(crate) struct WsConnection {
+    pub(crate) slot: Rc<ClientSlot<WsClient>>,
+    pub(crate) sender: WsSender,
+}
+
 /// Live client connections, keyed by the id returned to JS.
 #[derive(Default)]
 pub(crate) struct WsRegistry {
     next: u32,
-    clients: HashMap<u32, Rc<ClientSlot<WsClient>>>,
+    clients: HashMap<u32, Rc<WsConnection>>,
 }
 
 #[derive(deno_core::serde::Deserialize)]

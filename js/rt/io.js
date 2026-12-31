@@ -128,7 +128,10 @@ const diskRead = async (path) => bytesOf(await op(OP.READ_FILE, path))
 export async function readFile(path, opts = {}) {
   const embedded = await assetBytes(path)
   const bytes = embedded == null ? await diskRead(path) : bytesOf(embedded)
-  return opts.encoding ? new TextDecoder(opts.encoding).decode(bytes) : bytes
+  if (!opts.encoding) return bytes
+  const text = new TextDecoder(opts.encoding).decode(bytes)
+  if (typeof bytes.release === 'function') bytes.release()
+  return text
 }
 
 export async function writeFile(path, data) {

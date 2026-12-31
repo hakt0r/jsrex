@@ -10,7 +10,7 @@ use deno_core::OpState;
 use rt_ring::{ArenaId, BufRef, Completion, FdRef, Op, OpId, Reactor};
 use rt_signals::{CellId, Signals};
 
-use super::super::{RuntimeState, Submitted, READ_COUNT, READ_SLOT};
+use super::super::{RuntimeState, Submitted, READ_COUNT, READ_SLOT, RECV_COUNT, RECV_SLOT};
 
 /// Bridges `rt_ring::Completion`s into the signals registry for rt-core's own
 /// low-level `op_ring_*` ops.
@@ -65,7 +65,7 @@ impl ReactorSource {
         let arena = match self.read_arena {
             Some(arena) => arena,
             None => {
-                let arena = self.reactor.register_arena(READ_SLOT, READ_COUNT)?;
+                let arena = self.reactor.register_plain_arena(READ_SLOT, READ_COUNT)?;
                 self.read_arena = Some(arena);
                 arena
             }
@@ -368,7 +368,9 @@ pub(crate) fn op_ring_recv(
     fd: i32,
     fixed: bool,
 ) -> Result<Submitted, io::Error> {
-    let (op, cell) = state.borrow_mut::<RuntimeState>().submit(Op::Recv {
+    let runtime = state.borrow_mut::<RuntimeState>();
+    runtime.reactor.ensure_recv_arena(RECV_SLOT, RECV_COUNT)?;
+    let (op, cell) = runtime.submit(Op::Recv {
         fd: fd_ref(fd, fixed),
     })?;
     Ok((op, cell))

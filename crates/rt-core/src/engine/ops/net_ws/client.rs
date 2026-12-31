@@ -11,8 +11,8 @@ use super::super::super::wire::Bytes;
 use super::super::super::RuntimeState;
 use super::super::ws_slot::ClientSlot;
 use super::{
-    event_reply, with_registry, WsCloseArgs, WsConnectArgs, WsEventReply, WsIdArgs, WsIdReply,
-    WsOk, WsRegistry, WsSendArgs,
+    event_reply, with_registry, WsCloseArgs, WsConnectArgs, WsConnection, WsEventReply, WsIdArgs,
+    WsIdReply, WsOk, WsRegistry, WsSendArgs,
 };
 
 /// `op_net_ws_connect` — open a client WebSocket and complete the handshake.
@@ -24,14 +24,16 @@ pub(crate) async fn op_net_ws_connect(
 ) -> Result<WsIdReply, io::Error> {
     let reactor = reactor_of(&state);
     let client = WsClient::connect(&reactor, &args.url).await?;
+    let sender = client.sender();
     let cancel = client.cancel_token();
     let mut state = state.borrow_mut();
     let id = with_registry(&mut state, |registry| {
         let id = registry.next;
         registry.next = registry.next.wrapping_add(1).max(1);
+        let slot = ClientSlot::new(client, reactor, cancel);
         registry
             .clients
-            .insert(id, ClientSlot::new(client, reactor, cancel));
+            .insert(id, Rc::new(WsConnection { slot, sender }));
         id
     });
     Ok(WsIdReply { id })
@@ -44,7 +46,8 @@ pub(crate) async fn op_net_ws_recv(
     state: Rc<RefCell<OpState>>,
     #[serde] args: WsIdArgs,
 ) -> Result<WsEventReply, io::Error> {
-    let slot = slot_of(&state, args.id)?;
+    let connection = connection_of(&state, args.id)?;
+    let slot = &connection.slot;
     if slot.is_closed() {
         return Ok(close_reply());
     }
@@ -71,20 +74,18 @@ pub(crate) async fn op_net_ws_send(
     #[serde] args: WsSendArgs,
 ) -> Result<WsOk, io::Error> {
     let data = args.data.map(|b| b.0).unwrap_or_default();
-    let slot = slot_of(&state, args.id)?;
-    let mut client = slot.take()?;
+    let connection = connection_of(&state, args.id)?;
     let result = if args.kind == "binary" {
-        client.send_binary(&data).await
+        connection.sender.send_binary(&data).await
     } else {
         match std::str::from_utf8(&data) {
-            Ok(text) => client.send_text(text).await,
+            Ok(text) => connection.sender.send_text(text).await,
             Err(_) => Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 "rt:net websocket: text is not UTF-8",
             )),
         }
     };
-    slot.put(client);
     result.map(|()| WsOk { ok: true })
 }
 
@@ -96,11 +97,12 @@ pub(crate) async fn op_net_ws_ping(
     #[serde] args: WsSendArgs,
 ) -> Result<WsOk, io::Error> {
     let data = args.data.map(|b| b.0).unwrap_or_default();
-    let slot = slot_of(&state, args.id)?;
-    let mut client = slot.take()?;
-    let result = client.send_ping(&data).await;
-    slot.put(client);
-    result.map(|()| WsOk { ok: true })
+    let connection = connection_of(&state, args.id)?;
+    connection
+        .sender
+        .send_ping(&data)
+        .await
+        .map(|()| WsOk { ok: true })
 }
 
 /// `op_net_ws_close` — send a close frame and drop the connection.
@@ -110,7 +112,8 @@ pub(crate) async fn op_net_ws_close(
     state: Rc<RefCell<OpState>>,
     #[serde] args: WsCloseArgs,
 ) -> Result<WsOk, io::Error> {
-    let slot = slot_of(&state, args.id)?;
+    let connection = connection_of(&state, args.id)?;
+    let slot = &connection.slot;
     if slot.is_closed() {
         return Ok(WsOk { ok: true });
     }
@@ -138,7 +141,10 @@ fn reactor_of(state: &RefCell<OpState>) -> Arc<rt_ring::Reactor> {
     Arc::clone(&state.borrow().borrow::<RuntimeState>().reactor)
 }
 
-fn slot_of(state: &RefCell<OpState>, id: u32) -> io::Result<Rc<ClientSlot<WsClient>>> {
+fn connection_of(
+    state: &RefCell<OpState>,
+    id: u32,
+) -> io::Result<Rc<WsConnection>> {
     let state = state.borrow();
     let registry = state.borrow::<WsRegistry>();
     registry.clients.get(&id).cloned().ok_or_else(|| {

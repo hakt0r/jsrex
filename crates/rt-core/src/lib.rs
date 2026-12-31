@@ -371,9 +371,13 @@ impl Runtime {
 
 #[cfg(feature = "engine-core")]
 pub use engine::{
-    alloc_cell, set_cell, InspectorOptions, Runtime, RuntimeOptions, TestSettings, TestSize,
-    BINDER, SIZE_NAMES,
+    alloc_cell, set_cell, set_trim_hook, InspectorOptions, Runtime, RuntimeOptions, TestSettings,
+    TestSize, BINDER, SIZE_NAMES,
 };
+
+/// Without the engine there is no JS heap to trim; the hook is a no-op.
+#[cfg(not(feature = "engine-core"))]
+pub fn set_trim_hook(_hook: fn()) {}
 
 #[cfg(test)]
 mod tests;

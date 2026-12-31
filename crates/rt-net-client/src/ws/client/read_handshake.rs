@@ -65,8 +65,3 @@ pub(crate) async fn recv_into(
     }
     Ok(())
 }
-
-
-pub(crate) fn to_io(err: WsError) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, err.to_string())
-}

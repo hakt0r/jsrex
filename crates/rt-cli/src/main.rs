@@ -130,7 +130,16 @@ enum Command {
     Version,
 }
 
+fn trim_allocator() {
+    // SAFETY: mimalloc's collect releases only this process's free pages and
+    // is safe to call on any thread.
+    unsafe {
+        libmimalloc_sys::mi_collect(true);
+    }
+}
+
 fn run() -> Result<(), String> {
+    rt_core::set_trim_hook(trim_allocator);
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some(test::WORKER_COMMAND) {
         return test::run_worker(&args[1..]);

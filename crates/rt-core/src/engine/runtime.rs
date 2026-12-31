@@ -203,8 +203,7 @@ impl Runtime {
             .map_err(|e| Error::Engine(e.to_string()))?;
         js.execute_script("jsrex:internal/loop", "globalThis.__jsrexRun()".to_string())
             .map_err(|e| Error::Engine(e.to_string()))?;
-        let evaluated = js
-            .with_event_loop_promise(evaluate, PollEventLoopOptions::default())
+        let evaluated = super::collect::drive(js, evaluate, PollEventLoopOptions::default())
             .await
             .map_err(|e| Error::Engine(e.to_string()));
         let settled = evaluated.and_then(|()| poll_once(js));
@@ -289,7 +288,7 @@ impl Runtime {
                 .execute_script("jsrex:internal/loop", "globalThis.__jsrexRun()".to_string())
                 .map_err(|e| Error::Engine(e.to_string()))?;
 
-            js.with_event_loop_promise(evaluate, PollEventLoopOptions::default())
+            super::collect::drive(js, evaluate, PollEventLoopOptions::default())
                 .await
                 .map_err(|e| Error::Engine(e.to_string()))?;
 
@@ -315,7 +314,7 @@ impl Runtime {
 
             // The loop exits on its own once nothing is left to pump.
             let finished = js.resolve(driver);
-            js.with_event_loop_promise(finished, PollEventLoopOptions::default())
+            super::collect::drive(js, finished, PollEventLoopOptions::default())
                 .await
                 .map_err(|e| Error::Engine(e.to_string()))?;
             Ok::<(), Error>(())

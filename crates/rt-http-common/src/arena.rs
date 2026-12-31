@@ -59,15 +59,9 @@ pub const BODY_COUNT: usize = 16;
 /// Chunk cap for the body pool: four chunks bound it at 64 MiB per server.
 pub const MAX_BODY_CHUNKS: usize = 4;
 
-/// The reactor's provided-buffer receive arena, registering it if the reactor
-/// has none yet. The *first* arena registered becomes the recv source
-/// ([`Reactor::register_arena`]); if `rt-core` (or another crate) already
-/// registered one, `Op::Recv` inherits it and we simply reuse it.
+/// The reactor's provided-buffer receive arena, registered on first use.
 pub fn ensure_recv_arena(reactor: &Reactor) -> io::Result<ArenaId> {
-    match reactor.recv_uses_buf_ring() {
-        Some(_) => Ok(0), // already registered; the recv arena is whatever is armed
-        None => reactor.register_arena(RECV_SLOT, RECV_COUNT),
-    }
+    reactor.ensure_recv_arena(RECV_SLOT, RECV_COUNT)
 }
 
 /// Cached base addresses for the arenas a server reads from. A registered

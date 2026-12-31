@@ -111,6 +111,16 @@ pub(crate) struct ExtMem {
 // and reaping SQEs.
 unsafe impl Send for ExtMem {}
 
+fn check_arena(slot: usize, count: usize) -> io::Result<()> {
+    if slot == 0 || count == 0 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "arena slot and count must be non-zero",
+        ));
+    }
+    Ok(())
+}
+
 impl Reactor {
     /// Register a page-aligned arena of `count` slots of `slot` bytes. It is
     /// stable for the reactor's lifetime and registered with the kernel as a
@@ -119,17 +129,43 @@ impl Reactor {
     ///
     /// `count` is rounded up to a power of two.
     pub fn register_arena(&self, slot: usize, count: usize) -> io::Result<ArenaId> {
-        if slot == 0 || count == 0 {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "arena slot and count must be non-zero",
-            ));
-        }
+        check_arena(slot, count)?;
         let mut guard = lock(&self.inner);
         let inner = &mut *guard;
         let id = inner.add_arena(slot, count)?;
         if inner.recv.is_none() {
             inner.recv = inner.setup_source(id, RECV_BUF_GROUP);
+        }
+        Ok(id)
+    }
+
+    /// Register an arena that is never the provided-buffer receive source.
+    /// Non-network consumers (timers, watches, transmit, scratch reads) use this
+    /// so a runtime that never opens a socket does not register a large recv
+    /// arena at startup.
+    pub fn register_plain_arena(&self, slot: usize, count: usize) -> io::Result<ArenaId> {
+        check_arena(slot, count)?;
+        let mut guard = lock(&self.inner);
+        guard.add_arena(slot, count)
+    }
+
+    /// Register the provided-buffer receive arena of `count` slots of `slot`
+    /// bytes, or return the arena already serving that role.
+    pub fn ensure_recv_arena(&self, slot: usize, count: usize) -> io::Result<ArenaId> {
+        check_arena(slot, count)?;
+        let mut guard = lock(&self.inner);
+        let inner = &mut *guard;
+        if let Some(existing) = inner.recv_arena() {
+            return Ok(existing);
+        }
+        let id = inner.add_arena(slot, count)?;
+        inner.recv = inner.setup_source(id, RECV_BUF_GROUP);
+        if inner.recv.is_none() {
+            inner.free_arena(id);
+            return Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "could not arm the provided-buffer receive ring",
+            ));
         }
         Ok(id)
     }

@@ -150,7 +150,7 @@ impl Child {
         let mut stdout = None;
         let mut stderr = None;
         if let Some(fd) = spawned.take_stdin() {
-            let arena = reactor.register_arena(slot_size, 2)?;
+            let arena = reactor.register_plain_arena(slot_size, 2)?;
             stdin = Some(WritePipe {
                 fd,
                 arena,
@@ -158,11 +158,11 @@ impl Child {
             });
         }
         if let Some(fd) = spawned.take_stdout() {
-            let arena = reactor.register_arena(slot_size, SLOTS as usize)?;
+            let arena = reactor.register_plain_arena(slot_size, SLOTS as usize)?;
             stdout = Some(ReadPipe::new(fd, arena, slot_size as u32));
         }
         if let Some(fd) = spawned.take_stderr() {
-            let arena = reactor.register_arena(slot_size, SLOTS as usize)?;
+            let arena = reactor.register_plain_arena(slot_size, SLOTS as usize)?;
             stderr = Some(ReadPipe::new(fd, arena, slot_size as u32));
         }
         Ok(Self {

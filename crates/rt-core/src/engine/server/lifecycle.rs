@@ -1,4 +1,4 @@
-use crate::engine::{TX_COUNT, TX_SLOT};
+use crate::engine::{RECV_COUNT, RECV_SLOT, TX_COUNT, TX_SLOT};
 use rt_ring::FdRef;
 use std::collections::{BTreeMap, HashMap};
 use std::io;
@@ -92,7 +92,8 @@ impl NetServer {
         pass_to: Option<String>,
         signals: &mut Signals,
     ) -> io::Result<Self> {
-        let tx_arena = reactor.register_arena(TX_SLOT, TX_COUNT)?;
+        reactor.ensure_recv_arena(RECV_SLOT, RECV_COUNT)?;
+        let tx_arena = reactor.register_plain_arena(TX_SLOT, TX_COUNT)?;
         let connection_cell = signals.alloc(0u32);
         Ok(Self {
             reactor,

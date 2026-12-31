@@ -98,7 +98,7 @@ pub use rt_net_server::{pool, server};
 
 /// WebSocket core plus the client connection: the split's two halves rejoined.
 pub mod ws {
-    pub use rt_net_client::ws::{WsClient, WsClientConfig};
+    pub use rt_net_client::ws::{WsClient, WsClientConfig, WsSender};
     pub use rt_net_common::ws::*;
 }
 
@@ -133,6 +133,6 @@ pub use ws::{
     client_key, close_payload, encode_frame, encode_frame_rsv1, frame_len, max_frame_payload,
     parse_frame, parse_frame_with, permessage_deflate, server_select, upgrade_key, upgrade_request,
     write_frame, write_frame_rsv1, Assembler, Frame, Incoming, PerMessageDeflate, Upgrade,
-    WsClient, WsClientConfig, WsError, WsMessage, DEFAULT_MAX_MESSAGE, OP_BINARY, OP_CLOSE,
+    WsClient, WsClientConfig, WsError, WsMessage, WsSender, DEFAULT_MAX_MESSAGE, OP_BINARY, OP_CLOSE,
     OP_CONTINUATION, OP_PING, OP_PONG, OP_TEXT,
 };

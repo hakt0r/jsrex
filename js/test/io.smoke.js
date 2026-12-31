@@ -99,6 +99,25 @@ await test('file ops route through core.op', async () => {
   assert.deepEqual(adata, new TextEncoder().encode('more'));
 });
 
+await test('encoded readFile releases its owned arena view', async () => {
+  let released = 0
+  const view = Object.assign(bytes(104, 105), { release: () => (released += 1) })
+  globalThis.core = {
+    op(name) {
+      if (name === 'op_core_asset_read') return null
+      if (name === 'op_io_read_file') return { arena: 1, offset: 0, len: 2 }
+      throw new Error(`unexpected op ${name}`)
+    },
+    view: () => view,
+  }
+  assert.equal(await io.readFile('/tmp/f', { encoding: 'utf8' }), 'hi')
+  assert.equal(released, 1)
+  released = 0
+  const raw = await io.readFile('/tmp/f')
+  assert.equal(raw, view)
+  assert.equal(released, 0)
+});
+
 await test('fileSignal binds a native cell to a signal', () => {
   const calls = installMock();
   const sig = io.fileSignal('/tmp/f');

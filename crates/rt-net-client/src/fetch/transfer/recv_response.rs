@@ -294,7 +294,6 @@ pub(crate) async fn await_op(
 ) -> io::Result<Completion> {
     reactor.watch_op(want);
     let _guard = WatchGuard { reactor, op: want };
-    let mut scratch: Vec<Completion> = Vec::new();
     loop {
         if let Some(completion) = reactor.take_completion(want) {
             return Ok(completion);
@@ -302,9 +301,7 @@ pub(crate) async fn await_op(
         let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
             return timed_out();
         };
-        reactor.wait(remaining).await?;
-        reactor.drain_fresh(&mut scratch);
-        reactor.defer(std::mem::take(&mut scratch));
+        reactor.wait_watched(&[want], remaining).await?;
     }
 }
 

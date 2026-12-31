@@ -177,7 +177,6 @@ pub(crate) async fn await_op_refs(
 ) -> io::Result<(Completion, Vec<BufRef>)> {
     reactor.watch_op(want);
     let _guard = AwaitGuard { reactor, op: want };
-    let mut scratch: Vec<Completion> = Vec::new();
     loop {
         if let Some(completion) = reactor.take_completion(want) {
             let refs = reactor.take_refs(want);
@@ -189,9 +188,7 @@ pub(crate) async fn await_op_refs(
                 "rt-net fetch: operation timed out",
             ));
         };
-        reactor.wait(remaining).await?;
-        reactor.drain_fresh(&mut scratch);
-        reactor.defer(std::mem::take(&mut scratch));
+        reactor.wait_watched(&[want], remaining).await?;
     }
 }
 

@@ -27,13 +27,12 @@ use rt_net_common::sys;
 use rt_net_common::url::Url;
 
 use super::client_io::*;
-use rt_net_common::ws::assembler::{close_payload, Assembler, Incoming, WsMessage};
-use rt_net_common::ws::frame::{
-    encode_frame, encode_frame_rsv1, WsError, DEFAULT_MAX_MESSAGE, OP_BINARY, OP_CLOSE, OP_PING,
-    OP_PONG, OP_TEXT,
-};
+use super::to_io;
+use super::write::{WsSender, WsShared};
+use rt_net_common::ws::assembler::{Assembler, Incoming, WsMessage};
+use rt_net_common::ws::frame::DEFAULT_MAX_MESSAGE;
 use rt_net_common::ws::handshake::{self, accept_key, extension_header};
-use rt_net_common::ws::{mask, permessage_deflate};
+use rt_net_common::ws::permessage_deflate;
 
 /// Shrink the read buffer back to `READ_KEEP` once it is empty enough and its
 /// capacity has grown past this.
@@ -58,17 +57,11 @@ impl Default for WsClientConfig {
 
 /// A connected WebSocket client.
 pub struct WsClient {
-    reactor: Arc<Reactor>,
-    fd: i32,
-    tx: TxArena,
+    shared: Arc<WsShared>,
     asm: Assembler,
     read: Vec<u8>,
     pending: VecDeque<Incoming>,
     scratch: Vec<Incoming>,
-    timeout: Duration,
-    deflate: bool,
-    closed: bool,
-    cancel: Arc<CancelToken>,
     /// The receive currently armed on the ring, if any.
     armed: Option<rt_ring::OpId>,
 }
@@ -116,72 +109,71 @@ impl WsClient {
                 return Err(e);
             }
         };
+        let shared = Arc::new(WsShared::new(
+            Arc::clone(reactor),
+            fd,
+            tx,
+            config.timeout,
+            deflate,
+        ));
         let mut asm = Assembler::for_client(config.max_message);
         asm.enable_deflate(deflate);
 
         let mut client = WsClient {
-            reactor: Arc::clone(reactor),
-            fd,
-            tx,
+            shared,
             asm,
             read: leftover,
             pending: VecDeque::new(),
             scratch: Vec::new(),
-            timeout: config.timeout,
-            deflate,
-            closed: false,
-            cancel: CancelToken::new(),
             armed: None,
         };
         client.pump()?;
         Ok(client)
     }
 
-    /// The underlying file descriptor.
+    /// The fd of the underlying socket.
     pub fn fd(&self) -> i32 {
-        self.fd
+        self.shared.fd
     }
 
     /// Whether the connection has been closed by either side.
     pub fn is_closed(&self) -> bool {
-        self.closed
+        self.shared.is_closed()
     }
 
     /// The shared cancellation handle for this connection's pending reads.
     pub fn cancel_token(&self) -> Arc<CancelToken> {
-        Arc::clone(&self.cancel)
+        Arc::clone(&self.shared.cancel)
+    }
+
+    /// A handle that can send frames while this client awaits `recv()`.
+    pub fn sender(&self) -> WsSender {
+        WsSender::new(Arc::clone(&self.shared))
     }
 
     /// Send a complete application message, masked and compressed if negotiated.
     pub async fn send(&mut self, msg: &WsMessage) -> io::Result<()> {
-        let frame = self.message_frame(msg.opcode(), msg.as_bytes())?;
-        self.send_raw(&frame).await
+        self.sender().send(msg).await
     }
 
     /// Send a masked text message.
     pub async fn send_text(&mut self, text: &str) -> io::Result<()> {
-        let frame = self.message_frame(OP_TEXT, text.as_bytes())?;
-        self.send_raw(&frame).await
+        self.sender().send_text(text).await
     }
 
     /// Send a masked binary message.
     pub async fn send_binary(&mut self, bytes: &[u8]) -> io::Result<()> {
-        let frame = self.message_frame(OP_BINARY, bytes)?;
-        self.send_raw(&frame).await
+        self.sender().send_binary(bytes).await
     }
 
     /// Send a ping control frame.
     pub async fn send_ping(&mut self, payload: &[u8]) -> io::Result<()> {
-        let frame = encode_frame(OP_PING, true, payload, Some(mask::fresh_key()));
-        self.send_raw(&frame).await
+        self.sender().send_ping(payload).await
     }
 
     /// Send a close control frame (does not wait for the peer's echo).
     pub async fn close(&mut self, code: Option<u16>, reason: &str) -> io::Result<()> {
-        let payload = close_payload(code, reason);
-        let frame = encode_frame(OP_CLOSE, true, &payload, Some(mask::fresh_key()));
-        self.closed = true;
-        self.send_raw(&frame).await
+        self.sender().close(code, reason).await
     }
 
     /// Await the next inbound event, auto-answering pings.
@@ -189,15 +181,15 @@ impl WsClient {
         loop {
             if let Some(event) = self.pending.pop_front() {
                 if let Incoming::Ping(payload) = &event {
-                    self.send_pong(payload).await?;
+                    self.sender().send_pong(payload).await?;
                 }
                 if matches!(&event, Incoming::Close { .. }) {
-                    self.closed = true;
+                    self.shared.mark_closed();
                 }
                 return Ok(event);
             }
-            if self.closed || self.cancel.is_cancelled() {
-                self.closed = true;
+            if self.shared.is_closed() || self.shared.cancel.is_cancelled() {
+                self.shared.mark_closed();
                 return Err(io::Error::new(
                     io::ErrorKind::UnexpectedEof,
                     "websocket is closed",
@@ -210,69 +202,50 @@ impl WsClient {
     /// Cancel any armed receive and wait for it to settle. Call before the
     /// descriptor is closed so no op is left naming a closed fd.
     pub async fn shutdown(&mut self) {
-        self.closed = true;
+        self.shared.mark_closed();
         if let Some(op) = self.armed.take() {
-            cancel_and_reap(&self.reactor, op).await;
+            cancel_and_reap(&self.shared.reactor, op).await;
         }
-    }
-
-    async fn send_pong(&mut self, payload: &[u8]) -> io::Result<()> {
-        let frame = encode_frame(OP_PONG, true, payload, Some(mask::fresh_key()));
-        self.send_raw(&frame).await
-    }
-
-    fn message_frame(&self, opcode: u8, payload: &[u8]) -> io::Result<Vec<u8>> {
-        let mask = Some(mask::fresh_key());
-        if !self.deflate {
-            return Ok(encode_frame(opcode, true, payload, mask));
-        }
-        let compressed = permessage_deflate::compress(payload).map_err(to_io)?;
-        Ok(encode_frame_rsv1(opcode, true, &compressed, mask, true))
-    }
-
-    async fn send_raw(&mut self, bytes: &[u8]) -> io::Result<()> {
-        let deadline = Instant::now() + self.timeout;
-        send_all(&self.reactor, &mut self.tx, self.fd, bytes, deadline).await
     }
 
     async fn fill(&mut self) -> io::Result<()> {
-        if self.closed || self.cancel.is_cancelled() {
-            self.closed = true;
+        if self.shared.is_closed() || self.shared.cancel.is_cancelled() {
+            self.shared.mark_closed();
             return Err(io::Error::new(
                 io::ErrorKind::UnexpectedEof,
                 "websocket is closed",
             ));
         }
-        let deadline = Instant::now() + self.timeout;
-        let op = self.reactor.submit_watched(Op::Recv {
-            fd: FdRef::raw(self.fd),
+        let deadline = Instant::now() + self.shared.timeout;
+        let op = self.shared.reactor.submit_watched(Op::Recv {
+            fd: FdRef::raw(self.shared.fd),
         })?;
         self.armed = Some(op);
-        self.cancel.track(Some(op));
-        let completion = await_op_refs(&self.reactor, op, deadline).await;
+        self.shared.cancel.track(Some(op));
+        let completion = await_op_refs(&self.shared.reactor, op, deadline).await;
         self.armed = None;
-        self.cancel.track(None);
+        self.shared.cancel.track(None);
         let (completion, refs) = match completion {
             Ok(pair) => pair,
             Err(error) => {
-                cancel_and_reap(&self.reactor, op).await;
+                cancel_and_reap(&self.shared.reactor, op).await;
                 return Err(error);
             }
         };
         for r in refs {
-            let arena = self.reactor.arena(r.arena);
+            let arena = self.shared.reactor.arena(r.arena);
             self.read
                 .extend_from_slice(&arena[r.offset as usize..(r.offset + r.len) as usize]);
-            self.reactor.release(r);
+            self.shared.reactor.release(r);
         }
         // `Recv` is multishot: cancel it and reap the terminal CQE before
         // returning, so no op is left armed after the read it produced. Anything
         // the receive took off the socket in the cancel window belongs to the
         // stream, so it is appended rather than dropped.
         self.read
-            .extend_from_slice(&cancel_and_reap_bytes(&self.reactor, op).await);
+            .extend_from_slice(&cancel_and_reap_bytes(&self.shared.reactor, op).await);
         if completion.result <= 0 {
-            self.closed = true;
+            self.shared.mark_closed();
             return Err(io::Error::new(
                 io::ErrorKind::UnexpectedEof,
                 "websocket peer closed the connection",
@@ -304,10 +277,9 @@ impl WsClient {
 impl Drop for WsClient {
     fn drop(&mut self) {
         if let Some(op) = self.armed.take() {
-            self.reactor.unwatch_op(op);
-            let _ = self.reactor.submit(Op::Cancel { target: op });
+            self.shared.reactor.unwatch_op(op);
+            let _ = self.shared.reactor.submit(Op::Cancel { target: op });
         }
-        sys::close(self.fd);
     }
 }
 

@@ -28,11 +28,13 @@ use ops::ring::ReactorSource;
 use server::{AcceptPool, NetServer};
 
 pub use binder::BINDER;
+pub use collect::set_trim_hook;
 
 mod arena;
 pub(crate) mod binder;
 mod boot;
 mod bridge;
+mod collect;
 mod extensions;
 mod forward;
 mod inspector;
@@ -68,12 +70,13 @@ pub use options::{InspectorOptions, RuntimeOptions};
 /// lost; only the CQ needs headroom.
 pub(crate) const RING_ENTRIES: u32 = 256;
 
-/// Receive ring geometry. The receive arena is registered first (in
-/// `RuntimeState::try_new`) so socket `recv` inherits it as the provided-buffer
-/// ring. The count covers the peak concurrent packet fan-out (one buffer per
-/// armed multishot `Recv`), doubled because a receive ref is held for a whole
-/// tick (CONTRACTS §7); too small a ring makes the kernel terminate surplus
-/// recvs with `-ENOBUFS`, which `NetServer::tick` re-arms.
+/// Receive ring geometry. The receive arena is registered on first socket use
+/// (`rt-net`/`rt-http` enlist it, and a bound `NetServer` registers it), so a
+/// runtime that never opens a socket reserves nothing. The count covers the
+/// peak concurrent packet fan-out (one buffer per armed multishot `Recv`),
+/// doubled because a receive ref is held for a whole tick (CONTRACTS §7); too
+/// small a ring makes the kernel terminate surplus recvs with `-ENOBUFS`, which
+/// `NetServer::tick` re-arms.
 ///
 /// UDP does **not** share this pool: `Op::RecvMsg` draws a dedicated buffer
 /// group sized for a full datagram (see `rt-net`'s `UDP_RECV_SLOT`), so a large
@@ -102,9 +105,6 @@ pub(crate) const READ_COUNT: usize = 4;
 /// ring had no free buffer; the connection is still healthy and must be re-armed.
 pub(crate) const ENOBUFS: i32 = 105;
 
-/// `Reactor::new` adds the internal statx arena as id 0, so the first *user*
-/// arena — the receive arena registered in `RuntimeState::new` — is id 1.
-pub(crate) const RECV_ARENA_ID: ArenaId = 1;
 
 /// Everything the ops need, owned by the `OpState`.
 pub(crate) struct RuntimeState {
@@ -173,9 +173,6 @@ impl RuntimeState {
         assets: Assets,
         test: test_support::TestSupport,
     ) -> io::Result<Self> {
-        // The first user arena becomes `rt-ring`'s provided-buffer recv source.
-        let _recv = reactor.register_arena(RECV_SLOT, RECV_COUNT)?;
-        debug_assert_eq!(_recv, RECV_ARENA_ID);
         watchdog::start();
         watchdog::register(&reactor);
         let os = OsRuntime::new(Arc::clone(&reactor));

@@ -139,7 +139,7 @@ impl FileSignal {
         let fd = inotify::init()?;
         let cpath = crate::cstring(&path)?;
         let (dir_cpath, name) = split_path(&path)?;
-        let arena = reactor.register_arena(FILE_SLOT, FILE_COUNT)?;
+        let arena = reactor.register_plain_arena(FILE_SLOT, FILE_COUNT)?;
         let cell = signals.alloc(None::<BufRef>);
 
         let mut fs = FileSignal {

@@ -9,6 +9,17 @@ use super::support::{run, temp_path, wait_one};
 use crate::{BufRef, FdRef, Op, Reactor};
 
 #[test]
+fn a_plain_arena_does_not_claim_the_recv_source() {
+    let r = Reactor::new(64).expect("create reactor");
+    let _plain = r.register_plain_arena(4096, 4).expect("plain arena");
+    assert_eq!(r.recv_uses_buf_ring(), None, "a plain arena is not the recv source");
+    let recv = r.ensure_recv_arena(2048, 4).expect("recv arena");
+    assert_ne!(recv, 0, "statx is id 0; the recv arena is a user arena");
+    assert_eq!(r.ensure_recv_arena(2048, 4).expect("recv arena"), recv);
+    assert_eq!(r.recv_uses_buf_ring(), Some(true));
+}
+
+#[test]
 fn recv_yields_bufref_and_release_rearms() {
     run(async {
         let r = Reactor::new(64).expect("create reactor");

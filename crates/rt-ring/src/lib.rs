@@ -65,13 +65,15 @@ pub mod ops {
     pub const OP_CONNECT: &str = "op_ring_connect";
     pub const OP_TIMEOUT: &str = "op_ring_timeout";
     pub const OP_CANCEL: &str = "op_ring_cancel";
+    /// Generic fd readiness (io_uring `POLL_ADD`).
+    pub const OP_WAIT_FD: &str = "op_ring_wait_fd";
     /// The once-per-tick entry point (the CQ drain).
     pub const OP_DRAIN: &str = "op_ring_drain";
 
     /// Every op this crate owns, in freeze order.
     pub const ALL: &[&str] = &[
         OP_OPENAT, OP_READ, OP_WRITE, OP_STATX, OP_ACCEPT, OP_RECV, OP_SEND, OP_CONNECT,
-        OP_TIMEOUT, OP_CANCEL, OP_DRAIN,
+        OP_TIMEOUT, OP_CANCEL, OP_WAIT_FD, OP_DRAIN,
     ];
 }
 

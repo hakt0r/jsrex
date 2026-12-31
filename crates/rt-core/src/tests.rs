@@ -18,6 +18,7 @@ fn frozen_drain_op_names_match_the_base_crates() {
     // loudly instead of the engine silently registering nothing.
     assert_eq!(rt_signals::ops::OP_DRAIN, "op_sig_drain");
     assert_eq!(rt_ring::ops::OP_DRAIN, "op_ring_drain");
+    assert_eq!(rt_ring::ops::OP_WAIT_FD, "op_ring_wait_fd");
     for op in rt_ring::ops::ALL {
         assert!(!op.contains("poll"), "ring op must say drain: {op}");
     }

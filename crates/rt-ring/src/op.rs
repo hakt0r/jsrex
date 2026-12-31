@@ -81,6 +81,14 @@ pub enum Op {
     /// the source address is read back with
     /// [`recvmsg_source`](crate::net::recvmsg_source).
     RecvMsg { fd: FdRef },
+    /// Generic fd readiness via `POLL_ADD` (no payload is consumed). One-shot
+    /// yields the `revents` bitmask once; `multishot` keeps producing masks
+    /// until cancelled or it errors (`IORING_CQE_F_MORE` says it stays armed).
+    WaitFd {
+        fd: FdRef,
+        events: u32,
+        multishot: bool,
+    },
     /// Cancel an in-flight operation by its [`OpId`].
     Cancel { target: OpId },
 }
@@ -345,6 +353,18 @@ pub(crate) fn build_op(
             .build()
             .user_data(id);
             (entry, Pending::RecvMsg { _msg: msg })
+        }
+
+        Op::WaitFd {
+            fd,
+            events,
+            multishot,
+        } => {
+            let entry = fd_new!(fd, opcode::PollAdd::new, events)
+                .multi(multishot)
+                .build()
+                .user_data(id);
+            (entry, Pending::WaitFd)
         }
 
         Op::Cancel { target } => (

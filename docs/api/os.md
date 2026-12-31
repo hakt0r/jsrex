@@ -3,7 +3,7 @@
 ```js
 import {
   timeSignal, procSignal, onSignal, metrics, args, unwatch, which, PATH, SIG, ops,
-  exit, expect_block, expectBlock,
+  exit, expect_block, expectBlock, waitFd, FD,
 } from 'rt:os'
 ```
 
@@ -199,6 +199,24 @@ const cp = PATH.cp
 cp instanceof LatentCommand   // true
 await cp('-r', 'src/', 'dst/').output()
 ```
+
+## `waitFd(fd, events = FD.READABLE, options = {})`
+
+Wait for readiness on a raw fd without reading it, so `recvmsg`/`sendmsg`
+payloads and passed descriptors stay untouched. Resolves to the `revents` mask.
+
+```js
+const revents = await waitFd(fd, FD.READABLE, { timeout: 2000 })
+if (revents & (FD.HANGUP | FD.ERROR)) close()
+```
+
+`options.timeout` rejects with `TimeoutError`; `options.signal` cancels through
+`op_ring_cancel`; kernel failures reject with `{ errno }`.
+
+## `FD`
+
+Linux `poll(2)` bits: `READABLE` 1, `PRIORITY` 2, `WRITABLE` 4, `ERROR` 8,
+`HANGUP` 16, `INVALID` 32, `PEER_HANGUP` `0x2000`.
 
 ## `ops`
 

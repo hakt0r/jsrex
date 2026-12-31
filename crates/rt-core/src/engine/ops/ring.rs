@@ -105,11 +105,15 @@ impl ReactorSource {
             for r in self.reactor.take_refs(completion.op) {
                 self.reactor.release(r);
             }
-            if !completion.more() {
+            let keep = completion.more();
+            if !keep {
                 self.owned.remove(&completion.op);
             }
-            if let Some(cell) = self.cells.remove(&completion.op) {
+            if let Some(&cell) = self.cells.get(&completion.op) {
                 signals.set::<f64>(cell, f64::from(completion.result));
+                if !keep {
+                    self.cells.remove(&completion.op);
+                }
             }
             if let Some(slot) = self.read_slots.remove(&completion.op) {
                 self.read_free.push(slot);

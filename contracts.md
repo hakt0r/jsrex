@@ -151,12 +151,13 @@ time.
 ```
 op_ring_openat   op_ring_read     op_ring_write    op_ring_statx
 op_ring_accept   op_ring_recv     op_ring_send     op_ring_connect
-op_ring_timeout  op_ring_cancel   op_ring_drain
+op_ring_timeout  op_ring_cancel   op_ring_wait_fd  op_ring_drain
 ```
 
 `accept` is multishot; socket `recv`/`send` use provided buffer rings.
-Everything else is a single-shot submission. `op_ring_drain` is the once-per-tick
-entry point described in §4.
+`op_ring_wait_fd(fd, events, multishot)` watches raw-fd readiness through
+io_uring `POLL_ADD` without consuming payload. Everything else is a single-shot
+submission. `op_ring_drain` is the once-per-tick entry point described in §4.
 
 Terminology: our own identifiers say **drain**, not the `p`-word used by
 `poll(2)`/io_uring readiness. "Drain" names exactly what the tick does and

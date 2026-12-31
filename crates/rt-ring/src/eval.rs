@@ -81,6 +81,7 @@ pub(crate) enum Pending {
     Connect {
         _addr: Vec<u8>,
     },
+    WaitFd,
     Cancel,
 }
 
@@ -203,7 +204,8 @@ pub(crate) fn reap(inner: &mut Inner, out: &mut Vec<Completion>) -> usize {
 
         let is_accept = matches!(&pending, Pending::Accept);
         let is_recv = matches!(&pending, Pending::RecvMulti | Pending::RecvMsg { .. });
-        let keep = (is_accept || is_recv) && cqueue::more(flags);
+        let is_wait = matches!(&pending, Pending::WaitFd);
+        let keep = (is_accept || is_recv || is_wait) && cqueue::more(flags);
 
         match &pending {
             Pending::Read { arena, slot } => {

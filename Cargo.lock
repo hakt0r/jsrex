@@ -7047,11 +7047,11 @@ dependencies = [
 
 [[package]]
 name = "rt-async"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "rt-audio"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "cpal",
  "rt-plugin",
@@ -7059,7 +7059,7 @@ dependencies = [
 
 [[package]]
 name = "rt-auth"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "libc",
  "libloading 0.9.1",
@@ -7070,7 +7070,7 @@ dependencies = [
 
 [[package]]
 name = "rt-bench"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "libc",
  "rt-http",
@@ -7081,21 +7081,21 @@ dependencies = [
 
 [[package]]
 name = "rt-bless"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "libc",
 ]
 
 [[package]]
 name = "rt-bus"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "libc",
 ]
 
 [[package]]
 name = "rt-cells"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "libc",
  "libsqlite3-sys",
@@ -7107,7 +7107,7 @@ dependencies = [
 
 [[package]]
 name = "rt-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "glob",
  "libc",
@@ -7122,7 +7122,7 @@ dependencies = [
 
 [[package]]
 name = "rt-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bytes",
  "deno_core",
@@ -7158,7 +7158,7 @@ dependencies = [
 
 [[package]]
 name = "rt-dev"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rcgen",
  "rt-plugin",
@@ -7167,7 +7167,7 @@ dependencies = [
 
 [[package]]
 name = "rt-fcgi"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rt-plugin",
  "serde",
@@ -7177,7 +7177,7 @@ dependencies = [
 
 [[package]]
 name = "rt-ffi"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "libc",
  "libloading 0.9.1",
@@ -7187,7 +7187,7 @@ dependencies = [
 
 [[package]]
 name = "rt-gfx"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gilrs",
  "rt-plugin",
@@ -7199,7 +7199,7 @@ dependencies = [
 
 [[package]]
 name = "rt-gpu"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ash",
  "rt-plugin",
@@ -7210,7 +7210,7 @@ dependencies = [
 
 [[package]]
 name = "rt-gpui"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gpui",
  "gpui_platform",
@@ -7221,7 +7221,7 @@ dependencies = [
 
 [[package]]
 name = "rt-http"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "httlib-hpack",
  "httlib-huffman",
@@ -7245,7 +7245,7 @@ dependencies = [
 
 [[package]]
 name = "rt-http-client"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "libc",
  "rt-http-common",
@@ -7257,7 +7257,7 @@ dependencies = [
 
 [[package]]
 name = "rt-http-common"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "httlib-hpack",
  "httlib-huffman",
@@ -7274,7 +7274,7 @@ dependencies = [
 
 [[package]]
 name = "rt-http-server"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "libc",
  "rcgen",
@@ -7290,7 +7290,7 @@ dependencies = [
 
 [[package]]
 name = "rt-io"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "libc",
  "rt-ring",
@@ -7300,7 +7300,7 @@ dependencies = [
 
 [[package]]
 name = "rt-net"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rt-net-client",
  "rt-net-common",
@@ -7312,7 +7312,7 @@ dependencies = [
 
 [[package]]
 name = "rt-net-client"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "httparse",
  "libc",
@@ -7324,7 +7324,7 @@ dependencies = [
 
 [[package]]
 name = "rt-net-common"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64 0.23.1",
  "flate2",
@@ -7337,7 +7337,7 @@ dependencies = [
 
 [[package]]
 name = "rt-net-server"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "libc",
  "rt-net-common",
@@ -7348,7 +7348,7 @@ dependencies = [
 
 [[package]]
 name = "rt-os"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arboard",
  "libc",
@@ -7360,7 +7360,7 @@ dependencies = [
 
 [[package]]
 name = "rt-paths"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "libc",
  "serde_json",
@@ -7368,7 +7368,7 @@ dependencies = [
 
 [[package]]
 name = "rt-plugin"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "libloading 0.9.1",
  "sha2",
@@ -7376,14 +7376,14 @@ dependencies = [
 
 [[package]]
 name = "rt-plugin-demo"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rt-plugin",
 ]
 
 [[package]]
 name = "rt-quic"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bytes",
  "h3",
@@ -7401,7 +7401,7 @@ dependencies = [
 
 [[package]]
 name = "rt-ring"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "io-uring",
  "libc",
@@ -7410,7 +7410,7 @@ dependencies = [
 
 [[package]]
 name = "rt-secrets"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "aes-gcm",
  "base64 0.23.1",
@@ -7424,11 +7424,11 @@ dependencies = [
 
 [[package]]
 name = "rt-signals"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "rt-stun"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "crc32fast",
  "getrandom 0.4.4",
@@ -7443,7 +7443,7 @@ dependencies = [
 
 [[package]]
 name = "rt-systemd"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rt-os",
  "rt-plugin",
@@ -7452,7 +7452,7 @@ dependencies = [
 
 [[package]]
 name = "rt-tokenize"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rt-plugin",
  "serde",
@@ -7462,7 +7462,7 @@ dependencies = [
 
 [[package]]
 name = "rt-ui"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "deno_core",
  "gtk",
@@ -7475,7 +7475,7 @@ dependencies = [
 
 [[package]]
 name = "rt-ui-webview"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rt-plugin",
  "rt-ui",
@@ -7485,7 +7485,7 @@ dependencies = [
 
 [[package]]
 name = "rt-web"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -7509,7 +7509,7 @@ dependencies = [
 
 [[package]]
 name = "rt-workers"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "deno_core",
  "rt-async",

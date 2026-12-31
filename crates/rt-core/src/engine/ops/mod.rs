@@ -113,6 +113,7 @@ deno_core::extension!(
         op_ring_connect,
         op_ring_timeout,
         op_ring_cancel,
+        op_ring_wait_fd,
         op_ring_drain,
     ],
 );

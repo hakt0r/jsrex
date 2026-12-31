@@ -107,7 +107,11 @@
   let sigTick = 0;
 
   function watchCell(cell, sig) {
-    if (cell == null || sig == null) return;
+    if (cell == null) return;
+    if (sig == null) {
+      cellSignals.delete(cell);
+      return;
+    }
     let rich = false;
     try {
       rich = ops.op_sig_cell_rich(cell) === true;

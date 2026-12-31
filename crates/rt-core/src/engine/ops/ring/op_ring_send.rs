@@ -44,6 +44,22 @@ pub(crate) fn op_ring_timeout(state: &mut OpState, #[smi] ms: u32) -> Result<Sub
 
 #[op2]
 #[serde]
+pub(crate) fn op_ring_wait_fd(
+    state: &mut OpState,
+    fd: i32,
+    events: u32,
+    multishot: bool,
+) -> Result<Submitted, io::Error> {
+    let (op, cell) = state.borrow_mut::<RuntimeState>().submit(Op::WaitFd {
+        fd: fd_ref(fd, false),
+        events,
+        multishot,
+    })?;
+    Ok((op, cell))
+}
+
+#[op2]
+#[serde]
 pub(crate) fn op_ring_cancel(state: &mut OpState, target: f64) -> Result<Submitted, io::Error> {
     let (op, cell) = state.borrow_mut::<RuntimeState>().submit(Op::Cancel {
         target: target as OpId,

@@ -4,9 +4,12 @@ Newest first, one line per user-visible change. Rationale that matters after the
 commit lives in [`docs/internals/decisions.md`](./docs/internals/decisions.md); measured numbers live
 in [`docs/benchmarks/bench-tls.md`](./docs/benchmarks/bench-tls.md).
 
-## Unreleased
+## 0.2.0 — raw-fd readiness
 
 ### Engine
+
+- `op_ring_wait_fd(fd, events, multishot)` watches raw-fd readiness through
+  io_uring `POLL_ADD`, one-shot or multishot, without consuming payload.
 
 - A module whose platform libraries are absent (a GUI module on a headless
   server) is **unavailable**, not a broken install: the loader no longer prints
@@ -44,6 +47,9 @@ in [`docs/benchmarks/bench-tls.md`](./docs/benchmarks/bench-tls.md).
   subscribers ([docs/benchmarks/bus.md](./docs/benchmarks/bus.md)).
 
 ### OS
+
+- `rt:os` gained `waitFd(fd, events, { timeout, signal })` and `FD` readiness
+  constants for externally opened fds ([docs/api/os.md](./docs/api/os.md)).
 
 - `rt:os` gained `which(name)` and a `PATH` namespace of latent commands:
   `PATH.cp('src/', 'dst/')` builds an `rt:process` `Command` resolved on

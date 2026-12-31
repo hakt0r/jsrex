@@ -21,6 +21,7 @@ import { signal } from './signals.js'
 import { trackInScope } from './async/scope.js'
 import { Command } from './process.js'
 import { env } from './io.js'
+import { reasonError } from './async/abort.js'
 
 const noop = () => {}
 
@@ -67,6 +68,12 @@ export const SIG = {
   SIGUSR2: 12,
   SIGRTMIN: 34,
 }
+
+export const FD = Object.freeze({
+  READABLE: 1, PRIORITY: 2, WRITABLE: 4, ERROR: 8, HANGUP: 16, INVALID: 32, PEER_HANGUP: 0x2000,
+})
+
+const RING = { WAIT_FD: 'op_ring_wait_fd', TIMEOUT: 'op_ring_timeout', CANCEL: 'op_ring_cancel' }
 
 /** The `core.op` bridge; the only door to native code. */
 function core() {
@@ -139,6 +146,59 @@ export function procSignal(pid) {
  */
 export function onSignal(signo) {
   return bind(op(ops.ON_SIGNAL, signo), 0)
+}
+
+const watch_cell = (cell, on_value) =>
+  op('op_sig_watch', cell, on_value && { set value(value) { on_value(value) } })
+
+const unwatch_cell = (cell) => watch_cell(cell, null)
+
+/** Wait for readiness on a raw fd via io_uring POLL_ADD; resolves to revents. */
+export async function waitFd(fd, events = FD.READABLE, options = {}) {
+  const signal = options?.signal ?? null
+  if (signal?.aborted) throw reasonError(signal)
+  const ms = Math.max(0, Math.ceil(Number(options?.timeout) || 0))
+  const [wait_id, wait_cell_id] = op(RING.WAIT_FD, Number(fd), Number(events), false)
+  return new Promise((resolve, reject) => {
+    let done = false
+    let timer = null
+    const finish = (settle, value) => {
+      if (done) return
+      done = true
+      signal?.removeEventListener('abort', on_abort)
+      unwatch_cell(wait_cell_id)
+      if (timer) {
+        unwatch_cell(timer[1])
+        op(RING.CANCEL, timer[0])
+        timer = null
+      }
+      settle(value)
+    }
+    const on_abort = () => {
+      op(RING.CANCEL, wait_id)
+      finish(reject, reasonError(signal))
+    }
+    const on_wait = (value) => {
+      if (value < 0) {
+        const errno = -value
+        finish(reject, Object.assign(new Error(`rt:os: waitFd(${fd}) failed with errno ${errno}`), { errno }))
+      } else finish(resolve, value)
+    }
+    watch_cell(wait_cell_id, on_wait)
+    if (ms > 0 && Number.isFinite(ms)) {
+      timer = op(RING.TIMEOUT, ms)
+      watch_cell(timer[1], () => {
+        const fired = timer
+        timer = null
+        if (fired) unwatch_cell(fired[1])
+        op(RING.CANCEL, wait_id)
+        finish(reject, Object.assign(new Error(`rt:os: waitFd timed out after ${ms} ms`), {
+          name: 'TimeoutError', code: 'ETIMEDOUT',
+        }))
+      })
+    }
+    if (signal) signal.addEventListener('abort', on_abort, { once: true })
+  })
 }
 
 export function metrics() {

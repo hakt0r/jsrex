@@ -146,6 +146,16 @@ impl UnixDatagram {
         deadline: Option<Instant>,
         nonblocking: bool,
     ) -> io::Result<Option<UnixDatagramMessage>> {
+        if nonblocking {
+            return self.recv_from_try().await;
+        }
+        self.recv_from_blocking(deadline).await
+    }
+
+    async fn recv_from_blocking(
+        &mut self,
+        deadline: Option<Instant>,
+    ) -> io::Result<Option<UnixDatagramMessage>> {
         let deadline = deadline.unwrap_or_else(forever);
         if let Some(message) = self.inbound.pop_front() {
             return Ok(Some(message));
@@ -166,10 +176,6 @@ impl UnixDatagram {
                 Some(op) => op,
                 None => self.arm()?,
             };
-            if nonblocking {
-                self.reactor.drain_fresh(&mut scratch);
-                self.reactor.defer(std::mem::take(&mut scratch));
-            }
             let (terminal, failure) = self.drain_recv(op);
             if terminal {
                 self.retire_terminal(op);
@@ -194,16 +200,69 @@ impl UnixDatagram {
             if terminal {
                 continue;
             }
-            if nonblocking {
-                return Ok(None);
-            }
             let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
+                self.retire(op);
+                self.finish_retiring().await?;
                 return Err(timed_out());
             };
             self.reactor.wait(RECV_POLL.min(remaining)).await?;
             self.reactor.drain_fresh(&mut scratch);
             self.reactor.defer(std::mem::take(&mut scratch));
         }
+    }
+
+    async fn recv_from_try(&mut self) -> io::Result<Option<UnixDatagramMessage>> {
+        if let Some(message) = self.inbound.pop_front() {
+            return Ok(Some(message));
+        }
+        if self.cancel.is_cancelled() {
+            return Ok(None);
+        }
+        self.finish_retiring().await?;
+        if let Some(op) = self.recv_op {
+            if let Some(message) = self.drain_armed(op).await? {
+                return Ok(Some(message));
+            }
+            if self.cancel.is_cancelled() {
+                return Ok(None);
+            }
+        }
+        match peek_unix(self.descriptor()?, false)? {
+            UnixPeek::Empty => Ok(None),
+            UnixPeek::Eof | UnixPeek::Data => self.recv_from_blocking(None).await,
+        }
+    }
+
+    async fn drain_armed(&mut self, op: OpId) -> io::Result<Option<UnixDatagramMessage>> {
+        let mut scratch: Vec<rt_ring::Completion> = Vec::new();
+        self.reactor.drain_fresh(&mut scratch);
+        self.reactor.defer(std::mem::take(&mut scratch));
+        let (terminal, failure) = self.drain_recv(op);
+        if terminal {
+            self.retire_terminal(op);
+        }
+        if let Some(message) = self.inbound.pop_front() {
+            if !terminal {
+                self.retire(op);
+                self.finish_retiring().await?;
+            }
+            return Ok(Some(message));
+        }
+        if let Some(result) = failure {
+            if !terminal {
+                self.retire(op);
+                self.finish_retiring().await?;
+            }
+            if self.cancel.is_cancelled() {
+                return Ok(None);
+            }
+            return Err(errno(result));
+        }
+        if !terminal {
+            self.retire(op);
+            self.finish_retiring().await?;
+        }
+        Ok(self.inbound.pop_front())
     }
 
     /// Cancel any receive and close the descriptor.

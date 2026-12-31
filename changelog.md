@@ -4,6 +4,17 @@ Newest first, one line per user-visible change. Rationale that matters after the
 commit lives in [`docs/internals/decisions.md`](./docs/internals/decisions.md); measured numbers live
 in [`docs/benchmarks/bench-tls.md`](./docs/benchmarks/bench-tls.md).
 
+## 0.4.4 — nonblocking Unix receives keep descriptor readiness
+
+### Network
+
+- Unix stream and datagram nonblocking receives (`recvmsg({ timeout: 0 })` and
+  datagram `recv({ timeout: 0 })`) now retire and drain any armed receive and
+  probe with a nonblocking `MSG_PEEK`, so returning no data leaves no io_uring
+  receive armed and `rt:os.waitAny` on the raw descriptor still observes later
+  arrivals. Blocking receives also retire the armed receive on timeout while
+  preserving queued data.
+
 ## 0.4.3 — X11 TCP adapter fallback
 
 ### Network

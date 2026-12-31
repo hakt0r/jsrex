@@ -27,6 +27,45 @@ pub fn peer_cred(fd: RawFd) -> io::Result<Ucred> {
     rt_ring::net::peer_cred(fd)
 }
 
+pub(crate) enum UnixPeek {
+    Empty,
+    Eof,
+    Data,
+}
+
+/// Peek at a non-blocking Unix socket without consuming queued data or arming
+/// a reactor receive, so raw-fd polling remains authoritative.
+pub(crate) fn peek_unix(fd: RawFd, eof_on_zero: bool) -> io::Result<UnixPeek> {
+    let mut byte = [0u8; 1];
+    loop {
+        // SAFETY: `byte` is a valid 1-byte writable buffer and `fd` is live.
+        let n = unsafe {
+            libc::recv(
+                fd,
+                byte.as_mut_ptr().cast::<libc::c_void>(),
+                byte.len(),
+                libc::MSG_PEEK | libc::MSG_DONTWAIT,
+            )
+        };
+        if n > 0 {
+            return Ok(UnixPeek::Data);
+        }
+        if n == 0 {
+            return Ok(if eof_on_zero {
+                UnixPeek::Eof
+            } else {
+                UnixPeek::Data
+            });
+        }
+        let error = io::Error::last_os_error();
+        match error.kind() {
+            io::ErrorKind::Interrupted => continue,
+            io::ErrorKind::WouldBlock => return Ok(UnixPeek::Empty),
+            _ => return Err(error),
+        }
+    }
+}
+
 /// Make a descriptor non-blocking.
 pub(crate) fn ensure_nonblocking(fd: RawFd) -> io::Result<()> {
     // SAFETY: `fd` is alive; `F_GETFL`/`F_SETFL` take no pointers.

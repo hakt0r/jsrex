@@ -13,6 +13,107 @@ fn now_plus(ms: u64) -> Option<Instant> {
     Some(Instant::now() + Duration::from_millis(ms))
 }
 
+fn readable_within(fd: std::os::unix::io::RawFd, ms: i32) -> bool {
+    let mut pollfd = libc::pollfd {
+        fd,
+        events: libc::POLLIN,
+        revents: 0,
+    };
+    // SAFETY: `pollfd` is a valid single-entry poll array.
+    let result = unsafe { libc::poll(&mut pollfd, 1, ms) };
+    result > 0 && pollfd.revents & libc::POLLIN != 0
+}
+
+#[test]
+fn empty_try_recv_leaves_the_kernel_fd_readable() {
+    run(async {
+        let reactor = Arc::new(Reactor::new(64).expect("reactor"));
+        let path = temp_path("try-ready.sock");
+        let address = UnixAddress::Path(path.to_string_lossy().into_owned());
+        let mut listener =
+            StreamListener::bind_unix(Arc::clone(&reactor), &address, 16, Some(0o600))
+                .expect("bind unix listener");
+        let mut client = UnixSocket::connect(Arc::clone(&reactor), &address)
+            .await
+            .expect("connect");
+        let mut server = listener
+            .accept(now_plus(1000), false)
+            .await
+            .expect("accept")
+            .expect("a connection");
+        assert!(server.recv_msg_try().await.expect("try empty").is_none());
+        client
+            .send_msg(b"after-empty", &[], now_plus(1000))
+            .await
+            .expect("send");
+        assert!(
+            readable_within(server.local_fd().expect("fd"), 100),
+            "an empty nonblocking recv must not arm a receive that steals readiness"
+        );
+        let message = server
+            .recv_msg_try()
+            .await
+            .expect("try data")
+            .expect("a message");
+        let arena = reactor.arena(message.data.arena);
+        let bytes = &arena
+            [message.data.offset as usize..(message.data.offset + message.data.len) as usize];
+        assert_eq!(bytes, b"after-empty");
+        reactor.release(message.data);
+        client.close().await;
+        server.close().await;
+        listener.close().await;
+        let _ = std::fs::remove_file(&path);
+    });
+}
+
+#[test]
+fn empty_dgram_try_recv_leaves_the_kernel_fd_readable() {
+    run(async {
+        let reactor = Arc::new(Reactor::new(64).expect("reactor"));
+        let path = temp_path("dgram-try-ready.sock");
+        let address = UnixAddress::Path(path.to_string_lossy().into_owned());
+        let mut receiver =
+            UnixDatagram::bind(Arc::clone(&reactor), &address, Some(0o600), false)
+                .expect("bind receiver");
+        let mut sender = UnixDatagram::bind(
+            Arc::clone(&reactor),
+            &UnixAddress::Abstract(format!("jsrex-dgram-try-{}", std::process::id())),
+            None,
+            false,
+        )
+        .expect("bind sender");
+        assert!(
+            receiver
+                .recv_from(now_plus(1000), true)
+                .await
+                .expect("try empty")
+                .is_none()
+        );
+        sender
+            .send_to(b"dgram", &address, now_plus(1000))
+            .await
+            .expect("send");
+        assert!(
+            readable_within(receiver.local_fd().expect("fd"), 100),
+            "an empty nonblocking datagram recv must not steal readiness"
+        );
+        let message = receiver
+            .recv_from(now_plus(1000), true)
+            .await
+            .expect("try data")
+            .expect("a datagram");
+        let arena = reactor.arena(message.data.arena);
+        let bytes = &arena
+            [message.data.offset as usize..(message.data.offset + message.data.len) as usize];
+        assert_eq!(bytes, b"dgram");
+        reactor.release(message.data);
+        receiver.close().await;
+        sender.close().await;
+        let _ = std::fs::remove_file(&path);
+    });
+}
+
 #[test]
 fn unix_listener_accepts_stream_with_peer_cred_and_try_recv() {
     run(async {

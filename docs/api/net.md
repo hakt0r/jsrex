@@ -310,9 +310,10 @@ path string, `{ path }`, or a Linux `{ abstract }` name.
 | `closeFd(fd)` | Close a descriptor received from `recvmsg` (also `unix.closeFd`) |
 
 Both `sendmsg` and `recvmsg` accept `{ timeout, signal }`. A timeout rejects
-with `TimeoutError` and leaves the socket usable; abort cancels a pending
-receive. `recvmsg({ timeout: 0 })` checks without blocking and returns `null`
-when no message is ready. The receive buffer is a provided-buffer group with
+with `TimeoutError` and leaves the socket usable and unarmed; abort cancels a
+pending receive. `recvmsg({ timeout: 0 })` checks without blocking, returns
+`null` when no message is ready, and leaves no receive armed, so `waitAny` on
+`.fd` still observes later arrivals. The receive buffer is a provided-buffer group with
 the full `SCM_RIGHTS` control field, so stream data and descriptors arrive
 together; descriptor passing is one-shot per operation and the kernel transport
 (socket, sendmsg, recvmsg, HUP, cancel) stays in io_uring.

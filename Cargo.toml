@@ -51,7 +51,7 @@ members = [
 exclude = ["vendor/h3"]
 
 [workspace.package]
-version = "0.4.3"
+version = "0.4.4"
 edition = "2021"
 license-file = "LICENSE"
 

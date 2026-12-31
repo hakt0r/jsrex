@@ -134,23 +134,9 @@ impl UnixSocket {
     /// Wait for one message (payload + passed descriptors), `None` at EOF.
     ///
     /// Cancel-safe: an op left armed by a dropped future is adopted by the next
-    /// call. A deadline leaves it armed too, so a poll timeout does not tear the
-    /// stream down.
+    /// call. A deadline retires the armed receive before returning so raw-fd
+    /// polling stays coherent; queued data is preserved for the next call.
     pub async fn recv_msg(&mut self, deadline: Option<Instant>) -> io::Result<Option<UnixMessage>> {
-        self.recv_msg_mode(deadline, false).await
-    }
-
-    /// Nonblocking receive: returns `Ok(None)` immediately when no message is
-    /// ready, leaving any armed receive alive for the next call.
-    pub async fn recv_msg_try(&mut self) -> io::Result<Option<UnixMessage>> {
-        self.recv_msg_mode(None, true).await
-    }
-
-    async fn recv_msg_mode(
-        &mut self,
-        deadline: Option<Instant>,
-        nonblocking: bool,
-    ) -> io::Result<Option<UnixMessage>> {
         let deadline = deadline.unwrap_or_else(forever);
         if let Some(message) = self.inbound.pop_front() {
             return Ok(Some(message));
@@ -177,10 +163,6 @@ impl UnixSocket {
                 Some(op) => op,
                 None => self.arm()?,
             };
-            if nonblocking {
-                self.reactor.drain_fresh(&mut scratch);
-                self.reactor.defer(std::mem::take(&mut scratch));
-            }
             let (terminal, failure, eof) = self.drain_recv(op);
             if terminal {
                 self.retire_terminal(op);
@@ -215,16 +197,88 @@ impl UnixSocket {
             if terminal {
                 continue;
             }
-            if nonblocking {
-                return Ok(None);
-            }
             let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
+                self.retire(op);
+                self.finish_retiring().await?;
                 return Err(timed_out());
             };
             self.reactor.wait(RECV_POLL.min(remaining)).await?;
             self.reactor.drain_fresh(&mut scratch);
             self.reactor.defer(std::mem::take(&mut scratch));
         }
+    }
+
+    /// Nonblocking receive: returns `Ok(None)` immediately when no message is
+    /// ready and leaves no receive armed, so `rt:os.waitAny` on `.fd` works.
+    pub async fn recv_msg_try(&mut self) -> io::Result<Option<UnixMessage>> {
+        if let Some(message) = self.inbound.pop_front() {
+            return Ok(Some(message));
+        }
+        if self.eof {
+            return Ok(None);
+        }
+        if self.cancel.is_cancelled() {
+            return Ok(None);
+        }
+        self.finish_retiring().await?;
+        if let Some(op) = self.recv_op {
+            if let Some(message) = self.drain_armed(op).await? {
+                return Ok(Some(message));
+            }
+            if self.eof || self.cancel.is_cancelled() {
+                return Ok(None);
+            }
+        }
+        match peek_unix(self.descriptor()?, true)? {
+            UnixPeek::Empty => Ok(None),
+            UnixPeek::Eof => {
+                self.eof = true;
+                Ok(None)
+            }
+            UnixPeek::Data => self.recv_msg(None).await,
+        }
+    }
+
+    async fn drain_armed(&mut self, op: OpId) -> io::Result<Option<UnixMessage>> {
+        let mut scratch: Vec<rt_ring::Completion> = Vec::new();
+        self.reactor.drain_fresh(&mut scratch);
+        self.reactor.defer(std::mem::take(&mut scratch));
+        let (terminal, failure, eof) = self.drain_recv(op);
+        if terminal {
+            self.retire_terminal(op);
+        }
+        if eof {
+            self.eof = true;
+        }
+        if let Some(message) = self.inbound.pop_front() {
+            if !terminal && !self.eof {
+                self.retire(op);
+                self.finish_retiring().await?;
+            }
+            return Ok(Some(message));
+        }
+        if self.eof {
+            if !terminal {
+                self.retire(op);
+                self.finish_retiring().await?;
+            }
+            return Ok(None);
+        }
+        if let Some(result) = failure {
+            if !terminal {
+                self.retire(op);
+                self.finish_retiring().await?;
+            }
+            if self.cancel.is_cancelled() {
+                return Ok(None);
+            }
+            return Err(errno(result));
+        }
+        if !terminal {
+            self.retire(op);
+            self.finish_retiring().await?;
+        }
+        Ok(self.inbound.pop_front())
     }
 
     /// Cancel every receive and close the descriptor.

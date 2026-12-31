@@ -1,4 +1,5 @@
 use super::*;
+use std::net::SocketAddr;
 use std::os::unix::io::AsRawFd;
 use std::time::Instant;
 
@@ -33,6 +34,11 @@ impl UnixSocket {
     /// The credentials of the connected peer (`SO_PEERCRED`).
     pub fn peer_cred(&self) -> io::Result<rt_ring::Ucred> {
         rt_ring::net::peer_cred(self.descriptor()?)
+    }
+
+    /// The connected peer address when this stream is a TCP connection.
+    pub fn peer_addr(&self) -> io::Result<Option<SocketAddr>> {
+        rt_net_common::sys::peer_ip_addr(self.descriptor()?)
     }
 
     /// Set or clear `TCP_NODELAY` on this stream.

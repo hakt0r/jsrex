@@ -192,15 +192,19 @@ pub fn local_addr(fd: RawFd) -> io::Result<SocketAddr> {
 }
 
 /// The peer address of a connected socket, when the family is IP.
-pub fn peer_addr(fd: RawFd) -> io::Result<SocketAddr> {
+pub fn peer_ip_addr(fd: RawFd) -> io::Result<Option<SocketAddr>> {
     let mut storage: libc::sockaddr_storage = unsafe { zeroed() };
     let mut len = size_of::<libc::sockaddr_storage>() as libc::socklen_t;
     let ptr = &mut storage as *mut libc::sockaddr_storage as *mut libc::sockaddr;
     if unsafe { libc::getpeername(fd, ptr, &mut len) } < 0 {
         return Err(last_err());
     }
-    storage_to_socketaddr(&storage)
-        .ok_or_else(|| io::Error::other("rt-net: unsupported address family"))
+    Ok(storage_to_socketaddr(&storage))
+}
+
+/// The peer address of a connected socket.
+pub fn peer_addr(fd: RawFd) -> io::Result<SocketAddr> {
+    peer_ip_addr(fd)?.ok_or_else(|| io::Error::other("rt-net: unsupported address family"))
 }
 
 /// Resolve `host` to its A/AAAA addresses via libc `getaddrinfo`.

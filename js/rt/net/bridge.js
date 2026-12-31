@@ -63,6 +63,7 @@ export const OPS = {
   streamCancel: 'op_net_stream_accept_cancel',
   streamClose: 'op_net_stream_close',
   streamPeerCred: 'op_net_stream_peer_cred',
+  streamPeerAddr: 'op_net_stream_peer_addr',
   streamSetNodelay: 'op_net_stream_set_nodelay',
   tcpConnectNew: 'op_net_tcp_connect_new',
   tcpConnect: 'op_net_tcp_connect',

@@ -224,6 +224,7 @@ deno_core::extension!(
         op_net_stream_accept_cancel,
         op_net_stream_close,
         op_net_stream_peer_cred,
+        op_net_stream_peer_addr,
         op_net_stream_set_nodelay,
         op_net_tcp_connect_new,
         op_net_tcp_connect,
@@ -333,6 +334,7 @@ deno_core::extension!(
         op_io_env,
         op_io_write_fd,
         op_io_close_fd,
+        op_io_dup_fd,
     ],
 );
 

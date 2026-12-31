@@ -304,6 +304,7 @@ path string, `{ path }`, or a Linux `{ abstract }` name.
 | `sendmsg(data, fds = [], options?)` | Send bytes, attaching `fds` with `SCM_RIGHTS` on the first write; resolves the byte count |
 | `recvmsg(options?)` | Await `{ data, fds }`; `data` is a zero-copy view, `fds` are caller-owned descriptors; resolves `null` at EOF |
 | `peerCred()` | Resolve `{ pid, uid, gid }` from `SO_PEERCRED` |
+| `peerAddress()` | Resolve `{ host, port }` for an IP peer, or `null` on a Unix stream |
 | `setNoDelay(enable = true)` | Set `TCP_NODELAY` on a TCP stream |
 | `close()` | Cancel a pending receive and close the socket |
 | `closeFd(fd)` | Close a descriptor received from `recvmsg` (also `unix.closeFd`) |
@@ -361,16 +362,16 @@ await socket.sendmsg('hello')
 `reusePort`, or `{ fd }` to adopt an inherited listener). It returns a
 `TcpListener` with the same `accept` / `close` surface as `UnixListener`, whose
 accepted sockets are `TcpSocket` instances (the same message, peer-cred,
-`setNoDelay`, close/cancel surface as `UnixSocket`). `socket.fd` and
-`listener.fd` feed `rt:os.waitAny`.
+peer-address, `setNoDelay`, close/cancel surface as `UnixSocket`). `socket.fd`
+and `listener.fd` feed `rt:os.waitAny`.
 
 `tcp.connect({ host, port, timeout, signal, noDelay })` (also
 `tcp.connect(host, port, options)`) opens a connected `TcpSocket` over the
 reactor's async connect; `host` defaults to `127.0.0.1` and hostnames resolve
 through `rt-net`'s resolver. `timeout` bounds the connect (rejecting with
 `TimeoutError`) and `signal` aborts it with `AbortError`. The returned socket
-has the full stream surface: `sendmsg`, `recvmsg`, `peerCred`, `setNoDelay`,
-`close`, `closeFd`, and per-call `{ timeout, signal }`.
+has the full stream surface: `sendmsg`, `recvmsg`, `peerCred`, `peerAddress`,
+`setNoDelay`, `close`, `closeFd`, and per-call `{ timeout, signal }`.
 
 ```js
 const client = await tcp.connect({ host: '127.0.0.1', port: listener.port, timeout: 1000 })

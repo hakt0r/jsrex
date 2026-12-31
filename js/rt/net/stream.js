@@ -150,6 +150,11 @@ export class StreamSocket {
     return native(OPS.streamPeerCred, { id: this.id })
   }
 
+  /** The connected peer's IP address as `{ host, port }`, or `null` for Unix. */
+  async peerAddress() {
+    return native(OPS.streamPeerAddr, { id: this.id })
+  }
+
   /** Set or clear `TCP_NODELAY`. */
   setNoDelay(enable = true) {
     native(OPS.streamSetNodelay, this.id, Boolean(enable))

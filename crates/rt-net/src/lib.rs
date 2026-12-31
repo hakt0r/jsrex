@@ -88,6 +88,8 @@ pub mod ops {
     pub const OP_STREAM_CLOSE: &str = "op_net_stream_close";
     /// Peer credentials (`SO_PEERCRED`) for a connected stream.
     pub const OP_STREAM_PEER_CRED: &str = "op_net_stream_peer_cred";
+    /// Connected peer address for an IP stream.
+    pub const OP_STREAM_PEER_ADDR: &str = "op_net_stream_peer_addr";
     /// Set `TCP_NODELAY` on a connected stream.
     pub const OP_STREAM_SET_NODELAY: &str = "op_net_stream_set_nodelay";
     /// Reserve a cancellable outbound TCP connect context.
@@ -140,6 +142,7 @@ pub mod ops {
         OP_STREAM_CANCEL,
         OP_STREAM_CLOSE,
         OP_STREAM_PEER_CRED,
+        OP_STREAM_PEER_ADDR,
         OP_STREAM_SET_NODELAY,
         OP_TCP_CONNECT_NEW,
         OP_TCP_CONNECT,

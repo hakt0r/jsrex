@@ -31,6 +31,8 @@ function installMock() {
           return args[1].length;
         case 'op_io_close_fd':
           return undefined;
+        case 'op_io_dup_fd':
+          return 4;
         case 'op_io_append_file':
           return undefined;
         case 'op_io_stat':
@@ -103,10 +105,12 @@ await test('file ops route through core.op', async () => {
   assert.deepEqual(adata, new TextEncoder().encode('more'));
 });
 
-await test('inherited-fd helpers route bytes and close through core.op', async () => {
+await test('inherited-fd helpers route bytes, dup and close through core.op', async () => {
   const calls = installMock();
   assert.equal(await io.writeFd(3, 'abc'), 3);
   assert.deepEqual(calls.at(-1), ['op_io_write_fd', 3, new TextEncoder().encode('abc')]);
+  assert.equal(io.dupFd(3), 4);
+  assert.deepEqual(calls.at(-1), ['op_io_dup_fd', 3]);
   io.closeFd(3);
   assert.deepEqual(calls.at(-1), ['op_io_close_fd', 3]);
 });

@@ -5,6 +5,8 @@ import { ERROR } from 'rt:x11/server/protocol/opcodes.js'
 import { import_pixmap } from 'rt:x11/server/pictures.js'
 import { client_owns, free_resource } from 'rt:x11/server/resources.js'
 import { isPointer, pointerHandle } from 'rt:ffi'
+import { dupFd } from 'rt:io'
+import { waitAny } from 'rt:os'
 import { close_fd, close_fds, shim_or_null } from '../fds.js'
 import { with_pin } from './pin.js'
 import {
@@ -153,21 +155,15 @@ const release_pixmap = (state, record) => {
   finish()
 }
 
-const poll_ready = async (shim, fd) => {
-  const block = await shim.alloc(8).catch(the_null)
-  if (block === null) return null
-  const bytes = new Uint8Array(8)
-  const view = new DataView(bytes.buffer)
-  view.setInt32(0, fd, true)
-  view.setInt16(4, POLLIN, true)
-  await shim.write_bytes(block, bytes).catch(the_error)
-  await shim.poll(block, 1, 8).catch(the_error)
-  await shim.free(block).catch(the_error)
-  return null
+const poll_ready = async (fd) => {
+  const ready = await Promise.resolve()
+    .then(() => waitAny([{ fd, events: POLLIN }], { timeout: 8 }))
+    .catch(the_error)
+  return ready instanceof Error ? null : ready
 }
 
 const map_pixmap = async (shim, fd, length) => {
-  await poll_ready(shim, fd)
+  await poll_ready(fd)
   const direct = await shim.mmap(length, PROT_READ, MAP_SHARED, fd, 0).catch(the_null)
   return direct === null ? null : { pointer: direct, span: length }
 }
@@ -274,11 +270,9 @@ const pixmap_from_buffers = (ctx, r) => {
   }, fds)
 }
 
-const reopen = async (state, fd) => {
+const reopen = async (_state, fd) => {
   if (!(fd >= 0)) return -1
-  const shim = await shim_or_null(state)
-  if (shim === null) return -1
-  return shim.dup(fd).catch(the_minus_one)
+  return Promise.resolve().then(() => dupFd(fd)).catch(the_minus_one)
 }
 
 const geometry = (pixmap) => {
@@ -375,7 +369,7 @@ const fd_from_fence = (ctx, r) => {
     if (ctx.client.closed === true || record.released === true) {
       return ctx.client.closed === true ? null : ctx.client.out.push(ctx.error(ERROR.Implementation, fence))
     }
-    const fd = await shim.dup(record.fd).catch(the_minus_one)
+    const fd = await Promise.resolve().then(() => dupFd(record.fd)).catch(the_minus_one)
     if (!(fd >= 0)) return ctx.client.closed === true ? null : ctx.client.out.push(ctx.error(ERROR.Implementation, fence))
     if (ctx.client.closed === true || record.released === true) return close_fd(ctx.state, fd)
     return ctx.reply_fd(1, fd, () => {})

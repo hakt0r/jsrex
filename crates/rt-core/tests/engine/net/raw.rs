@@ -10,11 +10,13 @@ fn raw_unix_streams_listener_datagram_and_wait_any_round_trip() {
         r#"
 import {{ unix, tcp }} from 'rt:net'
 import {{ waitAny, FD, uid, gid }} from 'rt:os'
+import {{ closeFd, dupFd }} from 'rt:io'
 
 const listener = await unix.listen({{ path: {sock} }})
 const client = await unix.connect({{ path: {sock} }})
 const server = await listener.accept({{ timeout: 2000 }})
 ok(server !== null, 'accepted a stream')
+eq(await server.peerAddress(), null, 'unix stream has no IP peer address')
 const cred = await server.peerCred()
 eq(cred.uid, uid(), 'peer uid')
 eq(cred.gid, gid(), 'peer gid')
@@ -35,6 +37,9 @@ ok((ready[0].events & FD.READABLE) !== 0, 'waitAny readable')
 const woken = await client.recvmsg({{ timeout: 1000 }})
 eq(decode(woken.data), 'wake', 'woken payload')
 woken.data.release()
+const duplicate = dupFd(client.fd)
+ok(duplicate >= 0 && duplicate !== client.fd, 'dupFd returns a new descriptor')
+closeFd(duplicate)
 await client.close()
 await server.close()
 await listener.close()
@@ -74,6 +79,9 @@ const client = await tcp.connect({ host: '127.0.0.1', port: listener.port, timeo
 ok(client.fd >= 0 && Number.isInteger(client.id), 'tcp client connected')
 const server = await listener.accept({ timeout: 2000 })
 ok(server !== null, 'accepted a tcp stream')
+const peer = await server.peerAddress()
+eq(peer.host, '127.0.0.1', 'tcp peer host')
+ok(peer.port > 0, 'tcp peer port')
 
 client.setNoDelay(true)
 await client.sendmsg('ping')

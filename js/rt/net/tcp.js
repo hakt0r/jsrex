@@ -54,10 +54,14 @@ export class TcpListener extends StreamListener {
   /** Listen on `{ host, port, backlog, reusePort }` or adopt `{ fd }`. */
   async listen(options = {}) {
     const config = typeof options === 'number' ? { port: options } : options
+    const port = Number(config.port ?? 0)
+    if (!Number.isInteger(port) || port < 0 || port > 65535) {
+      throw new Error('rt:net tcp listen needs a port between 0 and 65535')
+    }
     const args = {
       transport: 'tcp',
       host: config.host ?? '127.0.0.1',
-      port: config.port ?? 0,
+      port,
       backlog: config.backlog ?? 1024,
       reusePort: config.reusePort === true,
     }

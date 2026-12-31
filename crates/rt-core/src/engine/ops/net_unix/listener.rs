@@ -72,6 +72,13 @@ pub(crate) struct UcredReply {
     pub(crate) gid: u32,
 }
 
+#[derive(deno_core::serde::Serialize)]
+#[serde(crate = "deno_core::serde")]
+pub(crate) struct StreamPeerAddrReply {
+    pub(crate) host: String,
+    pub(crate) port: u16,
+}
+
 /// `op_net_stream_listen` — bind/listen (Unix path/abstract or TCP) or adopt a
 /// listening fd; returns the listener id and its resolved address.
 #[op2]
@@ -264,6 +271,26 @@ pub(crate) fn op_net_stream_peer_cred(
         uid: cred.uid,
         gid: cred.gid,
     })
+}
+
+/// `op_net_stream_peer_addr` — the peer address of an IP-connected stream.
+#[op2]
+#[serde]
+pub(crate) fn op_net_stream_peer_addr(
+    state: &mut OpState,
+    #[serde] args: UnixIdArgs,
+) -> Result<Option<StreamPeerAddrReply>, io::Error> {
+    let addr = with_unix(state, |registry| {
+        let socket = registry
+            .sockets
+            .get(&args.id)
+            .ok_or_else(|| not_found(args.id))?;
+        socket.peer_addr()
+    })?;
+    Ok(addr.map(|addr| StreamPeerAddrReply {
+        host: addr.ip().to_string(),
+        port: addr.port(),
+    }))
 }
 
 /// `op_net_stream_set_nodelay` — set `TCP_NODELAY` on a connected stream.

@@ -35,6 +35,7 @@ fn unix_listener_accepts_stream_with_peer_cred_and_try_recv() {
         assert_eq!(cred.pid, std::process::id() as i32);
         assert_eq!(cred.uid, unsafe { libc::getuid() });
         assert_eq!(cred.gid, unsafe { libc::getgid() });
+        assert!(server.peer_addr().expect("peer addr").is_none());
 
         assert!(
             server.recv_msg_try().await.expect("try empty").is_none(),
@@ -148,6 +149,12 @@ fn tcp_client_connect_round_trips_and_cancels() {
             .expect("accept")
             .expect("a connection");
         client.set_nodelay(true).expect("nodelay");
+        let peer = server
+            .peer_addr()
+            .expect("peer addr")
+            .expect("tcp peer addr");
+        assert_eq!(peer.ip().to_string(), "127.0.0.1");
+        assert!(peer.port() > 0);
 
         client
             .send_msg(b"ping", &[], now_plus(1000))

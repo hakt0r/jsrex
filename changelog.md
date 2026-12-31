@@ -4,6 +4,18 @@ Newest first, one line per user-visible change. Rationale that matters after the
 commit lives in [`docs/internals/decisions.md`](./docs/internals/decisions.md); measured numbers live
 in [`docs/benchmarks/bench-tls.md`](./docs/benchmarks/bench-tls.md).
 
+## 0.4.2 — peer addresses and descriptor duplication
+
+### Network and I/O
+
+- `rt:net` stream sockets gained `peerAddress()`, resolving `{ host, port }` for
+  an IP-connected stream and `null` for a Unix stream. It reads the accepted
+  peer through `op_net_stream_peer_addr`; `rt:x11` DRI3 now duplicates
+  descriptors through `rt:io.dupFd` instead of a native shim hook.
+- `rt:io` gained `dupFd(fd)` (close-on-exec `F_DUPFD_CLOEXEC`) over
+  `op_io_dup_fd`, so inherited descriptors can be duplicated without a native
+  shim helper.
+
 ## 0.4.1 — raw TCP client connect and X11 client transport
 
 ### Network

@@ -4,7 +4,7 @@
 import {
   readFile, writeFile, appendFile, stat, readDir,
   mkdir, chmod, rename, remove, env, tracing,
-  writeFd, closeFd,
+  writeFd, closeFd, dupFd,
   fileSignal, envSignal, OP,
 } from 'rt:io'
 ```
@@ -90,6 +90,15 @@ await writeFd(3, 'READY=1\n')
 ### `closeFd(fd)`
 
 Close an inherited raw descriptor.
+
+### `dupFd(fd)`
+
+Duplicate a raw descriptor with close-on-exec (`F_DUPFD_CLOEXEC`); resolves to
+the new descriptor number.
+
+```js
+const copy = dupFd(listener.fd)
+```
 
 ### `env(key)`
 

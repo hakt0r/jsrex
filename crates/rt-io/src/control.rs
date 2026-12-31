@@ -103,6 +103,22 @@ pub fn close_fd(fd: RawFd) -> io::Result<()> {
     Ok(())
 }
 
+/// Duplicate a raw descriptor with close-on-exec (`F_DUPFD_CLOEXEC`).
+pub fn dup_fd(fd: RawFd) -> io::Result<RawFd> {
+    if fd < 0 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "rt-io: invalid descriptor",
+        ));
+    }
+    // SAFETY: `fd` is caller-owned; fcntl returns a fresh descriptor.
+    let copy = unsafe { libc::fcntl(fd, libc::F_DUPFD_CLOEXEC, 0) };
+    if copy < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(copy)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -224,5 +240,19 @@ mod tests {
     #[test]
     fn close_fd_rejects_a_negative_descriptor() {
         assert!(close_fd(-1).is_err());
+    }
+
+    #[test]
+    fn dup_fd_returns_a_new_close_on_exec_descriptor() {
+        let mut fds = [0 as libc::c_int; 2];
+        assert_eq!(unsafe { libc::pipe2(fds.as_mut_ptr(), libc::O_CLOEXEC) }, 0);
+        let copy = dup_fd(fds[0]).expect("dup_fd");
+        assert!(copy >= 0 && copy != fds[0]);
+        let flags = unsafe { libc::fcntl(copy, libc::F_GETFD) };
+        assert!(flags >= 0 && flags & libc::FD_CLOEXEC != 0);
+        close_fd(copy).expect("close duplicate");
+        close_fd(fds[0]).expect("close read end");
+        close_fd(fds[1]).expect("close write end");
+        assert!(dup_fd(-1).is_err());
     }
 }

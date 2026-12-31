@@ -37,6 +37,7 @@ globalThis.core = {
       return deferred.promise
     }
     if (name === 'op_net_stream_peer_cred') return { pid: 9, uid: 1000, gid: 100 }
+    if (name === 'op_net_stream_peer_addr') return { host: '127.0.0.1', port: 6000 }
     if (name === 'op_net_stream_set_nodelay') return undefined
     return Promise.resolve({ ok: true, n: 0 })
   },
@@ -93,12 +94,14 @@ await test('listener.accept returns a UnixSocket and forwards timeout/cancel', a
   assert.equal(calls.filter((call) => call[0] === 'op_net_stream_close').length, 1)
 })
 
-await test('stream peer cred, no-delay and timeout-0 recvmsg route through ops', async () => {
+await test('stream peer cred, peer address, no-delay and timeout-0 recvmsg route through ops', async () => {
   reset()
   const socket = new UnixSocket()
   socket._attach({ id: 55, fd: 15 })
   assert.deepEqual(await socket.peerCred(), { pid: 9, uid: 1000, gid: 100 })
   assert.deepEqual(last('op_net_stream_peer_cred')[1], { id: 55 })
+  assert.deepEqual(await socket.peerAddress(), { host: '127.0.0.1', port: 6000 })
+  assert.deepEqual(last('op_net_stream_peer_addr')[1], { id: 55 })
   socket.setNoDelay(true)
   assert.deepEqual(last('op_net_stream_set_nodelay').slice(1), [55, true])
   replies.op_net_unix_recv = null
@@ -106,13 +109,15 @@ await test('stream peer cred, no-delay and timeout-0 recvmsg route through ops',
   assert.deepEqual(last('op_net_unix_recv')[1], { id: 55, timeoutMs: 0 })
 })
 
-await test('tcp.listen uses the tcp transport and accept yields a TcpSocket', async () => {
+await test('tcp.listen uses the tcp transport, validates the port and accept yields a TcpSocket', async () => {
   reset()
   const listener = await tcp.listen({ host: '127.0.0.1', port: 0 })
   assert.ok(listener instanceof TcpListener)
   const args = last('op_net_stream_listen')[1]
   assert.equal(args.transport, 'tcp')
   assert.equal(args.host, '127.0.0.1')
+  const bad_port = await rejection(tcp.listen({ host: '127.0.0.1', port: 70000 }))
+  assert.ok(bad_port instanceof Error)
   const pending = listener.accept()
   pending_accept.resolve({ id: 61, fd: 16 })
   const socket = await pending

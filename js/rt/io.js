@@ -39,6 +39,7 @@ export const OP = Object.freeze({
   ENV: 'op_io_env',
   WRITE_FD: 'op_io_write_fd',
   CLOSE_FD: 'op_io_close_fd',
+  DUP_FD: 'op_io_dup_fd',
   TRACE: 'op_io_trace_enabled',
 })
 
@@ -184,6 +185,11 @@ export async function writeFd(fd, data) {
 /** Close an inherited raw descriptor. */
 export function closeFd(fd) {
   return op(OP.CLOSE_FD, Number(fd))
+}
+
+/** Duplicate an inherited raw descriptor with close-on-exec. */
+export function dupFd(fd) {
+  return op(OP.DUP_FD, Number(fd))
 }
 
 // Verbose tracing is toggled by SIGUSR1/SIGUSR2; every trace site checks this

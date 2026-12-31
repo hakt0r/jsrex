@@ -214,6 +214,12 @@ pub(crate) fn op_io_close_fd(fd: i32) -> Result<(), io::Error> {
     rt_io::close_fd(fd)
 }
 
+/// `op_io_dup_fd` — duplicate a raw descriptor with close-on-exec.
+#[op2(fast)]
+pub(crate) fn op_io_dup_fd(fd: i32) -> Result<i32, io::Error> {
+    rt_io::dup_fd(fd)
+}
+
 pub(crate) fn fd_op_unsupported(name: &str) -> io::Error {
     io::Error::new(
         io::ErrorKind::Unsupported,

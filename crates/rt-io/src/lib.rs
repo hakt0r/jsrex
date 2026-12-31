@@ -67,6 +67,8 @@ pub mod ops {
     pub const OP_WRITE_FD: &str = "op_io_write_fd";
     /// Close a raw descriptor.
     pub const OP_CLOSE_FD: &str = "op_io_close_fd";
+    /// Duplicate a raw descriptor with close-on-exec.
+    pub const OP_DUP_FD: &str = "op_io_dup_fd";
 
     /// Every op this crate owns, in freeze order.
     pub const ALL: &[&str] = &[
@@ -87,6 +89,7 @@ pub mod ops {
         OP_ENV,
         OP_WRITE_FD,
         OP_CLOSE_FD,
+        OP_DUP_FD,
     ];
 }
 
@@ -100,7 +103,9 @@ mod stat;
 mod watch;
 
 pub use arena::{READ_COUNT, READ_SLOT};
-pub use control::{append_file, chmod, close_fd, env_value, mkdir_all, remove, rename, write_fd};
+pub use control::{
+    append_file, chmod, close_fd, dup_fd, env_value, mkdir_all, remove, rename, write_fd,
+};
 pub use dir::{read_dir, DirEntry, FileType};
 pub use env::{env, EnvSignal};
 pub use file::{open, read_file, read_file_to_vec, slice, write_file, write_file_bytes, File};

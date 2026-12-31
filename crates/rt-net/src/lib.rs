@@ -90,6 +90,12 @@ pub mod ops {
     pub const OP_STREAM_PEER_CRED: &str = "op_net_stream_peer_cred";
     /// Set `TCP_NODELAY` on a connected stream.
     pub const OP_STREAM_SET_NODELAY: &str = "op_net_stream_set_nodelay";
+    /// Reserve a cancellable outbound TCP connect context.
+    pub const OP_TCP_CONNECT_NEW: &str = "op_net_tcp_connect_new";
+    /// Connect an outbound TCP stream socket.
+    pub const OP_TCP_CONNECT: &str = "op_net_tcp_connect";
+    /// Interrupt a pending outbound TCP connect.
+    pub const OP_TCP_CONNECT_CANCEL: &str = "op_net_tcp_connect_cancel";
     /// Bind a Unix datagram socket.
     pub const OP_UNIX_DGRAM_BIND: &str = "op_net_unix_dgram_bind";
     /// Send a Unix datagram to a path or abstract address.
@@ -135,6 +141,9 @@ pub mod ops {
         OP_STREAM_CLOSE,
         OP_STREAM_PEER_CRED,
         OP_STREAM_SET_NODELAY,
+        OP_TCP_CONNECT_NEW,
+        OP_TCP_CONNECT,
+        OP_TCP_CONNECT_CANCEL,
         OP_UNIX_DGRAM_BIND,
         OP_UNIX_DGRAM_SEND,
         OP_UNIX_DGRAM_RECV,

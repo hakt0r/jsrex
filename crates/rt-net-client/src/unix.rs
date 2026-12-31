@@ -105,6 +105,7 @@ pub fn close_fd(fd: RawFd) -> io::Result<()> {
     Ok(())
 }
 
+mod connect;
 mod dgram;
 mod socket;
 

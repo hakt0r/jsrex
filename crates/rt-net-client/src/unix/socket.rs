@@ -1,31 +1,13 @@
 use super::*;
-use std::os::unix::io::{AsRawFd, FromRawFd};
+use std::os::unix::io::AsRawFd;
 use std::time::Instant;
 
-use rt_ring::net::{unix_socket, UnixAddress};
 use rt_ring::{FdRef, Op};
 
 use crate::fetch::cancel_and_reap;
 use crate::fetch::transfer::await_op;
 
 impl UnixSocket {
-    /// Connect a fresh Unix stream socket to a path or abstract address.
-    pub async fn connect(reactor: Arc<Reactor>, address: &UnixAddress) -> io::Result<Self> {
-        let raw = unix_socket()?;
-        // SAFETY: `unix_socket` returns a fresh descriptor this function owns.
-        let fd = unsafe { OwnedFd::from_raw_fd(raw) };
-        let addr = address.sockaddr()?;
-        let op = reactor.submit(Op::Connect {
-            fd: FdRef::raw(fd.as_raw_fd()),
-            addr,
-        })?;
-        let completion = await_op(&reactor, op, forever()).await?;
-        if completion.result < 0 {
-            return Err(errno(completion.result));
-        }
-        Self::from_owned(reactor, fd)
-    }
-
     /// Wrap an already-connected socket descriptor (an accepted or adopted
     /// stream) and prepare its receive and transmit arenas.
     pub(crate) fn from_owned(reactor: Arc<Reactor>, fd: OwnedFd) -> io::Result<Self> {

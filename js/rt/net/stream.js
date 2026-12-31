@@ -20,7 +20,7 @@ const toBytes = (data) => {
   return data
 }
 
-const timeout_ms = (options) => {
+export const timeout_ms = (options) => {
   const value = options?.timeout
   if (value === undefined || value === null) return undefined
   return Math.max(0, Math.ceil(Number(value) || 0))
@@ -32,7 +32,7 @@ const timeout_error = (ms) =>
     code: 'ETIMEDOUT',
   })
 
-const map_error = (error, ms) => {
+export const map_error = (error, ms) => {
   if (ms !== undefined && error?.name === 'TimedOut') return timeout_error(ms)
   return error
 }

@@ -82,14 +82,20 @@ const endpoint_of = ({ display, socket, host, port, transport }) => {
 export const endpoint = endpoint_of
 
 export const connect = async ({
-  display, socket, shim, auth, xauthority, read_file, env: read_env,
-  connect: connector, transport, host, port, timeout_ms, recv_timeout_ms, require_auth = false,
+  display, socket, auth, xauthority, read_file, env: read_env,
+  connect: connector, unix, tcp, tcp_connect, transport, host, port, timeout_ms, recv_timeout_ms,
+  recv_deadline_ms, send_timeout_ms, require_auth = false,
 } = {}) => {
   const target = endpoint_of({ display, socket, host, port, transport })
-  const channel = await open_channel(target, shim, {
+  const channel = await open_channel(target, {
     connect: connector,
+    unix,
+    tcp,
+    tcp_connect,
     timeout_ms,
     recv_timeout_ms,
+    recv_deadline_ms,
+    send_timeout_ms,
   })
   const resolved = await load_auth({
     auth,
@@ -116,7 +122,6 @@ export const connect = async ({
 
 const connection_of = (socket, channel, setup, auth) => ({
   socket,
-  shim: channel.shim,
   fd: channel.fd,
   channel,
   screen: screen_of(setup),
@@ -130,7 +135,7 @@ const connection_of = (socket, channel, setup, auth) => ({
   min_keycode: setup.min_keycode,
   max_keycode: setup.max_keycode,
   auth: auth === null ? null : { name: auth.name },
-  send: (packet) => channel.send(packet),
+  send: (packet, fds) => channel.send(packet, fds),
   roundtrip: (packet) => roundtrip(channel, packet),
   intern_atoms: (names) => intern_atoms(channel, names),
   intern_atom: async (name) => (await intern_atoms(channel, [name]))[name],

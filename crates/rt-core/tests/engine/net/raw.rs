@@ -63,3 +63,50 @@ console.log('raw-net: ok')
     run_auto_bounded("raw-net", &source);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn raw_tcp_client_connect_round_trips_times_out_and_sees_eof() {
+    let source = r#"
+import { tcp } from 'rt:net'
+
+const listener = await tcp.listen({ host: '127.0.0.1', port: 0 })
+const client = await tcp.connect({ host: '127.0.0.1', port: listener.port, timeout: 2000 })
+ok(client.fd >= 0 && Number.isInteger(client.id), 'tcp client connected')
+const server = await listener.accept({ timeout: 2000 })
+ok(server !== null, 'accepted a tcp stream')
+
+client.setNoDelay(true)
+await client.sendmsg('ping')
+const got = await server.recvmsg({ timeout: 2000 })
+eq(decode(got.data), 'ping', 'client to server payload')
+got.data.release()
+await server.sendmsg('pong')
+const back = await client.recvmsg({ timeout: 2000 })
+eq(decode(back.data), 'pong', 'server to client payload')
+back.data.release()
+
+const timed = await rejection(client.recvmsg({ timeout: 20 }))
+ok(timed !== null && (timed.name === 'TimeoutError' || timed.code === 'ETIMEDOUT'), 'recv timeout')
+
+const controller = new AbortController()
+const aborted = rejection(client.recvmsg({ signal: controller.signal }))
+controller.abort()
+const abort_error = await aborted
+eq(abort_error.name, 'AbortError', 'recv abort')
+
+const pre = new AbortController()
+pre.abort()
+const pre_error = await rejection(tcp.connect({ host: '127.0.0.1', port: listener.port, signal: pre.signal }))
+eq(pre_error.name, 'AbortError', 'connect abort')
+
+await server.close()
+eq(await client.recvmsg({ timeout: 2000 }), null, 'EOF after server close')
+await client.close()
+await listener.close()
+
+const refused = await rejection(tcp.connect({ host: '127.0.0.1', port: listener.port, timeout: 500 }))
+ok(refused instanceof Error, 'connect to closed listener fails')
+console.log('raw-tcp-connect: ok')
+"#;
+    run_auto_bounded("raw-tcp-connect", source);
+}

@@ -1,90 +1,126 @@
-import { readMemory, writeMemory } from 'rt:ffi'
-import { resolve_shim } from './shim.js'
+import { unix, tcp } from 'rt:net'
+import { FD, waitAny } from 'rt:os'
 import { concat, packet_bytes, parse_event } from './wire.js'
 
 const SEND_BYTES = 1 << 20
-const RECV_BYTES = 1 << 16
 const HEADER_BYTES = 32
 const RECV_TIMEOUT_MS = 200
 const RECV_DEADLINE_MS = 5000
-const POLLIN = 1
+const SEND_TIMEOUT_MS = 5000
+const PUMP_BUDGET = 64
 const CLOSED = 'x11: the server closed the connection'
+const WATCH_EVENTS = FD.READABLE | FD.HANGUP | FD.ERROR
 
+const the_error = (error) => error
+const the_null = () => null
 const the_noop = () => {}
 
-const recover_buffers = async (shim, fd, pointers) => {
-  for (const pointer of pointers) if (pointer !== null) await shim.free(pointer).catch(the_noop)
-  await shim.close(fd).catch(the_noop)
+const is_timeout = (error) =>
+  error instanceof Error && (error.name === 'TimeoutError' || error.name === 'TimedOut' || error.code === 'ETIMEDOUT')
+
+const is_stream = (made) =>
+  made !== null && typeof made === 'object' &&
+  typeof made.sendmsg === 'function' && typeof made.recvmsg === 'function'
+
+const discard_fds = (socket, fds) => {
+  for (const fd of Array.isArray(fds) ? fds : []) {
+    if (!Number.isInteger(fd) || fd < 0) continue
+    try {
+      if (typeof socket.closeFd === 'function') socket.closeFd(fd)
+    } catch {
+      the_noop()
+    }
+  }
 }
 
-const connect_target = async (shim, target, options) => {
+const copy_data = (data) => {
+  if (data === null || data === undefined) return new Uint8Array(0)
+  const copy = data instanceof Uint8Array ? data.slice() : new Uint8Array(data)
+  if (typeof data.release === 'function') data.release()
+  return copy
+}
+
+const connect_label = (target) => {
+  if (typeof target === 'string') return target
+  if (target.socket) return target.socket
+  if (target.abstract) return `@${target.abstract}`
+  if (target.host !== undefined || target.port !== undefined) return `${target.host ?? '127.0.0.1'}:${target.port ?? 6000}`
+  return 'target'
+}
+
+const connect_tcp = async (target, options) => {
+  const host = target.host ?? '127.0.0.1'
+  const port = target.port ?? 6000
+  const adapter = options.tcp ?? tcp
+  const connect = typeof options.tcp_connect === 'function' ? options.tcp_connect : adapter?.connect
+  if (typeof connect !== 'function') {
+    throw new Error('x11: TCP displays need a raw TCP connect adapter')
+  }
+  const made = await Promise.resolve()
+    .then(() => connect.call(adapter, { host, port, timeout: options.timeout_ms }))
+    .catch(the_error)
+  if (made instanceof Error) throw new Error(`x11: tcp connect ${host}:${port} failed: ${made.message}`)
+  if (!is_stream(made)) throw new Error(`x11: tcp connect ${host}:${port} returned no stream socket`)
+  return made
+}
+
+const connect_target = async (target, options) => {
   if (typeof options.connect === 'function') {
-    const fd = await Promise.resolve().then(() => options.connect()).catch((error) => error)
-    if (fd instanceof Error) throw fd
-    if (fd >= 0) return fd
-    throw new Error(`x11: connect failed: ${await shim.strerror(await shim.errno())}`)
+    const made = await Promise.resolve().then(() => options.connect(target)).catch(the_error)
+    if (made instanceof Error) throw made
+    if (is_stream(made)) return made
+    throw new Error('x11: connect must return a stream socket')
   }
-  if (typeof target === 'string') return connect_unix_target(shim, target)
-  if (target.socket) return connect_unix_target(shim, target.socket)
-  if (target.host !== undefined) {
-    if (typeof shim.connect_tcp !== 'function') {
-      throw new Error('x11: the shim has no connect_tcp for a TCP display')
-    }
-    const result = await Promise.resolve()
-      .then(() => shim.connect_tcp({ host: target.host, port: target.port, timeout_ms: options.timeout_ms }))
-      .catch((error) => error)
-    if (result instanceof Error) throw result
-    if (result < 0) {
-      const errno = typeof shim.errno === 'function' ? await shim.errno() : -1
-      const reason = typeof shim.strerror === 'function' ? await shim.strerror(errno) : `errno ${errno}`
-      throw new Error(`x11: tcp connect ${target.host}:${target.port} failed: ${reason}`)
-    }
-    return result
+  if (target && (target.host !== undefined || target.port !== undefined)) return connect_tcp(target, options)
+  const adapter = options.unix ?? unix
+  const address = typeof target === 'string'
+    ? { path: target }
+    : target && target.socket
+    ? { path: target.socket }
+    : target && target.abstract
+    ? { abstract: target.abstract }
+    : null
+  if (address === null) throw new Error('x11: connect needs a unix socket or a TCP endpoint')
+  const made = await Promise.resolve().then(() => adapter.connect(address)).catch(the_error)
+  if (made instanceof Error) {
+    throw new Error(`x11: connect ${connect_label(target)} failed: ${made.message}`)
   }
-  throw new Error('x11: connect needs a unix socket or a TCP endpoint')
+  if (!is_stream(made)) throw new Error(`x11: connect ${connect_label(target)} returned no stream socket`)
+  return made
 }
 
-const connect_unix_target = async (shim, socket) => {
-  const fd = await shim.connect_unix(socket)
-  if (fd >= 0) return fd
-  const errno = await shim.errno()
-  const reason = await shim.strerror(errno)
-  throw new Error(`x11: connect ${socket} failed: ${reason}`)
-}
-
-export const open_channel = async (target, shim = null, options = {}) => {
-  const native = await resolve_shim(shim)
-  if (native === null) throw new Error('x11: connect needs a native shim')
-  const fd = await connect_target(native, target, options)
-  let send_ptr = null
-  let recv_ptr = null
-  let poll_ptr = null
-  try {
-    send_ptr = await native.alloc(SEND_BYTES)
-    recv_ptr = await native.alloc(RECV_BYTES)
-    poll_ptr = await native.alloc(8)
-  } catch (error) {
-    await recover_buffers(native, fd, [send_ptr, recv_ptr, poll_ptr])
-    throw error
-  }
-  await native.set_timeout(fd, options.recv_timeout_ms ?? RECV_TIMEOUT_MS)
+export const open_channel = async (target, options = {}) => {
+  const socket = await connect_target(target, options)
+  const fd = Number.isInteger(socket.fd) ? socket.fd : -1
+  const recv_timeout_ms = options.recv_timeout_ms ?? RECV_TIMEOUT_MS
+  const recv_deadline_ms = options.recv_deadline_ms ?? RECV_DEADLINE_MS
+  const send_timeout_ms = options.send_timeout_ms ?? SEND_TIMEOUT_MS
   let pending = new Uint8Array(0)
   let stashed = []
   let ended = false
   let disposed = false
 
-  // A blocking recv on the paint loop's own connection turns a slow server into
-  // a frozen desktop, so every read is bounded and retried until a deadline.
+  const absorb = (message) => {
+    const data = copy_data(message.data)
+    discard_fds(socket, message.fds)
+    if (data.length === 0) return false
+    pending = concat([pending, data])
+    return true
+  }
+
   const receive = async (count) => {
-    const deadline = Date.now() + (options.recv_deadline_ms ?? RECV_DEADLINE_MS)
+    const deadline = Date.now() + recv_deadline_ms
     while (pending.length < count) {
-      const got = await native.recv(fd, recv_ptr, RECV_BYTES)
-      if (got === 0) throw new Error(CLOSED)
-      if (got < 0) {
-        if (Date.now() >= deadline) throw new Error(`${CLOSED}: no reply within ${options.recv_deadline_ms ?? RECV_DEADLINE_MS}ms`)
-        continue
+      const left = deadline - Date.now()
+      if (left <= 0) throw new Error(`${CLOSED}: no reply within ${recv_deadline_ms}ms`)
+      const timeout = Math.max(1, Math.min(recv_timeout_ms, left))
+      const message = await socket.recvmsg({ timeout }).catch(the_error)
+      if (message instanceof Error) {
+        if (is_timeout(message)) continue
+        throw message
       }
-      pending = concat([pending, await readMemory(recv_ptr, got)])
+      if (message === null || message === undefined) throw new Error(CLOSED)
+      if (!absorb(message)) throw new Error(CLOSED)
     }
     const taken = pending.subarray(0, count)
     pending = pending.subarray(count)
@@ -97,30 +133,26 @@ export const open_channel = async (target, shim = null, options = {}) => {
     return extra === 0 ? head : concat([head, await receive(extra)])
   }
 
-  const send = async (bytes) => {
+  const send = async (bytes, fds = []) => {
     let offset = 0
+    let pending_fds = Array.isArray(fds) ? fds.slice() : []
     while (offset < bytes.length) {
       const chunk = bytes.subarray(offset, offset + SEND_BYTES)
-      await writeMemory(send_ptr, chunk)
-      let written = 0
-      while (written < chunk.length) {
-        const at = await native.ptr_offset(send_ptr, written)
-        const count = await native.send(fd, at, chunk.length - written)
-        if (count <= 0) throw new Error('x11: the server rejected the request')
-        written += count
+      const written = await socket.sendmsg(chunk, pending_fds, { timeout: send_timeout_ms }).catch(the_error)
+      if (written instanceof Error) {
+        throw new Error(`x11: the server rejected the request: ${written.message}`)
       }
-      offset += chunk.length
+      if (!(written > 0)) throw new Error('x11: the server rejected the request')
+      offset += written
+      pending_fds = []
     }
   }
 
-  const poll_readable = async (ms = 0) => {
-    const bytes = new Uint8Array(8)
-    const view = new DataView(bytes.buffer)
-    view.setInt32(0, fd, true)
-    view.setInt16(4, POLLIN, true)
-    await writeMemory(poll_ptr, bytes)
-    const ready = await native.poll(poll_ptr, 1, Math.max(0, Math.trunc(ms))).catch(() => 0)
-    return ready > 0
+  const wait = async (ms = 0) => {
+    if (ended) return false
+    const ready = await waitAny([{ fd, events: WATCH_EVENTS }], { timeout: Math.max(0, Math.trunc(ms)) })
+      .catch(the_null)
+    return Array.isArray(ready) && ready.length > 0
   }
 
   const take_events = (parse_options) => {
@@ -135,20 +167,25 @@ export const open_channel = async (target, shim = null, options = {}) => {
     return events
   }
 
-  // The paint loop must never block on the server: poll(2) with a zero timeout
-  // gates every recv, and partial packets wait in the same buffer as read_packet.
   const pump = async (parse_options = {}) => {
     if (ended) return take_events(parse_options)
-    if (!await poll_readable()) return take_events(parse_options)
-    for (;;) {
-      const got = await native.recv(fd, recv_ptr, RECV_BYTES).catch(() => -1)
-      if (got === 0) {
+    for (let reads = 0; reads < PUMP_BUDGET; reads++) {
+      const message = await socket.recvmsg({ timeout: 0 }).catch(the_error)
+      if (message instanceof Error) {
         ended = true
-        return take_events(parse_options)
+        break
       }
-      if (got < 0) break
-      pending = concat([pending, await readMemory(recv_ptr, got)])
-      if (!await poll_readable()) break
+      if (message === null || message === undefined) {
+        const ready = await waitAny([{ fd, events: WATCH_EVENTS }], { timeout: 0 }).catch(the_null)
+        if (Array.isArray(ready) && ready.length > 0 && (ready[0].events & (FD.HANGUP | FD.ERROR)) !== 0) {
+          ended = true
+        }
+        break
+      }
+      if (!absorb(message)) {
+        ended = true
+        break
+      }
     }
     return take_events(parse_options)
   }
@@ -158,13 +195,8 @@ export const open_channel = async (target, shim = null, options = {}) => {
   const close = () => {
     if (disposed) return Promise.resolve()
     disposed = true
-    return Promise.all([
-      native.close(fd).catch(the_noop),
-      native.free(send_ptr).catch(the_noop),
-      native.free(recv_ptr).catch(the_noop),
-      native.free(poll_ptr).catch(the_noop),
-    ])
+    return Promise.resolve().then(() => socket.close()).catch(the_noop)
   }
 
-  return { shim: native, fd, send, receive, read_packet, pump, stash, wait: poll_readable, close, alive: () => !ended }
+  return { fd, send, receive, read_packet, pump, stash, wait, close, alive: () => !ended }
 }

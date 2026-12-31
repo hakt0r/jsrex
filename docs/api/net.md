@@ -364,6 +364,21 @@ accepted sockets are `TcpSocket` instances (the same message, peer-cred,
 `setNoDelay`, close/cancel surface as `UnixSocket`). `socket.fd` and
 `listener.fd` feed `rt:os.waitAny`.
 
+`tcp.connect({ host, port, timeout, signal, noDelay })` (also
+`tcp.connect(host, port, options)`) opens a connected `TcpSocket` over the
+reactor's async connect; `host` defaults to `127.0.0.1` and hostnames resolve
+through `rt-net`'s resolver. `timeout` bounds the connect (rejecting with
+`TimeoutError`) and `signal` aborts it with `AbortError`. The returned socket
+has the full stream surface: `sendmsg`, `recvmsg`, `peerCred`, `setNoDelay`,
+`close`, `closeFd`, and per-call `{ timeout, signal }`.
+
+```js
+const client = await tcp.connect({ host: '127.0.0.1', port: listener.port, timeout: 1000 })
+await client.sendmsg('hello')
+const reply = await client.recvmsg({ timeout: 1000 })
+await client.close()
+```
+
 ```js
 // A D-Bus-style transport loop over the socket
 let pending = new Uint8Array(0)

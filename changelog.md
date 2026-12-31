@@ -4,6 +4,22 @@ Newest first, one line per user-visible change. Rationale that matters after the
 commit lives in [`docs/internals/decisions.md`](./docs/internals/decisions.md); measured numbers live
 in [`docs/benchmarks/bench-tls.md`](./docs/benchmarks/bench-tls.md).
 
+## 0.4.1 — raw TCP client connect and X11 client transport
+
+### Network
+
+- `rt:net` gained `tcp.connect({ host, port, timeout, signal, noDelay })` (also
+  `tcp.connect(host, port, options)`), resolving to the same `TcpSocket` stream
+  API as accepted connections: `sendmsg`, `recvmsg`, `peerCred`, `setNoDelay`,
+  `closeFd`, `close`, and per-call `{ timeout, signal }`. Hostnames resolve
+  through `rt-net`'s resolver; timeout and abort cancel the in-flight
+  `Op::Connect` rather than polling. `rt-net-client` gained
+  `UnixSocket::connect_tcp` with deadline and cancellation support.
+- `rt:x11` now uses `rt:net`'s `unix` and `tcp` stream transports with
+  `rt:os.waitAny` readiness waits and SCM_RIGHTS descriptor passing; the native
+  syscall shim and TCP connect adapter requirement are gone. TCP displays use
+  `tcp.connect` by default while Unix displays keep the socket path.
+
 ## 0.4.0 — raw stream listeners, datagrams and multi-fd wait
 
 ### Engine

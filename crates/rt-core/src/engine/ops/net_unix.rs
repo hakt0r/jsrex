@@ -20,8 +20,10 @@ use rt_ring::Op;
 
 mod dgram;
 mod listener;
+mod tcp_connect;
 pub(crate) use dgram::*;
 pub(crate) use listener::*;
+pub(crate) use tcp_connect::*;
 
 use super::super::wire::BodyBytes;
 use super::super::{BufRefArg, RuntimeState};

@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use rt_ring::Reactor;
 
 use super::{run, temp_path};
+use crate::cancel::CancelToken;
 use crate::stream::StreamListener;
 use crate::unix::{UnixAddress, UnixDatagram, UnixSocket};
 
@@ -122,6 +123,99 @@ fn tcp_listener_adopts_an_inherited_fd_and_sets_nodelay() {
         let _ = client.join();
         server.close().await;
         listener.close().await;
+    });
+}
+
+#[test]
+fn tcp_client_connect_round_trips_and_cancels() {
+    run(async {
+        let reactor = Arc::new(Reactor::new(64).expect("reactor"));
+        let mut listener = StreamListener::bind_tcp(
+            Arc::clone(&reactor),
+            "127.0.0.1:0".parse().expect("addr"),
+            16,
+            false,
+        )
+        .expect("bind tcp listener");
+        let addr = listener.local_tcp_addr().expect("listener addr");
+
+        let mut client = UnixSocket::connect_tcp(Arc::clone(&reactor), addr, now_plus(1000), None)
+            .await
+            .expect("tcp connect");
+        let mut server = listener
+            .accept(now_plus(1000), false)
+            .await
+            .expect("accept")
+            .expect("a connection");
+        client.set_nodelay(true).expect("nodelay");
+
+        client
+            .send_msg(b"ping", &[], now_plus(1000))
+            .await
+            .expect("send");
+        let message = server
+            .recv_msg(now_plus(1000))
+            .await
+            .expect("recv")
+            .expect("a message");
+        let arena = reactor.arena(message.data.arena);
+        let bytes = &arena
+            [message.data.offset as usize..(message.data.offset + message.data.len) as usize];
+        assert_eq!(bytes, b"ping");
+        reactor.release(message.data);
+
+        server
+            .send_msg(b"pong", &[], now_plus(1000))
+            .await
+            .expect("send reply");
+        let back = client
+            .recv_msg(now_plus(1000))
+            .await
+            .expect("recv reply")
+            .expect("reply");
+        let arena = reactor.arena(back.data.arena);
+        let bytes =
+            &arena[back.data.offset as usize..(back.data.offset + back.data.len) as usize];
+        assert_eq!(bytes, b"pong");
+        reactor.release(back.data);
+
+        let timeout = client
+            .recv_msg(now_plus(20))
+            .await
+            .err()
+            .expect("recv timed out");
+        assert_eq!(timeout.kind(), std::io::ErrorKind::TimedOut);
+
+        server.close().await;
+        assert!(
+            client
+                .recv_msg(now_plus(1000))
+                .await
+                .expect("eof read")
+                .is_none(),
+            "peer close is EOF"
+        );
+        client.close().await;
+
+        let token = CancelToken::new();
+        token.cancel();
+        let cancelled = UnixSocket::connect_tcp(
+            Arc::clone(&reactor),
+            addr,
+            now_plus(1000),
+            Some(token),
+        )
+        .await
+        .err()
+        .expect("cancelled connect");
+        assert_eq!(cancelled.kind(), std::io::ErrorKind::Interrupted);
+
+        listener.close().await;
+        let refused = UnixSocket::connect_tcp(Arc::clone(&reactor), addr, now_plus(1000), None)
+            .await
+            .err()
+            .expect("connect to closed listener");
+        assert_eq!(refused.raw_os_error(), Some(libc::ECONNREFUSED));
     });
 }
 

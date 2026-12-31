@@ -31,14 +31,18 @@ pub mod handoff;
 
 pub use fdpass::{into_raw, raw, recv_fd, send_fd, socketpair};
 pub use listen::{listen_reuseport, ListenerPool};
-pub use unix::{unix_socket, UnixAddress};
+pub use unix::{
+    bind_unix, listen_fd, set_pass_cred, unix_datagram_socket, unix_local_address, unix_socket,
+    UnixAddress,
+};
+pub use crate::Ucred;
 
 use std::io;
 use std::mem::{size_of, zeroed};
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, SocketAddrV4, SocketAddrV6};
 use std::os::unix::io::RawFd;
 
-use crate::{BufRef, RECVMSG_HEADER_LEN, RECVMSG_NAME_LEN};
+use crate::{BufRef, RECVMSG_FD_CONTROL_LEN, RECVMSG_HEADER_LEN, RECVMSG_NAME_LEN};
 
 /// The local address bound to `fd` (resolves an ephemeral port `0`).
 pub fn local_addr(fd: RawFd) -> io::Result<SocketAddr> {
@@ -57,14 +61,23 @@ fn last_err() -> io::Error {
 }
 
 fn setsockopt_on(fd: RawFd, level: libc::c_int, name: libc::c_int) -> io::Result<()> {
-    let one: libc::c_int = 1;
-    // SAFETY: `fd` is valid; `one` outlives the call.
+    setsockopt_int(fd, level, name, 1)
+}
+
+/// Set an integer socket option.
+pub(crate) fn setsockopt_int(
+    fd: RawFd,
+    level: libc::c_int,
+    name: libc::c_int,
+    value: libc::c_int,
+) -> io::Result<()> {
+    // SAFETY: `fd` is valid; `value` outlives the call.
     let rc = unsafe {
         libc::setsockopt(
             fd,
             level,
             name,
-            (&one as *const libc::c_int).cast(),
+            (&value as *const libc::c_int).cast(),
             size_of::<libc::c_int>() as libc::socklen_t,
         )
     };
@@ -73,6 +86,35 @@ fn setsockopt_on(fd: RawFd, level: libc::c_int, name: libc::c_int) -> io::Result
     } else {
         Ok(())
     }
+}
+
+/// The peer credentials of a connected Unix socket (`SO_PEERCRED`).
+pub fn peer_cred(fd: RawFd) -> io::Result<Ucred> {
+    let mut raw: libc::ucred = unsafe { zeroed() };
+    let mut len = size_of::<libc::ucred>() as libc::socklen_t;
+    // SAFETY: `raw` is a valid out-parameter of the right size.
+    let rc = unsafe {
+        libc::getsockopt(
+            fd,
+            libc::SOL_SOCKET,
+            libc::SO_PEERCRED,
+            (&mut raw as *mut libc::ucred).cast(),
+            &mut len,
+        )
+    };
+    if rc < 0 {
+        return Err(last_err());
+    }
+    Ok(Ucred {
+        pid: raw.pid,
+        uid: raw.uid,
+        gid: raw.gid,
+    })
+}
+
+/// Set or clear `TCP_NODELAY` on a connected TCP socket.
+pub fn set_nodelay(fd: RawFd, enable: bool) -> io::Result<()> {
+    setsockopt_int(fd, libc::IPPROTO_TCP, libc::TCP_NODELAY, i32::from(enable))
 }
 
 fn storage_to_socketaddr(storage: &libc::sockaddr_storage) -> Option<SocketAddr> {
@@ -171,12 +213,32 @@ pub fn parse_sockaddr(bytes: &[u8]) -> Option<SocketAddr> {
 /// name field sits immediately before the payload, the header before that
 /// (see [`recvmsg_payload`](crate::eval)).
 pub fn recvmsg_source(arena: &[u8], payload: BufRef) -> Option<SocketAddr> {
-    let name_off = (payload.offset as usize).checked_sub(RECVMSG_NAME_LEN as usize)?;
+    parse_sockaddr(recvmsg_name(arena, payload)?)
+}
+
+/// The raw source `sockaddr` name of a multishot-`recvmsg` completion from the
+/// UDP buffer group (no control field between the name and payload).
+pub fn recvmsg_name(arena: &[u8], payload: BufRef) -> Option<&[u8]> {
+    recvmsg_name_before(arena, payload, 0)
+}
+
+fn recvmsg_name_before(arena: &[u8], payload: BufRef, control_len: usize) -> Option<&[u8]> {
+    let name_off = (payload.offset as usize)
+        .checked_sub(control_len)?
+        .checked_sub(RECVMSG_NAME_LEN as usize)?;
     let header_off = name_off.checked_sub(RECVMSG_HEADER_LEN as usize)?;
     let namelen =
         u32::from_le_bytes(arena.get(header_off..header_off + 4)?.try_into().ok()?) as usize;
-    let name = arena.get(name_off..name_off.checked_add(namelen)?)?;
-    parse_sockaddr(name)
+    if namelen > RECVMSG_NAME_LEN as usize {
+        return None;
+    }
+    arena.get(name_off..name_off.checked_add(namelen)?)
+}
+
+/// The Unix source address of a datagram delivered by `RecvMsgFd`.
+pub fn recvmsg_unix_source(arena: &[u8], payload: BufRef) -> Option<UnixAddress> {
+    let name = recvmsg_name_before(arena, payload, RECVMSG_FD_CONTROL_LEN)?;
+    UnixAddress::from_sockaddr(name)
 }
 
 /// Raw `sockaddr` bytes for an IP address.

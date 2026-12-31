@@ -15,34 +15,44 @@ impl Reactor {
         &self,
         id: OpId,
     ) -> Vec<(crate::BufRef, Vec<std::os::unix::io::OwnedFd>)> {
+        self.take_refs_fds_creds(id)
+            .into_iter()
+            .map(|(buf, fds, _)| (buf, fds))
+            .collect()
+    }
+
+    /// Like [`take_refs_fds`](Self::take_refs_fds), also returning the Unix
+    /// credentials a `RecvMsgFd` completion carried (when `SO_PASSCRED` was set),
+    /// paired in the same arrival order.
+    pub fn take_refs_fds_creds(
+        &self,
+        id: OpId,
+    ) -> Vec<(
+        crate::BufRef,
+        Vec<std::os::unix::io::OwnedFd>,
+        Option<crate::Ucred>,
+    )> {
         let mut guard = lock(&self.inner);
         let inner = &mut *guard;
         let mut refs = Vec::new();
-        let mut index = 0;
-        while index < inner.ready.len() {
-            if inner.ready[index].0 == id {
-                refs.push(inner.ready.remove(index).1);
-            } else {
-                index += 1;
-            }
+        while let Some(index) = inner.ready.iter().position(|(op, _)| *op == id) {
+            refs.push(inner.ready.remove(index).1);
         }
         let mut fd_entries = Vec::new();
-        let mut index = 0;
-        while index < inner.ready_fds.len() {
-            if inner.ready_fds[index].0 == id {
-                fd_entries.push(inner.ready_fds.remove(index).1);
-            } else {
-                index += 1;
-            }
+        while let Some(index) = inner.ready_fds.iter().position(|(op, _)| *op == id) {
+            fd_entries.push(inner.ready_fds.remove(index).1);
+        }
+        let mut cred_entries = Vec::new();
+        while let Some(index) = inner.ready_creds.iter().position(|(op, _)| *op == id) {
+            cred_entries.push(inner.ready_creds.remove(index).1);
         }
         let mut out = Vec::with_capacity(refs.len());
         let mut fd_iter = fd_entries.into_iter();
+        let mut cred_iter = cred_entries.into_iter();
         for buf in refs {
-            let fds = match fd_iter.next() {
-                Some(fds) => fds,
-                None => Vec::new(),
-            };
-            out.push((buf, fds));
+            let fds = fd_iter.next().unwrap_or_default();
+            let cred = cred_iter.next().flatten();
+            out.push((buf, fds, cred));
         }
         out
     }

@@ -48,6 +48,8 @@ pub(crate) struct SpawnArgs {
     uid: Option<u32>,
     #[serde(default)]
     gid: Option<u32>,
+    #[serde(default)]
+    fds: Vec<i32>,
 }
 
 impl SpawnArgs {
@@ -63,6 +65,7 @@ impl SpawnArgs {
             stdin: Stdio::parse(&self.stdin_mode)?,
             stdout: Stdio::parse(&self.stdout_mode)?,
             stderr: Stdio::parse(&self.stderr_mode)?,
+            pass_fds: self.fds.clone(),
         })
     }
 

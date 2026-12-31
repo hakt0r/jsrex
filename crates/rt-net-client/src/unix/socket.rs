@@ -23,6 +23,12 @@ impl UnixSocket {
         if completion.result < 0 {
             return Err(errno(completion.result));
         }
+        Self::from_owned(reactor, fd)
+    }
+
+    /// Wrap an already-connected socket descriptor (an accepted or adopted
+    /// stream) and prepare its receive and transmit arenas.
+    pub(crate) fn from_owned(reactor: Arc<Reactor>, fd: OwnedFd) -> io::Result<Self> {
         reactor.ensure_fd_recv_arena(UNIX_RECV_SLOT, UNIX_RECV_COUNT)?;
         let tx = TxArena::new(Arc::clone(&reactor), UNIX_TX_SLOT, UNIX_TX_COUNT)?;
         Ok(Self {
@@ -35,6 +41,21 @@ impl UnixSocket {
             inbound: VecDeque::new(),
             eof: false,
         })
+    }
+
+    /// The raw OS descriptor backing this stream (for `rt:os.waitAny`).
+    pub fn local_fd(&self) -> Option<RawFd> {
+        self.fd.as_ref().map(|fd| fd.as_raw_fd())
+    }
+
+    /// The credentials of the connected peer (`SO_PEERCRED`).
+    pub fn peer_cred(&self) -> io::Result<rt_ring::Ucred> {
+        rt_ring::net::peer_cred(self.descriptor()?)
+    }
+
+    /// Set or clear `TCP_NODELAY` on this stream.
+    pub fn set_nodelay(&self, enable: bool) -> io::Result<()> {
+        rt_ring::net::set_nodelay(self.descriptor()?, enable)
     }
 
     /// The shared cancellation handle for this socket's pending receive.
@@ -128,6 +149,20 @@ impl UnixSocket {
     /// call. A deadline leaves it armed too, so a poll timeout does not tear the
     /// stream down.
     pub async fn recv_msg(&mut self, deadline: Option<Instant>) -> io::Result<Option<UnixMessage>> {
+        self.recv_msg_mode(deadline, false).await
+    }
+
+    /// Nonblocking receive: returns `Ok(None)` immediately when no message is
+    /// ready, leaving any armed receive alive for the next call.
+    pub async fn recv_msg_try(&mut self) -> io::Result<Option<UnixMessage>> {
+        self.recv_msg_mode(None, true).await
+    }
+
+    async fn recv_msg_mode(
+        &mut self,
+        deadline: Option<Instant>,
+        nonblocking: bool,
+    ) -> io::Result<Option<UnixMessage>> {
         let deadline = deadline.unwrap_or_else(forever);
         if let Some(message) = self.inbound.pop_front() {
             return Ok(Some(message));
@@ -154,6 +189,10 @@ impl UnixSocket {
                 Some(op) => op,
                 None => self.arm()?,
             };
+            if nonblocking {
+                self.reactor.drain_fresh(&mut scratch);
+                self.reactor.defer(std::mem::take(&mut scratch));
+            }
             let (terminal, failure, eof) = self.drain_recv(op);
             if terminal {
                 self.retire_terminal(op);
@@ -188,6 +227,9 @@ impl UnixSocket {
             if terminal {
                 continue;
             }
+            if nonblocking {
+                return Ok(None);
+            }
             let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
                 return Err(timed_out());
             };
@@ -214,6 +256,7 @@ impl UnixSocket {
     pub(crate) fn arm(&mut self) -> io::Result<OpId> {
         let op = self.reactor.submit_watched(Op::RecvMsgFd {
             fd: FdRef::raw(self.descriptor()?),
+            empty_ok: false,
         })?;
         self.recv_op = Some(op);
         self.cancel.track(Some(op));

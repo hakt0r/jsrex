@@ -8,8 +8,9 @@ use crate::eval::Pending;
 use crate::inner::Inner;
 use crate::sqe::fd_new;
 use crate::{
-    cmsg_space, ArenaId, BufRef, FdRef, OpId, EXTERNAL_BASE, FD_RECV_BUF_GROUP, MAX_PASSED_FDS,
-    RECVMSG_FD_CONTROL_LEN, RECVMSG_HEADER_LEN, RECVMSG_NAME_LEN, UDP_RECV_BUF_GROUP,
+    cmsg_space, ArenaId, BufRef, FdRef, OpId, Ucred, EXTERNAL_BASE, FD_RECV_BUF_GROUP,
+    MAX_PASSED_FDS, RECVMSG_FD_CONTROL_LEN, RECVMSG_HEADER_LEN, RECVMSG_NAME_LEN,
+    UDP_RECV_BUF_GROUP,
 };
 
 /// A kernel-visible `msghdr` for `sendmsg`/`recvmsg`, owning its `iovec` and
@@ -214,6 +215,7 @@ pub(crate) fn build_recv_msg_udp(
 pub(crate) fn build_recv_msg_fd(
     id: OpId,
     fd: FdRef,
+    empty_ok: bool,
     inner: &mut Inner,
 ) -> io::Result<(squeue::Entry, Pending)> {
     if inner.fd_recv.is_none() {
@@ -223,6 +225,7 @@ pub(crate) fn build_recv_msg_fd(
         ));
     }
     let mut msg = Box::new(MsgHdr::new());
+    msg.hdr.msg_namelen = RECVMSG_NAME_LEN as libc::socklen_t;
     msg.hdr.msg_controllen = RECVMSG_FD_CONTROL_LEN as _;
     let entry = fd_new!(
         fd,
@@ -233,7 +236,13 @@ pub(crate) fn build_recv_msg_fd(
     .flags(libc::MSG_CMSG_CLOEXEC as u32)
     .build()
     .user_data(id);
-    Ok((entry, Pending::RecvMsgFd { _msg: msg }))
+    Ok((
+        entry,
+        Pending::RecvMsgFd {
+            _msg: msg,
+            empty_ok,
+        },
+    ))
 }
 
 /// Parse one multishot-`recvmsg` provided buffer: the kernel writes an
@@ -247,7 +256,7 @@ pub(crate) fn recvmsg_parts(
     result: i32,
     name_len: usize,
     control_len: usize,
-) -> Option<(BufRef, Vec<OwnedFd>)> {
+) -> Option<(BufRef, Vec<OwnedFd>, Option<Ucred>)> {
     if result < 0 || slot_size == 0 {
         return None;
     }
@@ -274,14 +283,14 @@ pub(crate) fn recvmsg_parts(
         return None;
     }
     let control_used = control_seen.min(control_len);
-    let fds = if control_used > 0 {
+    let (fds, cred) = if control_used > 0 {
         // SAFETY: `control_start + control_used <= payload_start <= slot_end`.
         let control = unsafe {
             std::slice::from_raw_parts(a.mem.as_ptr().add(control_start), control_used)
         };
-        parse_fds(control)
+        parse_control(control)
     } else {
-        Vec::new()
+        (Vec::new(), None)
     };
     Some((
         BufRef {
@@ -290,14 +299,16 @@ pub(crate) fn recvmsg_parts(
             len: payload_len as u32,
         },
         fds,
+        cred,
     ))
 }
 
-/// Extract `SCM_RIGHTS` descriptors from a raw control buffer the kernel wrote.
-fn parse_fds(control: &[u8]) -> Vec<OwnedFd> {
+/// Extract `SCM_RIGHTS` descriptors and `SCM_CREDENTIALS` from a control buffer.
+fn parse_control(control: &[u8]) -> (Vec<OwnedFd>, Option<Ucred>) {
     let mut fds = Vec::new();
+    let mut cred = None;
     if control.len() < cmsg_space(0) {
-        return fds;
+        return (fds, cred);
     }
     let mut hdr: libc::msghdr = unsafe { std::mem::zeroed() };
     hdr.msg_control = control.as_ptr() as *mut libc::c_void;
@@ -306,25 +317,43 @@ fn parse_fds(control: &[u8]) -> Vec<OwnedFd> {
     unsafe {
         let mut cmsg = libc::CMSG_FIRSTHDR(&hdr);
         while !cmsg.is_null() {
-            if (*cmsg).cmsg_level == libc::SOL_SOCKET && (*cmsg).cmsg_type == libc::SCM_RIGHTS {
+            if (*cmsg).cmsg_level == libc::SOL_SOCKET {
                 let data_len =
                     ((*cmsg).cmsg_len as usize).saturating_sub(libc::CMSG_LEN(0) as usize);
-                let count = data_len / size_of::<RawFd>();
-                let data = libc::CMSG_DATA(cmsg);
-                for index in 0..count {
-                    let mut fd: RawFd = -1;
-                    std::ptr::copy_nonoverlapping(
-                        data.add(index * size_of::<RawFd>()),
-                        (&mut fd as *mut RawFd).cast::<u8>(),
-                        size_of::<RawFd>(),
-                    );
-                    if fd >= 0 {
-                        fds.push(OwnedFd::from_raw_fd(fd));
+                match (*cmsg).cmsg_type {
+                    libc::SCM_RIGHTS => {
+                        let count = data_len / size_of::<RawFd>();
+                        let data = libc::CMSG_DATA(cmsg);
+                        for index in 0..count {
+                            let mut fd: RawFd = -1;
+                            std::ptr::copy_nonoverlapping(
+                                data.add(index * size_of::<RawFd>()),
+                                (&mut fd as *mut RawFd).cast::<u8>(),
+                                size_of::<RawFd>(),
+                            );
+                            if fd >= 0 {
+                                fds.push(OwnedFd::from_raw_fd(fd));
+                            }
+                        }
                     }
+                    libc::SCM_CREDENTIALS if data_len >= size_of::<libc::ucred>() => {
+                        let mut raw: libc::ucred = std::mem::zeroed();
+                        std::ptr::copy_nonoverlapping(
+                            libc::CMSG_DATA(cmsg),
+                            (&mut raw as *mut libc::ucred).cast::<u8>(),
+                            size_of::<libc::ucred>(),
+                        );
+                        cred = Some(Ucred {
+                            pid: raw.pid,
+                            uid: raw.uid,
+                            gid: raw.gid,
+                        });
+                    }
+                    _ => {}
                 }
             }
             cmsg = libc::CMSG_NXTHDR(&hdr, cmsg);
         }
     }
-    fds
+    (fds, cred)
 }

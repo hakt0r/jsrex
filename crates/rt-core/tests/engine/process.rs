@@ -261,3 +261,37 @@ console.log("env/cwd ok");
 "#,
     );
 }
+
+/// `Command({ fds })` maps inherited descriptors onto child fds 3..N.
+#[test]
+fn command_maps_inherited_fds_from_three() {
+    use std::os::unix::io::AsRawFd;
+    let dir = std::env::temp_dir().join("jsrex-engine-process-fds");
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("mapped.txt");
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(true)
+        .open(&path)
+        .unwrap();
+    let raw = file.as_raw_fd();
+    let source = format!(
+        r#"
+import {{ Command }} from "rt:std";
+
+const status = await new Command("/bin/sh", {{
+  args: ["-c", "printf mapped >&3"],
+  stdin: "null",
+  stdout: "null",
+  stderr: "null",
+  fds: [{raw}],
+}}).status();
+if (!status.success) throw new Error("status=" + JSON.stringify(status));
+console.log("fds ok");
+"#
+    );
+    run_js("fds", &source);
+    drop(file);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "mapped");
+}

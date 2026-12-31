@@ -102,6 +102,24 @@ pub(crate) fn op_os_exe() -> Result<String, io::Error> {
     std::env::current_exe().map(|path| path.to_string_lossy().into_owned())
 }
 
+/// `op_os_kill_pid` — send `signo` to an arbitrary process.
+#[op2(fast)]
+pub(crate) fn op_os_kill_pid(pid: i32, signo: i32) -> Result<(), io::Error> {
+    rt_os::kill_pid(pid, signo)
+}
+
+/// `op_os_uid` — the current real user id.
+#[op2(fast)]
+pub(crate) fn op_os_uid() -> u32 {
+    rt_os::uid()
+}
+
+/// `op_os_gid` — the current real group id.
+#[op2(fast)]
+pub(crate) fn op_os_gid() -> u32 {
+    rt_os::gid()
+}
+
 /// `op_os_exit` — terminate this process after the host has finished its own
 /// cleanup. A resident client can end up parked behind a browser or UI thread
 /// that outlives its main module; returning from `run` is not always enough.

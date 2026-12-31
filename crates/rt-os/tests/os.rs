@@ -5,6 +5,7 @@
 //! reactor, then call [`OsRuntime::tick`] once. That is the batch-per-drain
 //! shape of `contracts.md` §4.
 
+use std::os::unix::process::ExitStatusExt;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -261,6 +262,19 @@ fn metrics_reflect_a_set_value() {
         assert_eq!(updates[0].cell, cells.ticks);
         let _ = before;
     });
+}
+
+#[test]
+fn uid_gid_and_kill_pid_match_the_os() {
+    assert_eq!(rt_os::uid(), unsafe { libc::getuid() });
+    assert_eq!(rt_os::gid(), unsafe { libc::getgid() });
+    let mut child = std::process::Command::new("/bin/sleep")
+        .arg("30")
+        .spawn()
+        .expect("spawn sleep");
+    rt_os::kill_pid(child.id() as i32, libc::SIGKILL).expect("kill_pid");
+    let status = child.wait().expect("wait sleep");
+    assert_eq!(status.signal(), Some(libc::SIGKILL));
 }
 
 #[test]

@@ -32,8 +32,8 @@ See [`contracts.md`](../../contracts.md) §3–§4 for the frozen rules.
 | --- | --- | --- |
 | `rt:std` | The headline surface: `serve`, `fetch`, I/O, signals, processes, cells, UI helpers | [std](./std.md) |
 | `rt:signals` | `signal`, `computed`, `effect`, `batch`, `sharedSignal` | [signals](./signals.md) |
-| `rt:io` | Files, directories, environment, `fileSignal`, `envSignal` | [io](./io.md) |
-| `rt:os` | `timeSignal`, `procSignal`, `onSignal`, `waitFd`, `metrics`, `args`, `which`, `PATH` | [os](./os.md) |
+| `rt:io` | Files, directories, environment, `writeFd`, `closeFd`, `fileSignal`, `envSignal` | [io](./io.md) |
+| `rt:os` | `timeSignal`, `procSignal`, `onSignal`, `waitFd`, `waitAny`, `kill`, `uid`, `gid`, `metrics`, `args`, `which`, `PATH` | [os](./os.md) |
 | `rt:auth` | Linux-PAM authentication and session lifecycle | [auth](./auth.md) |
 
 `rt:config` and `rt:paths` are internal modules, not `rt:` specifiers. Their
@@ -59,7 +59,7 @@ functions are re-exported by `rt:std` (`loadConfig`, `configValue`, `appSection`
 
 | Module | What it gives you | Page |
 | --- | --- | --- |
-| `rt:net` | `serve`, `fetch`, `router`, `WebSocket`, `sse`, `udp`, `unix`, `proxy`, Web API classes | [net](./net.md) |
+| `rt:net` | `serve`, `fetch`, `router`, `WebSocket`, `sse`, `udp`, `unix`, `tcp`, raw stream listeners/datagrams, `proxy`, Web API classes | [net](./net.md) |
 | `rt:http` | HTTPS/TLS superset of `serve`/`fetch`, `tunnel`, middleware pipeline | [http](./http.md) |
 | `rt:pubsub` | WebSocket query/response and topic fan-out for live apps | [pubsub](./pubsub.md) |
 | `rt:quic` | HTTP/3 `serve`, `quicFetch` | [quic](./quic.md) |

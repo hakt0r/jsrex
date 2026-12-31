@@ -26,6 +26,7 @@ impl Inner {
     pub(crate) fn release_fds(&mut self, op: OpId) -> usize {
         let before = self.ready_fds.len();
         self.ready_fds.retain(|(id, _)| *id != op);
+        self.ready_creds.retain(|(id, _)| *id != op);
         before - self.ready_fds.len()
     }
 

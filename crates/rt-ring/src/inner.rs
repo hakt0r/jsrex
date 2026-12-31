@@ -6,7 +6,7 @@ use io_uring::IoUring;
 use crate::arena::{AlignedMem, Arena, ExtMem};
 use crate::eval::Slab;
 use crate::recv::{setup_recv, RecvSource};
-use crate::{ArenaId, BufRef, Completion, OpId};
+use crate::{ArenaId, BufRef, Completion, OpId, Ucred};
 
 /// A returned arena kept for reuse, tagged with its geometry so only a matching
 /// request is served from it.
@@ -33,6 +33,9 @@ pub(crate) struct Inner {
     /// Descriptors delivered by `RecvMsgFd` completions, one entry per payload
     /// ref in `ready` (possibly empty), in arrival order.
     pub(crate) ready_fds: Vec<(OpId, Vec<std::os::unix::io::OwnedFd>)>,
+    /// Credentials delivered by a `RecvMsgFd` completion with `SO_PASSCRED`,
+    /// paired with `ready_fds`/`ready` in arrival order.
+    pub(crate) ready_creds: Vec<(OpId, Option<Ucred>)>,
     /// Completions reaped by one waiter but not meant for it. They are handed
     /// back out by the next [`drain`](crate::Reactor::drain), so two concurrent
     /// async ops cannot steal each other's completions.

@@ -4,6 +4,7 @@
 pub mod cancel;
 pub mod dns;
 pub mod fetch;
+pub mod stream;
 pub mod udp;
 pub mod unix;
 pub mod ws;

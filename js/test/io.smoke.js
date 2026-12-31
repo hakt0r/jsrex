@@ -27,6 +27,10 @@ function installMock() {
           return bytes(104, 105);
         case 'op_io_write_file':
           return undefined;
+        case 'op_io_write_fd':
+          return args[1].length;
+        case 'op_io_close_fd':
+          return undefined;
         case 'op_io_append_file':
           return undefined;
         case 'op_io_stat':
@@ -97,6 +101,14 @@ await test('file ops route through core.op', async () => {
   assert.equal(aname, 'op_io_append_file');
   assert.equal(apath, '/tmp/f');
   assert.deepEqual(adata, new TextEncoder().encode('more'));
+});
+
+await test('inherited-fd helpers route bytes and close through core.op', async () => {
+  const calls = installMock();
+  assert.equal(await io.writeFd(3, 'abc'), 3);
+  assert.deepEqual(calls.at(-1), ['op_io_write_fd', 3, new TextEncoder().encode('abc')]);
+  io.closeFd(3);
+  assert.deepEqual(calls.at(-1), ['op_io_close_fd', 3]);
 });
 
 await test('encoded readFile releases its owned arena view', async () => {

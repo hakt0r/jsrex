@@ -86,7 +86,7 @@ pub enum Op {
     /// capturing `SCM_RIGHTS` descriptors. Each completion yields a [`BufRef`]
     /// naming the payload and its descriptors via
     /// [`Reactor::take_refs_fds`](crate::Reactor::take_refs_fds).
-    RecvMsgFd { fd: FdRef },
+    RecvMsgFd { fd: FdRef, empty_ok: bool },
     /// `sendmsg(2)` from an arena [`BufRef`] on a connected socket, attaching
     /// `fds` with `SCM_RIGHTS`. Completes with the byte count.
     SendMsgFd {
@@ -292,7 +292,7 @@ pub(crate) fn build_op(
 
         Op::SendTo { fd, buf, addr } => build_send_to(id, fd, buf, addr, inner)?,
         Op::RecvMsg { fd } => build_recv_msg_udp(id, fd, inner)?,
-        Op::RecvMsgFd { fd } => build_recv_msg_fd(id, fd, inner)?,
+        Op::RecvMsgFd { fd, empty_ok } => build_recv_msg_fd(id, fd, empty_ok, inner)?,
         Op::SendMsgFd { fd, buf, fds } => build_send_fds(id, fd, buf, fds, inner)?,
 
         Op::WaitFd {

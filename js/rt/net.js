@@ -24,7 +24,9 @@ import { servers } from './net/servers.js'
 import { WebSocket } from './net/websocket.js'
 import { ServerWebSocket, upgrade } from './net/socket.js'
 import { udp, UdpSocket } from './net/udp.js'
-import { unix, UnixSocket } from './net/unix.js'
+import { unix, UnixListener, UnixSocket } from './net/unix.js'
+import { UnixDatagram } from './net/dgram.js'
+import { tcp, TcpListener, TcpSocket } from './net/tcp.js'
 import { __dispatch } from './net/dispatch.js'
 import { flushServers } from './net/flush.js'
 import { fetch } from './net/fetch.js'
@@ -50,9 +52,14 @@ export {
   ServerSentEvent,
   ServerWebSocket,
   sse,
+  tcp,
+  TcpListener,
+  TcpSocket,
   udp,
   UdpSocket,
   unix,
+  UnixDatagram,
+  UnixListener,
   UnixSocket,
   upgrade,
   WebSocket,

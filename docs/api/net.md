@@ -10,7 +10,8 @@ import {
   sse, ServerSentEvent, EventSource,
   WebSocket, upgrade, ServerWebSocket,
   UdpSocket, udp,
-  UnixSocket, unix,
+  UnixSocket, UnixListener, UnixDatagram, unix,
+  tcp, TcpSocket, TcpListener,
   adoptSocket, adoptRequests,
 } from 'rt:net'
 ```
@@ -299,17 +300,69 @@ path string, `{ path }`, or a Linux `{ abstract }` name.
 
 | Member | Meaning |
 | --- | --- |
+| `.id`, `.fd` | Runtime socket id and raw OS descriptor (for `rt:os.waitAny`) |
 | `sendmsg(data, fds = [], options?)` | Send bytes, attaching `fds` with `SCM_RIGHTS` on the first write; resolves the byte count |
 | `recvmsg(options?)` | Await `{ data, fds }`; `data` is a zero-copy view, `fds` are caller-owned descriptors; resolves `null` at EOF |
+| `peerCred()` | Resolve `{ pid, uid, gid }` from `SO_PEERCRED` |
+| `setNoDelay(enable = true)` | Set `TCP_NODELAY` on a TCP stream |
 | `close()` | Cancel a pending receive and close the socket |
 | `closeFd(fd)` | Close a descriptor received from `recvmsg` (also `unix.closeFd`) |
 
 Both `sendmsg` and `recvmsg` accept `{ timeout, signal }`. A timeout rejects
 with `TimeoutError` and leaves the socket usable; abort cancels a pending
-receive. The receive buffer is a provided-buffer group with the full `SCM_RIGHTS`
-control field, so stream data and descriptors arrive together; descriptor
-passing is one-shot per operation and the kernel transport (socket, sendmsg,
-recvmsg, HUP, cancel) stays in io_uring.
+receive. `recvmsg({ timeout: 0 })` checks without blocking and returns `null`
+when no message is ready. The receive buffer is a provided-buffer group with
+the full `SCM_RIGHTS` control field, so stream data and descriptors arrive
+together; descriptor passing is one-shot per operation and the kernel transport
+(socket, sendmsg, recvmsg, HUP, cancel) stays in io_uring.
+
+### `unix.listen(address, options?)` / `UnixListener`
+
+```js
+const listener = await unix.listen({ path: '/tmp/x.sock' }, { backlog: 128, mode: 0o600 })
+const connection = await listener.accept({ timeout: 2000 })
+```
+
+The address is a path string, `{ path }`, or `{ abstract }`. Pass `{ fd }` (or
+`unix.listen(fd)`) to adopt an already-listening inherited descriptor (socket
+activation); the listener takes ownership and closes it on `close()`. Each
+accepted connection is a `UnixSocket`:
+
+| Member | Meaning |
+| --- | --- |
+| `.id`, `.fd`, `.path`, `.abstract` | Listener identity, descriptor and bound address |
+| `accept({ timeout, signal }?)` | Await one `UnixSocket`; `timeout: 0` returns `null` when none is pending |
+| `close()` | Cancel a pending accept and close the listener |
+
+### `unix.dgram` / `UnixDatagram`
+
+```js
+const socket = await unix.dgram.bind({ path: '/tmp/notify.sock' }, { mode: 0o600, passCred: true })
+await socket.send('READY=1', { path: '/run/systemd/notify' })
+const { data, from, cred } = await socket.recv({ timeout: 1000 })
+```
+
+Bind on a path or abstract name (or adopt an inherited `{ fd }`). `send(data,
+to, { timeout, signal }?)` sends to a destination address; `recv({ timeout,
+signal }?)` resolves `{ data, from, cred }` where `from` is `{ path }` or
+`{ abstract }` and `cred` is `{ pid, uid, gid }` when `passCred` enabled
+`SO_PASSCRED` (otherwise `null`). `timeout: 0` checks without blocking and
+returns `null` when empty. `close()` cancels receives and closes the socket.
+
+## `tcp`
+
+```js
+const listener = await tcp.listen({ host: '127.0.0.1', port: 0, backlog: 1024 })
+const socket = await listener.accept()
+await socket.sendmsg('hello')
+```
+
+`tcp.listen(options)` binds a raw TCP stream listener (`host`, `port`, `backlog`,
+`reusePort`, or `{ fd }` to adopt an inherited listener). It returns a
+`TcpListener` with the same `accept` / `close` surface as `UnixListener`, whose
+accepted sockets are `TcpSocket` instances (the same message, peer-cred,
+`setNoDelay`, close/cancel surface as `UnixSocket`). `socket.fd` and
+`listener.fd` feed `rt:os.waitAny`.
 
 ```js
 // A D-Bus-style transport loop over the socket

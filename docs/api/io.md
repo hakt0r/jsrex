@@ -4,6 +4,7 @@
 import {
   readFile, writeFile, appendFile, stat, readDir,
   mkdir, chmod, rename, remove, env, tracing,
+  writeFd, closeFd,
   fileSignal, envSignal, OP,
 } from 'rt:io'
 ```
@@ -76,6 +77,19 @@ Rename or move.
 
 Remove a file, symlink or directory. Without `recursive`, a non-empty directory
 is an error.
+
+### `writeFd(fd, data)`
+
+Write all of `data` (string or bytes) to an inherited raw descriptor; resolves
+the byte count. Partial writes and `EINTR` are retried.
+
+```js
+await writeFd(3, 'READY=1\n')
+```
+
+### `closeFd(fd)`
+
+Close an inherited raw descriptor.
 
 ### `env(key)`
 

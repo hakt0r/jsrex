@@ -30,3 +30,35 @@ fn a_half_specified_drop_is_refused() {
     spec.uid = Some(1);
     assert!(command_of(&spec).is_err());
 }
+
+#[test]
+fn pass_fds_maps_sources_to_three_and_four() {
+    let (read3, write3) = pipe().expect("pipe 3");
+    let (read4, write4) = pipe().expect("pipe 4");
+    let mut spec = SpawnSpec::new("/bin/sh");
+    spec.args = vec!["-c".to_string(), "printf a >&3; printf b >&4".to_string()];
+    spec.stdout = Stdio::Null;
+    spec.stderr = Stdio::Null;
+    spec.pass_fds = vec![write3, write4];
+    let spawned = spawn(&spec).expect("spawn mapped fds");
+    unsafe {
+        libc::close(write3);
+        libc::close(write4);
+    }
+    let mut got3 = [0u8; 1];
+    let mut got4 = [0u8; 1];
+    // SAFETY: both read ends are live and each receives one byte.
+    let n3 = unsafe { libc::read(read3, got3.as_mut_ptr().cast(), 1) };
+    let n4 = unsafe { libc::read(read4, got4.as_mut_ptr().cast(), 1) };
+    assert_eq!(n3, 1);
+    assert_eq!(n4, 1);
+    assert_eq!(&got3, b"a");
+    assert_eq!(&got4, b"b");
+    unsafe {
+        libc::close(read3);
+        libc::close(read4);
+    }
+    let mut status = 0;
+    assert_eq!(unsafe { libc::waitpid(spawned.pid, &mut status, 0) }, spawned.pid);
+    assert!(libc::WIFEXITED(status) && libc::WEXITSTATUS(status) == 0);
+}

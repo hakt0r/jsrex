@@ -57,6 +57,8 @@ pub struct SpawnSpec {
     pub stdin: Stdio,
     pub stdout: Stdio,
     pub stderr: Stdio,
+    /// Fds mapped to child descriptors `3..3 + len` (socket activation).
+    pub pass_fds: Vec<RawFd>,
 }
 
 impl SpawnSpec {
@@ -74,6 +76,7 @@ impl SpawnSpec {
             stdin: Stdio::Inherit,
             stdout: Stdio::Piped,
             stderr: Stdio::Piped,
+            pass_fds: Vec::new(),
         }
     }
 }
@@ -123,7 +126,7 @@ pub fn spawn(spec: &SpawnSpec) -> io::Result<Spawned> {
     let program = CString::new(program.as_bytes())
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "program contains NUL"))?;
 
-    let (actions, parent, child) = Actions::build(spec)?;
+    let (actions, parent, child, temps) = Actions::build(spec)?;
     let attr = Attr::build()?;
 
     let mut pid: libc::pid_t = 0;
@@ -141,6 +144,7 @@ pub fn spawn(spec: &SpawnSpec) -> io::Result<Spawned> {
     };
     drop(actions);
     drop(attr);
+    pass_fds::close_temps(&temps);
     if rc != 0 {
         close_all(&parent);
         close_all(&child);
@@ -169,7 +173,9 @@ impl Actions {
     /// parent-held ends (`[stdin, stdout, stderr]`) and the child ends to close
     /// after the spawn.
     #[allow(clippy::type_complexity)]
-    fn build(spec: &SpawnSpec) -> io::Result<(Self, [Option<RawFd>; 3], [Option<RawFd>; 3])> {
+    fn build(
+        spec: &SpawnSpec,
+    ) -> io::Result<(Self, [Option<RawFd>; 3], [Option<RawFd>; 3], Vec<RawFd>)> {
         // SAFETY: zeroed then initialized by `init`, destroyed on drop.
         let mut actions: libc::posix_spawn_file_actions_t = unsafe { std::mem::zeroed() };
         if unsafe { libc::posix_spawn_file_actions_init(&mut actions) } != 0 {
@@ -195,13 +201,17 @@ impl Actions {
                     &mut child,
                 )
             })
-            .and_then(|()| me.chdir(spec.cwd.as_deref()));
-        if let Err(e) = wired {
-            close_all(&parent);
-            close_all(&child);
-            return Err(e);
-        }
-        Ok((me, parent, child))
+            .and_then(|()| me.chdir(spec.cwd.as_deref()))
+            .and_then(|()| pass_fds::add_pass_fds(&mut me.0, &spec.pass_fds));
+        let temps = match wired {
+            Ok(temps) => temps,
+            Err(e) => {
+                close_all(&parent);
+                close_all(&child);
+                return Err(e);
+            }
+        };
+        Ok((me, parent, child, temps))
     }
 
     /// Wire one standard stream. `target` is 0/1/2 and also the slot index.
@@ -373,5 +383,6 @@ fn arguments(spec: &SpawnSpec) -> Vec<String> {
 #[cfg(test)]
 mod tests;
 
+mod pass_fds;
 mod setpriv_command;
 pub(crate) use setpriv_command::*;

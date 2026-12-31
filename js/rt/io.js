@@ -37,6 +37,8 @@ export const OP = Object.freeze({
   APPEND_FILE: 'op_io_append_file',
   REMOVE: 'op_io_remove',
   ENV: 'op_io_env',
+  WRITE_FD: 'op_io_write_fd',
+  CLOSE_FD: 'op_io_close_fd',
   TRACE: 'op_io_trace_enabled',
 })
 
@@ -171,6 +173,17 @@ export async function remove(path, options = {}) {
 
 export function env(key) {
   return op(OP.ENV, key)
+}
+
+/** Write all of `data` to an inherited raw descriptor; resolves the byte count. */
+export async function writeFd(fd, data) {
+  const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : toBytes(data)
+  return op(OP.WRITE_FD, Number(fd), bytes)
+}
+
+/** Close an inherited raw descriptor. */
+export function closeFd(fd) {
+  return op(OP.CLOSE_FD, Number(fd))
 }
 
 // Verbose tracing is toggled by SIGUSR1/SIGUSR2; every trace site checks this

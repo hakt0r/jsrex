@@ -68,3 +68,25 @@ fn multishot_wait_fd_stays_armed_and_cancel_aborts_it() {
         assert!(!cqueue::more(terminal.flags));
     });
 }
+
+#[test]
+fn several_wait_fd_ops_complete_independently() {
+    run(async {
+        let r = Reactor::new(64).expect("create reactor");
+        let (sock_a, mut peer_a) = UnixStream::pair().expect("socketpair a");
+        let (sock_b, mut peer_b) = UnixStream::pair().expect("socketpair b");
+        let id_a = wait_stream(&r, &sock_a, false);
+        let id_b = wait_stream(&r, &sock_b, false);
+
+        peer_b.write_all(b"b").expect("write b");
+        let first = wait_one(&r, id_b).await;
+        assert_ne!(first.result & i32::from(libc::POLLIN), 0);
+        let mut drained = Vec::new();
+        r.drain(&mut drained);
+        assert!(!drained.iter().any(|c| c.op == id_a), "a is still idle");
+
+        peer_a.write_all(b"a").expect("write a");
+        let second = wait_one(&r, id_a).await;
+        assert_ne!(second.result & i32::from(libc::POLLIN), 0);
+    });
+}

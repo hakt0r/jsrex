@@ -4,6 +4,33 @@ Newest first, one line per user-visible change. Rationale that matters after the
 commit lives in [`docs/internals/decisions.md`](./docs/internals/decisions.md); measured numbers live
 in [`docs/benchmarks/bench-tls.md`](./docs/benchmarks/bench-tls.md).
 
+## 0.4.0 — raw stream listeners, datagrams and multi-fd wait
+
+### Engine
+
+- `rt-ring` `RecvMsgFd` now captures the peer/source name and `SCM_CREDENTIALS`
+  alongside `SCM_RIGHTS`, with an `empty_ok` mode for zero-length datagrams.
+  `rt_ring::net` gained Unix socket helpers (`UnixAddress::from_sockaddr`,
+  `bind_unix`, `listen_fd`, `unix_local_address`, `unix_datagram_socket`,
+  `set_pass_cred`, `peer_cred`, `set_nodelay`).
+- `rt-net-client` gained raw `StreamListener` (Unix path/abstract and TCP, plus
+  inherited-fd adoption), connected-stream `peer_cred` / `set_nodelay`, and
+  `UnixDatagram` with source addresses and optional `SO_PASSCRED` credentials.
+- `rt:net` gained `unix.listen` / `UnixListener`, `unix.dgram.bind` /
+  `UnixDatagram`, `tcp.listen` / `TcpListener` / `TcpSocket`, and
+  `UnixSocket.peerCred` / `setNoDelay` / `fd`. Raw stream sockets expose `.fd`
+  for `rt:os.waitAny`. `recvmsg({ timeout: 0 })` and datagram `recv({ timeout: 0 })`
+  check without blocking.
+
+### OS and I/O
+
+- `rt:os` gained `waitAny(fds, { timeout, signal })` over concurrent io_uring
+  `POLL_ADD` waits, plus `kill(pid, signal)`, `uid()` and `gid()`.
+- `rt:io` gained `writeFd(fd, data)` (partial-write safe) and `closeFd(fd)` for
+  inherited descriptors.
+- `rt:process` `Command` accepts `fds` and maps them to child descriptors
+  `3..N`, preserving the environment and working-directory defaults.
+
 ## 0.3.0 — Unix socket message I/O
 
 ### Engine

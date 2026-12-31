@@ -199,6 +199,21 @@ pub(crate) fn op_io_env(#[string] key: String) -> Option<String> {
     rt_io::env_value(&key)
 }
 
+/// `op_io_write_fd` — write all bytes to a raw descriptor (inherited fd).
+#[op2(fast)]
+pub(crate) fn op_io_write_fd(
+    fd: i32,
+    #[buffer] data: &[u8],
+) -> Result<u32, io::Error> {
+    rt_io::write_fd(fd, data).map(|n| n as u32)
+}
+
+/// `op_io_close_fd` — close a raw descriptor.
+#[op2(fast)]
+pub(crate) fn op_io_close_fd(fd: i32) -> Result<(), io::Error> {
+    rt_io::close_fd(fd)
+}
+
 pub(crate) fn fd_op_unsupported(name: &str) -> io::Error {
     io::Error::new(
         io::ErrorKind::Unsupported,

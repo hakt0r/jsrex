@@ -3,7 +3,8 @@
 ```js
 import {
   timeSignal, procSignal, onSignal, metrics, args, unwatch, which, PATH, SIG, ops,
-  exit, expect_block, expectBlock, waitFd, FD,
+  exit, expect_block, expectBlock, waitFd, waitAny, FD,
+  kill, uid, gid,
 } from 'rt:os'
 ```
 
@@ -214,6 +215,38 @@ if (revents & (FD.HANGUP | FD.ERROR)) close()
 `op_ring_cancel`; kernel failures reject with `{ errno }`. For a jsrex-owned
 Unix stream socket with `SCM_RIGHTS` message I/O, use [`rt:net`'s `unix`](./net.md#unix)
 instead.
+
+## `waitAny(fds, options = {})`
+
+Wait for readiness on several raw fds concurrently through io_uring
+`POLL_ADD`. Each entry is a number or `{ fd, events }`; `events` defaults to
+`FD.READABLE`. Resolves to the ready subset as `[{ fd, events }]` in input
+order, or `[]` when `options.timeout` elapses. `timeout: 0` checks once without
+waiting. `options.signal` aborts and cancels every pending wait.
+
+```js
+import { waitAny, FD } from 'rt:os'
+
+const ready = await waitAny([
+  { fd: listener.fd, events: FD.READABLE },
+  { fd: client.fd, events: FD.READABLE | FD.WRITABLE },
+], { timeout: 100 })
+for (const { fd, events } of ready) {
+  if (events & FD.READABLE) read(fd)
+  if (events & (FD.HANGUP | FD.ERROR)) close(fd)
+}
+```
+
+No JS poll or sleep loop is involved: every fd is one ring wait and the result
+lands when the batch drains.
+
+## `kill(pid, signal = 'SIGTERM')`
+
+Send `signal` (a name such as `'SIGTERM'` or a number) to `pid`.
+
+## `uid()` and `gid()`
+
+The current real user id and group id.
 
 ## `FD`
 

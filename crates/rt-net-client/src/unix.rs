@@ -11,16 +11,60 @@ use std::os::unix::io::{OwnedFd, RawFd};
 use std::sync::Arc;
 use std::time::Duration;
 
-use rt_ring::{BufRef, OpId, Reactor, RECVMSG_FD_CONTROL_LEN, RECVMSG_HEADER_LEN};
+use rt_ring::{BufRef, OpId, Reactor, RECVMSG_FD_CONTROL_LEN, RECVMSG_HEADER_LEN, RECVMSG_NAME_LEN};
 
 use crate::cancel::CancelToken;
 use rt_net_common::arena::TxArena;
-pub use rt_ring::net::UnixAddress;
+pub use rt_ring::net::{UnixAddress, Ucred};
+
+/// Set or clear `TCP_NODELAY` on any connected stream socket.
+pub fn set_nodelay(fd: RawFd, enable: bool) -> io::Result<()> {
+    rt_ring::net::set_nodelay(fd, enable)
+}
+
+/// The credentials of a connected Unix socket's peer (`SO_PEERCRED`).
+pub fn peer_cred(fd: RawFd) -> io::Result<Ucred> {
+    rt_ring::net::peer_cred(fd)
+}
+
+/// Make a descriptor non-blocking.
+pub(crate) fn ensure_nonblocking(fd: RawFd) -> io::Result<()> {
+    // SAFETY: `fd` is alive; `F_GETFL`/`F_SETFL` take no pointers.
+    let flags = unsafe { libc::fcntl(fd, libc::F_GETFL) };
+    if flags < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    if flags & libc::O_NONBLOCK == 0 {
+        // SAFETY: as above.
+        if unsafe { libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK) } < 0 {
+            return Err(io::Error::last_os_error());
+        }
+    }
+    Ok(())
+}
+
+/// Apply `mode` to a Unix socket path after binding.
+pub(crate) fn chmod_address(address: &UnixAddress, mode: u32) -> io::Result<()> {
+    let UnixAddress::Path(path) = address else {
+        return Ok(());
+    };
+    let cpath = std::ffi::CString::new(path.as_bytes()).map_err(|_| {
+        io::Error::new(io::ErrorKind::InvalidInput, "unix socket path contains NUL")
+    })?;
+    // SAFETY: `cpath` is a NUL-terminated path valid for the call.
+    if unsafe { libc::chmod(cpath.as_ptr(), mode as libc::mode_t) } < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
+}
 
 const UNIX_TX_SLOT: usize = 65_536;
 const UNIX_TX_COUNT: usize = 2;
 pub const UNIX_RECV_SLOT: usize =
-    65_536 + RECVMSG_HEADER_LEN as usize + RECVMSG_FD_CONTROL_LEN;
+    65_536
+        + RECVMSG_HEADER_LEN as usize
+        + RECVMSG_NAME_LEN as usize
+        + RECVMSG_FD_CONTROL_LEN;
 const UNIX_RECV_COUNT: usize = 32;
 const RECV_POLL: Duration = Duration::from_millis(2);
 const RETIRE_BUDGET: Duration = Duration::from_secs(1);
@@ -61,4 +105,7 @@ pub fn close_fd(fd: RawFd) -> io::Result<()> {
     Ok(())
 }
 
+mod dgram;
 mod socket;
+
+pub use dgram::{UnixDatagram, UnixDatagramMessage};

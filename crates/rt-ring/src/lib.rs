@@ -159,6 +159,14 @@ const EXTERNAL_BASE: ArenaId = 0x4000_0000;
 /// A handle to a submitted operation.
 pub type OpId = u64;
 
+/// Unix peer credentials (`struct ucred`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ucred {
+    pub pid: i32,
+    pub uid: u32,
+    pub gid: u32,
+}
+
 /// A reference to `len` bytes at `offset` in arena `arena`. The kernel writes
 /// directly into arenas; a [`BufRef`] is how those bytes are named without ever
 /// being copied.

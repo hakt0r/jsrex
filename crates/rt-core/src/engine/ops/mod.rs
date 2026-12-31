@@ -219,6 +219,17 @@ deno_core::extension!(
         op_net_unix_close,
         op_net_unix_cancel,
         op_net_unix_close_fd,
+        op_net_stream_listen,
+        op_net_stream_accept,
+        op_net_stream_accept_cancel,
+        op_net_stream_close,
+        op_net_stream_peer_cred,
+        op_net_stream_set_nodelay,
+        op_net_unix_dgram_bind,
+        op_net_unix_dgram_send,
+        op_net_unix_dgram_recv,
+        op_net_unix_dgram_cancel,
+        op_net_unix_dgram_close,
     ],
 );
 
@@ -317,6 +328,8 @@ deno_core::extension!(
         op_io_append_file,
         op_io_remove,
         op_io_env,
+        op_io_write_fd,
+        op_io_close_fd,
     ],
 );
 
@@ -335,6 +348,9 @@ deno_core::extension!(
         op_os_expect_block,
         op_os_exit,
         op_os_exec,
+        op_os_kill_pid,
+        op_os_uid,
+        op_os_gid,
         op_os_spawn,
         op_os_read,
         op_os_write,

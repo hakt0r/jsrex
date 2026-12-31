@@ -14,6 +14,7 @@ mod loopback;
 mod pool;
 mod udp;
 mod unix;
+mod unix_raw;
 mod unit;
 mod ws;
 mod ws_deflate;

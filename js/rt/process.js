@@ -106,6 +106,11 @@ function normalize (cmd, options) {
       stdoutMode: stdout.mode,
       stderrMode: stderr.mode,
       bufSize: options.bufSize ?? 65536,
+      fds: (options.fds ?? []).map((fd) => {
+        const value = Number(fd)
+        if (!Number.isInteger(value) || value < 0) throw new TypeError('rt:process: fds must be non-negative integers')
+        return value
+      }),
     },
     encodings: { stdout: stdout.encoding, stderr: stderr.encoding },
   }

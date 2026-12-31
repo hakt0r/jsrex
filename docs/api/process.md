@@ -29,6 +29,7 @@ out.signal          // null
 | `stdout` | `'piped'` | Same modes |
 | `stderr` | `'piped'` | Same modes |
 | `bufSize` | `65536` | Read buffer size in bytes |
+| `fds` | `[]` | Inherited descriptors mapped onto child fds `3..3 + fds.length` |
 | `signal` | — | `AbortSignal`; aborts kill the child |
 
 `{ encoding: 'utf8' }` on a stdio slot decodes that stream to strings.

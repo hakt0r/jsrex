@@ -5,6 +5,7 @@
 
 use std::io;
 use std::os::unix::fs::PermissionsExt;
+use std::os::unix::io::RawFd;
 use std::path::Path;
 
 /// Create a directory and all missing parents.
@@ -54,6 +55,52 @@ pub fn chmod(path: &str, mode: u32) -> io::Result<()> {
 /// Read an environment variable as a UTF-8 string.
 pub fn env_value(key: &str) -> Option<String> {
     std::env::var(key).ok()
+}
+
+/// Write all of `data` to a raw descriptor (an inherited or passed fd).
+pub fn write_fd(fd: RawFd, data: &[u8]) -> io::Result<usize> {
+    if fd < 0 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "rt-io: invalid descriptor",
+        ));
+    }
+    let mut written = 0usize;
+    while written < data.len() {
+        let remaining = &data[written..];
+        // SAFETY: `fd` is caller-owned and `remaining` is live for the call.
+        let n = unsafe { libc::write(fd, remaining.as_ptr().cast(), remaining.len()) };
+        if n < 0 {
+            let error = io::Error::last_os_error();
+            if error.kind() == io::ErrorKind::Interrupted {
+                continue;
+            }
+            return Err(error);
+        }
+        if n == 0 {
+            return Err(io::Error::new(
+                io::ErrorKind::WriteZero,
+                "rt-io: write returned zero",
+            ));
+        }
+        written += n as usize;
+    }
+    Ok(written)
+}
+
+/// Close a raw descriptor.
+pub fn close_fd(fd: RawFd) -> io::Result<()> {
+    if fd < 0 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "rt-io: invalid descriptor",
+        ));
+    }
+    // SAFETY: `fd` is caller-owned and closed exactly once here.
+    if unsafe { libc::close(fd) } < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -150,5 +197,32 @@ mod tests {
             Some("hello")
         );
         assert_eq!(env_value("JSREX_CONTROL_TEST_ENV_MISSING"), None);
+    }
+
+    #[test]
+    fn write_fd_writes_all_bytes_and_close_fd_closes() {
+        use std::io::Read;
+        use std::os::unix::io::FromRawFd;
+        let mut fds = [0 as libc::c_int; 2];
+        assert_eq!(unsafe { libc::pipe2(fds.as_mut_ptr(), libc::O_CLOEXEC) }, 0);
+        let payload: Vec<u8> = (0..200_000u32).map(|i| (i % 251) as u8).collect();
+        let expected = payload.clone();
+        let read_fd = fds[0];
+        let reader = std::thread::spawn(move || {
+            let mut file = unsafe { std::fs::File::from_raw_fd(read_fd) };
+            let mut got = vec![0u8; expected.len()];
+            file.read_exact(&mut got).expect("read all bytes");
+            got
+        });
+        let written = write_fd(fds[1], &payload).expect("write_fd");
+        assert_eq!(written, payload.len());
+        close_fd(fds[1]).expect("close_fd");
+        let got = reader.join().expect("reader thread");
+        assert_eq!(got, payload);
+    }
+
+    #[test]
+    fn close_fd_rejects_a_negative_descriptor() {
+        assert!(close_fd(-1).is_err());
     }
 }

@@ -76,6 +76,27 @@ pub use spawn::{spawn, SpawnSpec, Spawned, Stdio};
 pub use time::TimeSignal;
 pub use which::{which, which_in};
 
+/// Send `signo` to `pid` (`kill(2)`).
+pub fn kill_pid(pid: i32, signo: i32) -> std::io::Result<()> {
+    // SAFETY: a plain `kill(2)` syscall.
+    if unsafe { libc::kill(pid, signo) } < 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+/// The current real user id.
+pub fn uid() -> u32 {
+    // SAFETY: `getuid()` cannot fail and touches no memory.
+    unsafe { libc::getuid() }
+}
+
+/// The current real group id.
+pub fn gid() -> u32 {
+    // SAFETY: `getgid()` cannot fail and touches no memory.
+    unsafe { libc::getgid() }
+}
+
 /// Frozen op names owned by this crate (see `contracts.md` §2).
 pub mod ops {
     /// Create a periodic timer cell. Arg: `ms` (number). Returns a cell id.
@@ -92,6 +113,12 @@ pub mod ops {
     pub const OP_WHICH: &str = "op_os_which";
     /// The absolute path of the running runtime binary.
     pub const OP_EXE: &str = "op_os_exe";
+    /// Send a signal to an arbitrary pid.
+    pub const OP_KILL_PID: &str = "op_os_kill_pid";
+    /// The current real user id.
+    pub const OP_UID: &str = "op_os_uid";
+    /// The current real group id.
+    pub const OP_GID: &str = "op_os_gid";
 
     /// Spawn a child process; returns a handle and its piped streams.
     pub const OP_SPAWN: &str = "op_os_spawn";
@@ -128,6 +155,9 @@ pub mod ops {
         OP_UNWATCH,
         OP_WHICH,
         OP_EXE,
+        OP_KILL_PID,
+        OP_UID,
+        OP_GID,
         OP_SPAWN,
         OP_READ,
         OP_WRITE,

@@ -18,6 +18,11 @@ use deno_core::OpState;
 use rt_net::{CancelToken, UnixAddress, UnixSocket};
 use rt_ring::Op;
 
+mod dgram;
+mod listener;
+pub(crate) use dgram::*;
+pub(crate) use listener::*;
+
 use super::super::wire::BodyBytes;
 use super::super::{BufRefArg, RuntimeState};
 
@@ -69,6 +74,7 @@ pub(crate) struct UnixRecvArgs {
 #[serde(crate = "deno_core::serde")]
 pub(crate) struct UnixIdReply {
     pub(crate) id: u32,
+    pub(crate) fd: i32,
 }
 
 #[derive(deno_core::serde::Serialize)]
@@ -101,6 +107,7 @@ pub(crate) async fn op_net_unix_connect(
     let reactor = Arc::clone(&state.borrow().borrow::<RuntimeState>().reactor);
     let socket = UnixSocket::connect(reactor, &address).await?;
     let token = socket.cancel_token();
+    let fd = socket.local_fd().unwrap_or(-1);
     let mut op_state = state.borrow_mut();
     let id = with_unix(&mut op_state, |registry| {
         let id = registry.next;
@@ -109,7 +116,7 @@ pub(crate) async fn op_net_unix_connect(
         registry.cancels.insert(id, token);
         id
     });
-    Ok(UnixIdReply { id })
+    Ok(UnixIdReply { id, fd })
 }
 
 /// `op_net_unix_send` — send bytes and optional descriptors.
@@ -136,7 +143,11 @@ pub(crate) async fn op_net_unix_recv(
 ) -> Result<Option<UnixRecvReply>, io::Error> {
     let deadline = deadline_after(args.timeout_ms);
     let (mut socket, cancel) = take_socket(&state, args.id)?;
-    let result = socket.recv_msg(deadline).await;
+    let result = if args.timeout_ms == Some(0) {
+        socket.recv_msg_try().await
+    } else {
+        socket.recv_msg(deadline).await
+    };
     if cancel.is_cancelled() {
         if let Ok(Some(message)) = result {
             socket.release_message(message);
@@ -234,6 +245,18 @@ fn with_unix<R>(state: &mut OpState, f: impl FnOnce(&mut UnixRegistry) -> R) -> 
         state.put(UnixRegistry::default());
     }
     f(state.borrow_mut::<UnixRegistry>())
+}
+
+pub(super) fn register_socket(state: &Rc<RefCell<OpState>>, socket: UnixSocket) -> u32 {
+    let token = socket.cancel_token();
+    let mut op_state = state.borrow_mut();
+    with_unix(&mut op_state, |registry| {
+        let id = registry.next;
+        registry.next = registry.next.wrapping_add(1).max(1);
+        registry.sockets.insert(id, socket);
+        registry.cancels.insert(id, token);
+        id
+    })
 }
 
 fn take_socket(

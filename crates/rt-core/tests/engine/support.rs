@@ -127,6 +127,18 @@ pub(crate) fn run_bounded(tag: &str, body: &str) {
     run_bounded_with(tag, body, Some(default_modules()));
 }
 
+/// Run `body` with the production `run_auto` loop (ticks + effect flush), for
+/// tests that rely on cell-driven sources such as `waitAny`.
+pub(crate) fn run_auto_bounded(tag: &str, body: &str) {
+    let dir = unique_dir(tag);
+    let entry = dir.join("entry.mjs");
+    std::fs::write(&entry, format!("{PRELUDE}{body}")).unwrap();
+    let mut rt = Runtime::new(repo_root());
+    rt.run_auto(entry.to_str().unwrap())
+        .unwrap_or_else(|e| panic!("{tag}: {e}"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 fn default_modules() -> PathBuf {
     static DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
     DIR.get_or_init(|| {

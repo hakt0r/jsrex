@@ -62,6 +62,9 @@ globalThis.core = {
     if (name === os.ops.WHICH) {
       return args[0] === 'cp' ? '/bin/cp' : null;
     }
+    if (name === os.ops.KILL_PID) return undefined;
+    if (name === os.ops.UID) return 1000;
+    if (name === os.ops.GID) return 100;
     if (name === 'op_os_output') {
       return { code: 0, success: true, signal: null, stdout: new Uint8Array(), stderr: new Uint8Array() };
     }
@@ -131,6 +134,16 @@ test('which resolves an executable through op_os_which', () => {
   assert.equal(os.which('cp'), '/bin/cp');
   assert.deepEqual(calls, [['op_os_which', 'cp']]);
   assert.equal(os.which('not-a-command'), null);
+});
+
+test('kill resolves signal names and uid/gid read the OS values', () => {
+  calls.length = 0;
+  assert.equal(os.kill(4321, 'SIGKILL'), true);
+  assert.deepEqual(calls.at(-1), ['op_os_kill_pid', 4321, 9]);
+  calls.length = 0;
+  assert.equal(os.uid(), 1000);
+  assert.equal(os.gid(), 100);
+  assert.deepEqual(calls, [['op_os_uid'], ['op_os_gid']]);
 });
 
 await test('PATH exposes latent commands that build a Command', async () => {

@@ -19,9 +19,8 @@
 
 import { signal } from './signals.js'
 import { trackInScope } from './async/scope.js'
-import { Command } from './process.js'
+import { Command, signalNumber } from './process.js'
 import { env } from './io.js'
-import { reasonError } from './async/abort.js'
 
 const noop = () => {}
 
@@ -38,7 +37,12 @@ export const ops = {
   EXIT: 'op_os_exit',
   EXEC: 'op_os_exec',
   WHICH: 'op_os_which',
+  KILL_PID: 'op_os_kill_pid',
+  UID: 'op_os_uid',
+  GID: 'op_os_gid',
 }
+
+export { FD, waitFd, waitAny } from './os/wait.js'
 
 /** Terminate the process after the host's own cleanup has run. */
 export const exit = (code = 0) => op(ops.EXIT, Math.trunc(Number(code) || 0))
@@ -68,12 +72,6 @@ export const SIG = {
   SIGUSR2: 12,
   SIGRTMIN: 34,
 }
-
-export const FD = Object.freeze({
-  READABLE: 1, PRIORITY: 2, WRITABLE: 4, ERROR: 8, HANGUP: 16, INVALID: 32, PEER_HANGUP: 0x2000,
-})
-
-const RING = { WAIT_FD: 'op_ring_wait_fd', TIMEOUT: 'op_ring_timeout', CANCEL: 'op_ring_cancel' }
 
 /** The `core.op` bridge; the only door to native code. */
 function core() {
@@ -148,59 +146,6 @@ export function onSignal(signo) {
   return bind(op(ops.ON_SIGNAL, signo), 0)
 }
 
-const watch_cell = (cell, on_value) =>
-  op('op_sig_watch', cell, on_value && { set value(value) { on_value(value) } })
-
-const unwatch_cell = (cell) => watch_cell(cell, null)
-
-/** Wait for readiness on a raw fd via io_uring POLL_ADD; resolves to revents. */
-export async function waitFd(fd, events = FD.READABLE, options = {}) {
-  const signal = options?.signal ?? null
-  if (signal?.aborted) throw reasonError(signal)
-  const ms = Math.max(0, Math.ceil(Number(options?.timeout) || 0))
-  const [wait_id, wait_cell_id] = op(RING.WAIT_FD, Number(fd), Number(events), false)
-  return new Promise((resolve, reject) => {
-    let done = false
-    let timer = null
-    const finish = (settle, value) => {
-      if (done) return
-      done = true
-      signal?.removeEventListener('abort', on_abort)
-      unwatch_cell(wait_cell_id)
-      if (timer) {
-        unwatch_cell(timer[1])
-        op(RING.CANCEL, timer[0])
-        timer = null
-      }
-      settle(value)
-    }
-    const on_abort = () => {
-      op(RING.CANCEL, wait_id)
-      finish(reject, reasonError(signal))
-    }
-    const on_wait = (value) => {
-      if (value < 0) {
-        const errno = -value
-        finish(reject, Object.assign(new Error(`rt:os: waitFd(${fd}) failed with errno ${errno}`), { errno }))
-      } else finish(resolve, value)
-    }
-    watch_cell(wait_cell_id, on_wait)
-    if (ms > 0 && Number.isFinite(ms)) {
-      timer = op(RING.TIMEOUT, ms)
-      watch_cell(timer[1], () => {
-        const fired = timer
-        timer = null
-        if (fired) unwatch_cell(fired[1])
-        op(RING.CANCEL, wait_id)
-        finish(reject, Object.assign(new Error(`rt:os: waitFd timed out after ${ms} ms`), {
-          name: 'TimeoutError', code: 'ETIMEDOUT',
-        }))
-      })
-    }
-    if (signal) signal.addEventListener('abort', on_abort, { once: true })
-  })
-}
-
 export function metrics() {
   const c = op(ops.METRICS)
   return {
@@ -230,6 +175,18 @@ export function unwatch(target) {
 export function which(name) {
   return op(ops.WHICH, String(name)) ?? null
 }
+
+/** Send `signal` (name or number) to `pid`. */
+export function kill(pid, signal = 'SIGTERM') {
+  op(ops.KILL_PID, Math.trunc(Number(pid) || 0), signalNumber(signal))
+  return true
+}
+
+/** The current real user id. */
+export const uid = () => op(ops.UID)
+
+/** The current real group id. */
+export const gid = () => op(ops.GID)
 
 /**
  * A command waiting for its arguments: `PATH.cp('src/', 'dst/')` returns the

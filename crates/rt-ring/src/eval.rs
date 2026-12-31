@@ -38,6 +38,7 @@ pub(crate) enum Pending {
     },
     RecvMsgFd {
         _msg: Box<MsgHdr>,
+        empty_ok: bool,
     },
     Send {
         hold: Option<(ArenaId, u32)>,
@@ -238,7 +239,7 @@ pub(crate) fn reap(inner: &mut Inner, out: &mut Vec<Completion>) -> usize {
                         RECVMSG_NAME_LEN as usize,
                         0,
                     ) {
-                        Some((buf, _)) => {
+                        Some((buf, _, _)) => {
                             inner.ready.push((op_id, buf));
                             inner.acquire(arena, bid as u32);
                         }
@@ -246,7 +247,7 @@ pub(crate) fn reap(inner: &mut Inner, out: &mut Vec<Completion>) -> usize {
                     }
                 }
             }
-            Pending::RecvMsgFd { .. } => {
+            Pending::RecvMsgFd { empty_ok, .. } => {
                 if let Some(bid) = cqueue::buffer_select(flags) {
                     let (arena, slot_size) = match inner.fd_recv.as_ref() {
                         Some(r) => (r.arena(), r.slot()),
@@ -258,13 +259,19 @@ pub(crate) fn reap(inner: &mut Inner, out: &mut Vec<Completion>) -> usize {
                         slot_size,
                         bid,
                         result,
-                        0,
+                        RECVMSG_NAME_LEN as usize,
                         RECVMSG_FD_CONTROL_LEN,
                     ) {
-                        Some((buf, fds)) if buf.len > 0 || !fds.is_empty() => {
+                        Some((buf, fds, cred))
+                            if *empty_ok
+                                || buf.len > 0
+                                || !fds.is_empty()
+                                || cred.is_some() =>
+                        {
                             result = buf.len as i32;
                             inner.ready.push((op_id, buf));
                             inner.ready_fds.push((op_id, fds));
+                            inner.ready_creds.push((op_id, cred));
                             inner.acquire(arena, bid as u32);
                         }
                         Some(_) => {

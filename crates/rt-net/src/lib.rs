@@ -78,6 +78,28 @@ pub mod ops {
     pub const OP_UNIX_CANCEL: &str = "op_net_unix_cancel";
     /// Close a raw descriptor received on a Unix socket.
     pub const OP_UNIX_CLOSE_FD: &str = "op_net_unix_close_fd";
+    /// Bind or adopt a raw stream listener (Unix or TCP).
+    pub const OP_STREAM_LISTEN: &str = "op_net_stream_listen";
+    /// Accept one connection from a raw stream listener.
+    pub const OP_STREAM_ACCEPT: &str = "op_net_stream_accept";
+    /// Cancel a pending accept on a stream listener.
+    pub const OP_STREAM_CANCEL: &str = "op_net_stream_accept_cancel";
+    /// Close a stream listener.
+    pub const OP_STREAM_CLOSE: &str = "op_net_stream_close";
+    /// Peer credentials (`SO_PEERCRED`) for a connected stream.
+    pub const OP_STREAM_PEER_CRED: &str = "op_net_stream_peer_cred";
+    /// Set `TCP_NODELAY` on a connected stream.
+    pub const OP_STREAM_SET_NODELAY: &str = "op_net_stream_set_nodelay";
+    /// Bind a Unix datagram socket.
+    pub const OP_UNIX_DGRAM_BIND: &str = "op_net_unix_dgram_bind";
+    /// Send a Unix datagram to a path or abstract address.
+    pub const OP_UNIX_DGRAM_SEND: &str = "op_net_unix_dgram_send";
+    /// Receive a Unix datagram with source and optional credentials.
+    pub const OP_UNIX_DGRAM_RECV: &str = "op_net_unix_dgram_recv";
+    /// Cancel a pending datagram receive.
+    pub const OP_UNIX_DGRAM_CANCEL: &str = "op_net_unix_dgram_cancel";
+    /// Close a Unix datagram socket.
+    pub const OP_UNIX_DGRAM_CLOSE: &str = "op_net_unix_dgram_close";
 
     /// Every op this crate owns, in freeze order.
     pub const ALL: &[&str] = &[
@@ -107,10 +129,21 @@ pub mod ops {
         OP_UNIX_CLOSE,
         OP_UNIX_CANCEL,
         OP_UNIX_CLOSE_FD,
+        OP_STREAM_LISTEN,
+        OP_STREAM_ACCEPT,
+        OP_STREAM_CANCEL,
+        OP_STREAM_CLOSE,
+        OP_STREAM_PEER_CRED,
+        OP_STREAM_SET_NODELAY,
+        OP_UNIX_DGRAM_BIND,
+        OP_UNIX_DGRAM_SEND,
+        OP_UNIX_DGRAM_RECV,
+        OP_UNIX_DGRAM_CANCEL,
+        OP_UNIX_DGRAM_CLOSE,
     ];
 }
 
-pub use rt_net_client::{cancel, dns, fetch, udp, unix};
+pub use rt_net_client::{cancel, dns, fetch, stream, udp, unix};
 pub use rt_net_common::{handoff, http, sse, sys, url};
 pub use rt_net_server::{pool, server};
 
@@ -144,8 +177,9 @@ pub use server::{
     RequestHead, ServeConfig, Server, TickReport, MAX_REQUEST_BUFFER, PULL_LIMIT,
 };
 pub use sse::{ServerSentEvent, SseSource};
+pub use stream::StreamListener;
 pub use udp::{Datagram, UdpSocket};
-pub use unix::{UnixAddress, UnixMessage, UnixSocket};
+pub use unix::{UnixAddress, UnixDatagram, UnixDatagramMessage, UnixMessage, UnixSocket, Ucred};
 pub use url::{Url, UrlError};
 pub use ws::{
     accept_headers, accept_headers_with, accept_key, append_message, append_message_rsv1,

@@ -95,6 +95,7 @@ impl Reactor {
             slab: Slab::new(entries as usize),
             ready: Vec::new(),
             ready_fds: Vec::new(),
+            ready_creds: Vec::new(),
             retained: Vec::new(),
             deferred: Vec::new(),
             arenas: Vec::new(),

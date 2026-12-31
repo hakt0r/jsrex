@@ -2,9 +2,14 @@ use std::os::unix::io::{AsRawFd, RawFd};
 
 use super::support::{run, wait_all, wait_one};
 use crate::net::socketpair;
-use crate::{BufRef, FdRef, Op, Reactor, RECVMSG_FD_CONTROL_LEN, RECVMSG_HEADER_LEN};
+use crate::{
+    BufRef, FdRef, Op, Reactor, RECVMSG_FD_CONTROL_LEN, RECVMSG_HEADER_LEN, RECVMSG_NAME_LEN,
+};
 
-const RECV_SLOT: usize = 65_536 + RECVMSG_HEADER_LEN as usize + RECVMSG_FD_CONTROL_LEN;
+const RECV_SLOT: usize = 65_536
+    + RECVMSG_HEADER_LEN as usize
+    + RECVMSG_NAME_LEN as usize
+    + RECVMSG_FD_CONTROL_LEN;
 
 fn pipe() -> (RawFd, RawFd) {
     let mut fds = [0 as RawFd; 2];
@@ -24,6 +29,7 @@ fn sendmsg_and_recvmsg_pass_descriptors_over_a_unix_stream() {
         let recv = r
             .submit(Op::RecvMsgFd {
                 fd: FdRef::raw(server.as_raw_fd()),
+                empty_ok: false,
             })
             .expect("recvmsg");
 
@@ -80,6 +86,7 @@ fn recvmsg_terminates_at_peer_close() {
         let recv = r
             .submit(Op::RecvMsgFd {
                 fd: FdRef::raw(server.as_raw_fd()),
+                empty_ok: false,
             })
             .expect("recvmsg");
         drop(client);

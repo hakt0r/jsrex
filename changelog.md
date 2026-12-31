@@ -4,6 +4,15 @@ Newest first, one line per user-visible change. Rationale that matters after the
 commit lives in [`docs/internals/decisions.md`](./docs/internals/decisions.md); measured numbers live
 in [`docs/benchmarks/bench-tls.md`](./docs/benchmarks/bench-tls.md).
 
+## 0.4.3 — X11 TCP adapter fallback
+
+### Network
+
+- `rt:x11` TCP displays connect through `rt:net` `tcp.connect` directly by
+  default. An injected `tcp` adapter with `connect` is still honored and bound to
+  the adapter; an adapter without `connect` falls back to `tcp.connect` instead
+  of rejecting the connection.
+
 ## 0.4.2 — peer addresses and descriptor duplication
 
 ### Network and I/O

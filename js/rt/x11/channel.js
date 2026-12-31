@@ -52,12 +52,13 @@ const connect_tcp = async (target, options) => {
   const host = target.host ?? '127.0.0.1'
   const port = target.port ?? 6000
   const adapter = options.tcp ?? tcp
-  const connect = typeof options.tcp_connect === 'function' ? options.tcp_connect : adapter?.connect
-  if (typeof connect !== 'function') {
-    throw new Error('x11: TCP displays need a raw TCP connect adapter')
-  }
+  const connect = typeof options.tcp_connect === 'function'
+    ? options.tcp_connect
+    : typeof adapter?.connect === 'function'
+    ? adapter.connect.bind(adapter)
+    : tcp.connect
   const made = await Promise.resolve()
-    .then(() => connect.call(adapter, { host, port, timeout: options.timeout_ms }))
+    .then(() => connect({ host, port, timeout: options.timeout_ms }))
     .catch(the_error)
   if (made instanceof Error) throw new Error(`x11: tcp connect ${host}:${port} failed: ${made.message}`)
   if (!is_stream(made)) throw new Error(`x11: tcp connect ${host}:${port} returned no stream socket`)

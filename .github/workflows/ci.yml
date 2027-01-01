@@ -48,6 +48,10 @@ jobs:
         run: cargo test -p rt-core --features headless -- --test-threads=1
       - name: rt-workers engine
         run: cargo test -p rt-workers --features engine -- --test-threads=1
+      - name: js modules
+        run: |
+          cargo build --quiet -p rt-cli
+          sh scripts/modules.sh debug target/debug
       - name: js tests
         run: cargo run --quiet -p rt-cli -- test 'js/test/**/*.smoke.js' 'js/test/fixtures/runner/*.test.*'
 
@@ -72,6 +76,10 @@ jobs:
             libvulkan1 mesa-vulkan-drivers
       - name: rt-core headless-quickjs
         run: cargo test -p rt-core --features headless-quickjs -- --test-threads=1
+      - name: js modules
+        run: |
+          cargo build --quiet -p rt-cli --no-default-features --features quickjs
+          sh scripts/modules.sh debug target/debug
       - name: js tests on quickjs
         run: cargo run --quiet -p rt-cli --no-default-features --features quickjs -- test 'js/test/**/*.smoke.js' 'js/test/fixtures/runner/*.test.*'
 

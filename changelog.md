@@ -4,6 +4,22 @@ Newest first, one line per user-visible change. Rationale that matters after the
 commit lives in [`docs/internals/decisions.md`](./docs/internals/decisions.md); measured numbers live
 in [`docs/benchmarks/bench-tls.md`](./docs/benchmarks/bench-tls.md).
 
+## 0.4.7 — in-memory eval and dmabuf capability
+
+### CLI
+
+- `jsrex eval` and the generated client/server bootstrap modules run from
+memory instead of writing a temporary `.jsrex-eval-*.mjs` into the working
+directory, so a killed process can no longer leave snippet files behind.
+Relative imports still resolve against the current directory.
+
+### GPU
+
+- `adapter.info` now reports `dmabuf`, whether the Vulkan adapter can allocate
+linear external-memory images and export them as Linux dma-bufs, queried
+through `vkGetPhysicalDeviceImageFormatProperties2`. The dma-buf engine tests
+skip adapters that cannot export, such as Lavapipe.
+
 ## 0.4.6 — structure events and unmap on destroy
 
 ### X11 server

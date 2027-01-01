@@ -3,7 +3,7 @@ use std::time::Duration;
 use rt_core::{Runtime, RuntimeOptions};
 
 use super::support::{
-    free_port, http_get, https_identity, js_string, repo_root, wait_for_port, BOUND,
+    free_port, http_get, https_identity, js_string, repo_root, unique_dir, wait_for_port, BOUND,
 };
 
 /// A `importmap.json` at the runtime root maps a bare specifier for modules in
@@ -282,4 +282,22 @@ serve(
     });
     wait_for_port(port, Duration::from_secs(5));
     (port, thread)
+}
+
+/// An in-memory entry runs without creating its module path on disk, and its
+/// relative imports still resolve against that path's directory.
+#[test]
+fn in_memory_entry_runs_without_touching_the_disk() {
+    let root = repo_root();
+    let dir = unique_dir("memory-entry");
+    std::fs::write(dir.join("dep.js"), "export const value = 41;\n").unwrap();
+    let entry = dir.join(".jsrex-entry.mjs");
+    let source =
+        "import { value } from './dep.js';\nif (value !== 41) throw new Error('bad import');\n";
+
+    let mut rt = Runtime::new(&root);
+    rt.run_once_source(entry.to_str().unwrap(), source)
+        .expect("in-memory entry runs");
+    assert!(!entry.exists(), "the entry source must not touch the disk");
+    let _ = std::fs::remove_dir_all(&dir);
 }

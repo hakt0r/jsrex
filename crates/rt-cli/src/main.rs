@@ -19,7 +19,6 @@
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
@@ -226,13 +225,10 @@ fn run() -> Result<(), String> {
         Command::Complete(args) => registry::run_complete(&args),
         Command::Eval(code) => {
             let (root, assets) = resolve_root()?;
-            // `Runtime::run_once` takes a module specifier, so a snippet is
-            // written to a temporary module next to the working directory (so
-            // relative imports resolve the way they would for `jsrex run ./x.js`)
-            // and removed afterwards.
-            let snippet = EvalFile::create(&code)?;
             let mut runtime = build_runtime(&root, assets, inspect, None)?;
-            runtime.run_once(snippet.path_str()).map_err(|e| e.to_string())
+            runtime
+                .run_once_source(&memory_entry(), &code)
+                .map_err(|e| e.to_string())
         }
         Command::Serve(args) => {
             if serve::supervise_if_watched(&args)? {
@@ -282,30 +278,6 @@ fn split_host_port(address: &str) -> Result<(String, u16), String> {
         .map_err(|_| format!("`--inspect={address}` has an invalid port"))?;
     Ok((host.to_string(), port))
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-/// A temporary module file for `eval`, removed on drop.
-struct EvalFile {
-    path: PathBuf,
-}
-
-
 
 #[cfg(test)]
 mod tests;

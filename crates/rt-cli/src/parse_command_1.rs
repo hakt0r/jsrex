@@ -217,10 +217,10 @@ pub(crate) fn run_server_module(
         Some(entry) => entry_import_map(Path::new(entry))?,
         None => entry_import_map(&std::env::current_dir().map_err(|error| error.to_string())?)?,
     };
-    let file = EvalFile::create(&render(&root)?)?;
+    let source = render(&root)?;
     let mut runtime = build_runtime(&root, assets, inspect, import_map)?;
     runtime
-        .run_auto(&file.path_str())
+        .run_auto_source(&memory_entry(), &source)
         .map_err(|e| e.to_string())
 }
 
@@ -260,12 +260,17 @@ pub(crate) fn run_module(
     auto: bool,
 ) -> Result<(), String> {
     let (root, assets) = resolve_root()?;
-    let file = EvalFile::create(&render(&root)?)?;
+    let source = render(&root)?;
+    let entry = memory_entry();
     let mut runtime = build_runtime(&root, assets, inspect, None)?;
     if auto {
-        return runtime.run_auto(file.path_str()).map_err(|e| e.to_string());
+        return runtime
+            .run_auto_source(&entry, &source)
+            .map_err(|e| e.to_string());
     }
-    runtime.run_once(file.path_str()).map_err(|e| e.to_string())
+    runtime
+        .run_once_source(&entry, &source)
+        .map_err(|e| e.to_string())
 }
 
 

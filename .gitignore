@@ -3,8 +3,6 @@
 node_modules/
 *.tgz
 
-# A killed `jsrex serve --watch` child cannot run its Drop cleanup.
-.jsrex-eval-*.mjs
 
 # Local project plans (kept out of the tree for now).
 /projects/

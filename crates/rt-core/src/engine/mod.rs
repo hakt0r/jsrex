@@ -45,6 +45,7 @@ mod options;
 mod plugin;
 mod repl;
 mod server;
+mod source;
 mod test;
 mod test_size;
 mod test_support;

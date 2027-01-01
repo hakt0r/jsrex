@@ -8,7 +8,7 @@ import {
 import { rect } from 'rt:x11/server/regions.js'
 import {
   BAD_DRAWABLE, BAD_PICTURE, blend_of, clip_of, mark, damage_box, drawable_record, mask_layer,
-  draw_source, clear, compose_request,
+  draw_source, rgba_of, clear, compose_request,
 } from './render-paint.js'
 import { create_anim_cursor_resource } from '../core/cursor.js'
 
@@ -17,7 +17,7 @@ const MATRIX_ELEMENTS = 9
 const FIXED_ONE = 65536
 const the_error = (error) => error
 
-const render_fill = (state) => state.hooks.render.fill
+const render_of = (state) => state.hooks.render
 
 export const create = (ctx, r) => {
   const pid = r.u32()
@@ -108,6 +108,18 @@ const channel8 = (value) => (value ?? 0) >>> 8
 const color_pixel = (color) =>
   ((channel8(color.alpha) << 24) | (channel8(color.red) << 16) | (channel8(color.green) << 8) | channel8(color.blue)) >>> 0
 
+const push_rect_vertices = (vertices, box, shade) => {
+  const left = box.x, top = box.y, right = box.x + box.width, bottom = box.y + box.height
+  vertices.push(
+    { x: left, y: top, ...shade },
+    { x: right, y: top, ...shade },
+    { x: left, y: bottom, ...shade },
+    { x: left, y: bottom, ...shade },
+    { x: right, y: top, ...shade },
+    { x: right, y: bottom, ...shade },
+  )
+}
+
 export const fill_rectangles = (ctx, r) => {
   const op = r.u8()
   r.pad(3)
@@ -120,13 +132,21 @@ export const fill_rectangles = (ctx, r) => {
   const blend = blend_of(op)
   const clip = clip_of(ctx.state, picture, null)
   const pixel = color_pixel(color)
-  const fill = render_fill(ctx.state)
+  const fill = render_of(ctx.state).fill
+  const paint_triangles = render_of(ctx.state).triangles
+  const renderer = render_of(ctx.state).renderer_of?.(ctx.state)
+  const batch = typeof paint_triangles === 'function' && renderer?.software !== true && target.depth !== 1
+  const rgba = rgba_of(pixel)
+  const shade = target.depth === 32 || rgba.a !== 0 ? rgba : { ...rgba, a: 1 }
+  const vertices = []
   while (r.remaining >= 8) {
     const box = rect(r.i16(), r.i16(), r.u16(), r.u16())
     if (clip === null || blend === 'dst') continue
-    fill(ctx.state, target, box, pixel, blend, clip, { packed: true })
+    if (batch) push_rect_vertices(vertices, box, shade)
+    else fill(ctx.state, target, box, pixel, blend, clip, { packed: true })
     mark(ctx.state, picture.drawable, damage_box(box, clip))
   }
+  if (vertices.length > 0) paint_triangles(ctx.state, target, vertices, blend, clip)
   return null
 }
 

@@ -340,13 +340,91 @@ const paint_glyph_source = (ctx, target, picture, source, box, mask, op) => {
     box, blend, { clip, filter: dest.filter, mask: mask.image, maskSrc: mask.rect })
 }
 const glyph_atlas = (ctx) => glyphs_of(ctx.state).ensure_atlas?.(ctx.state)?.image ?? null
-const paint_masked_glyphs = (ctx, picture, source, items, op) => {
+const glyph_mask = (state, renderer, width, height) => {
+  const hook = glyphs_of(state).mask_image
+  if (typeof hook === 'function') {
+    const cached = hook(state, width, height)
+    if (cached !== null && cached !== undefined && !(cached instanceof Error)) return { image: cached, owned: false }
+  }
+  const image = renderer.image(width, height)
+  if (image === null || image === undefined || image instanceof Error) return null
+  return { image, owned: true }
+}
+const accumulate_coverage = (items, box) => {
+  const width = box.width, height = box.height, coverage = new Uint8Array(width * height)
+  for (const item of items) {
+    const glyph = item.glyph, bitmap = glyph?.bitmap
+    if (!(bitmap instanceof Uint8Array) || !(glyph.stride > 0)) return null
+    const ox = item.box.x - box.x, oy = item.box.y - box.y
+    for (let y = 0; y < glyph.height; y++) {
+      const targetY = oy + y
+      if (targetY < 0 || targetY >= height) continue
+      const targetRow = targetY * width, sourceRow = y * glyph.stride
+      for (let x = 0; x < glyph.width; x++) {
+        const targetX = ox + x
+        if (targetX < 0 || targetX >= width) continue
+        const add = bitmap[sourceRow + x]
+        if (add === 0) continue
+        const at = targetRow + targetX, sum = coverage[at] + add
+        coverage[at] = sum > FULL ? FULL : sum
+      }
+    }
+  }
+  const bytes = new Uint8Array(width * height * 4), words = new Uint32Array(bytes.buffer)
+  for (let index = 0; index < coverage.length; index++) {
+    const value = coverage[index]
+    if (value !== 0) words[index] = (value * 0x01010101) >>> 0
+  }
+  return bytes
+}
+const boxes_overlap = (items) => {
+  const boxes = items.map((item) => item.box).sort((left, right) => left.x - right.x)
+  const active = []
+  for (const box of boxes) {
+    let kept = 0
+    for (let index = 0; index < active.length; index++) {
+      const other = active[index]
+      if (other.x + other.width <= box.x) continue
+      if (other.y < box.y + box.height && box.y < other.y + other.height) return true
+      active[kept++] = other
+    }
+    active.length = kept
+    active.push(box)
+  }
+  return false
+}
+const paint_glyph_items = (ctx, picture, target, source, atlasImage, items, op) => {
+  for (const item of items) {
+    paint_glyph_source(ctx, target, picture, source, item.box, { image: atlasImage, rect: item.atlas }, op)
+  }
+}
+const DIRECT_BATCH_BLENDS = new Set(['over', 'over_reverse', 'out_reverse', 'atop', 'xor', 'add'])
+const paint_masked_glyphs = (ctx, picture, source, items, op, direct = false) => {
   const target = drawable_record(ctx.state, picture)
   const renderer = render_of(ctx.state).renderer_of(ctx.state)
   const atlasImage = glyph_atlas(ctx)
   if (target === null || renderer === null || atlasImage === null) return
   const box = items.reduce((union, item) => union_box(union, item.box), null)
   if (box === null) return
+  const batched = direct !== true ||
+    (DIRECT_BATCH_BLENDS.has(blend_of(op)) && boxes_overlap(items) !== true)
+  const bytes = batched ? accumulate_coverage(items, box) : null
+  if (bytes !== null) {
+    const made = glyph_mask(ctx.state, renderer, box.width, box.height)
+    if (made === null) return
+    renderer.queue({
+      kind: 'upload', image: made.image, x: 0, y: 0, width: box.width, height: box.height,
+      stride: box.width * 4, bytes,
+    })
+    const mask = { image: made.image, rect: { x: 0, y: 0, width: box.width, height: box.height } }
+    paint_glyph_source(ctx, target, picture, source, box, mask, op)
+    if (made.owned) renderer.free_image?.(made.image)
+    return
+  }
+  if (direct === true) {
+    paint_glyph_items(ctx, picture, target, source, atlasImage, items, op)
+    return
+  }
   const maskImage = renderer.image(box.width, box.height)
   if (maskImage === null || maskImage === undefined || maskImage instanceof Error) return
   renderer.queue({
@@ -364,12 +442,6 @@ const paint_masked_glyphs = (ctx, picture, source, items, op) => {
 export const GLYPH_DRAW = {
   source: (ctx, id) => ctx.res(id, 'picture'),
   destination: (ctx, id) => drawable_record(ctx.state, ctx.res(id, 'picture')),
-  glyph: (ctx, picture, source, atlas, box, op) => {
-    const target = drawable_record(ctx.state, picture)
-    const atlasImage = glyph_atlas(ctx)
-    if (target === null || atlasImage === null) return
-    paint_glyph_source(ctx, target, picture, source, box, { image: atlasImage, rect: atlas }, op)
-  },
   glyphs: paint_masked_glyphs,
   mark: (ctx, picture, box) => mark(ctx.state, picture.drawable, damage_box(box, clip_of(ctx.state, picture, box))),
 }

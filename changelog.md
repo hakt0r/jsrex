@@ -4,6 +4,17 @@ Newest first, one line per user-visible change. Rationale that matters after the
 commit lives in [`docs/internals/decisions.md`](./docs/internals/decisions.md); measured numbers live
 in [`docs/benchmarks/bench-tls.md`](./docs/benchmarks/bench-tls.md).
 
+## 0.4.5 — batched XRender glyph and fill draws
+
+### X11 rendering
+
+- XRender `CompositeGlyphs8/16/32` and mask-format-0 glyph runs now accumulate
+glyph coverage into one mask upload and one composite draw per request when the
+glyph boxes are disjoint and the blend is safe, falling back to per-glyph draws
+otherwise. A reusable `mask_image` hook avoids allocating a mask image per run.
+- XRender `FillRectangles` emits one triangle batch per request on GPU
+renderers; software and depth-1 bitmap targets keep the existing fill path.
+
 ## 0.4.4 — nonblocking Unix receives keep descriptor readiness
 
 ### Network

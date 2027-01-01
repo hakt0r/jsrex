@@ -102,7 +102,7 @@ export const composite_glyphs = (ctx, r, size, draw) => {
   const destinationPicture = ctx.res(dst, 'picture')
   if (destinationPicture === null) return ctx.error(RENDER_ERROR.BadPicture, dst)
   let box = null
-  const items = maskFormat === 0 ? null : []
+  const items = []
   const hooks = glyph_hooks(ctx.state)
   while (r.remaining >= 8) {
     const length = r.u8()
@@ -129,8 +129,7 @@ export const composite_glyphs = (ctx, r, size, draw) => {
       const atlas = hooks.glyph_rect(glyphset, id) ?? hooks.upload_glyph(ctx.state, glyphset, id, glyph)
       const boxed = { x: penX - glyph.x, y: penY - glyph.y, width: glyph.width, height: glyph.height }
       if (atlas !== null && glyph.width > 0 && glyph.height > 0) {
-        if (items === null) draw.glyph(ctx, destinationPicture, source, { ...atlas }, boxed, op)
-        else items.push({ atlas: { ...atlas }, box: boxed })
+        items.push({ atlas: { ...atlas }, box: boxed, glyph })
         box = union(box, boxed)
       }
       penX += glyph.xOff
@@ -138,11 +137,8 @@ export const composite_glyphs = (ctx, r, size, draw) => {
     }
   }
   if (box !== null) {
-    if (items === null) draw.mark(ctx, destinationPicture, box)
-    else {
-      draw.glyphs(ctx, destinationPicture, source, items, op)
-      draw.mark(ctx, destinationPicture, box)
-    }
+    draw.glyphs(ctx, destinationPicture, source, items, op, maskFormat === 0)
+    draw.mark(ctx, destinationPicture, box)
   }
   return null
 }

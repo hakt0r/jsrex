@@ -3,6 +3,7 @@
 // Runs on jsrex through `test:runner`.
 
 import { test, assert } from 'test:runner'
+import * as std from 'rt:std'
 import { signal, computed, effect, batch } from '../rt/signals.js';
 
 
@@ -59,7 +60,6 @@ test('batch coalesces into one effect flush', () => {
 });
 
 test('rt:std assembles the live surface', async () => {
-  const std = await import('../rt/std.js');
   // Reactive primitives, re-exported from rt:signals.
   for (const name of ['signal', 'computed', 'effect', 'batch']) {
     assert.equal(typeof std[name], 'function', `${name} must be re-exported from rt:std`);

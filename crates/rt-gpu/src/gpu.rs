@@ -1,4 +1,5 @@
 use crate::device::Device;
+use crate::vulkan_image;
 use crate::{DeviceFeature, Error, Limits, PowerPreference};
 
 /// A `wgpu` instance restricted to the Linux backends the box can serve.
@@ -88,6 +89,7 @@ impl Adapter {
             // WebGPU names the human-readable field `description`; jsrex kept `name` for its own diagnostics.
             description: info.name,
             architecture: String::new(),
+            dmabuf: vulkan_image::export_supported(&self.inner),
         }
     }
 
@@ -155,6 +157,7 @@ pub struct AdapterInfo {
     pub backend: String,
     pub description: String,
     pub architecture: String,
+    pub dmabuf: bool,
 }
 
 /// The `GPUSupportedLimits` subset jsrex reports.

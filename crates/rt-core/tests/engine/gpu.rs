@@ -195,8 +195,8 @@ const DMABUF_JS: &str = r#"
 import { dlopen, readMemory } from 'rt:ffi'
 
 const adapter = await navigator.gpu.requestAdapter()
-if (adapter === null || adapter.info.backend !== 'Vulkan') {
-  console.log('jsrex gpu: no Vulkan adapter available, skipping dma-buf test')
+if (adapter === null || adapter.info.backend !== 'Vulkan' || adapter.info.dmabuf !== true) {
+  console.log('jsrex gpu: no dma-buf capable Vulkan adapter available, skipping dma-buf test')
 } else {
   const device = await adapter.requestDevice()
   const width = 64
@@ -339,8 +339,8 @@ const UPLOAD_JS: &str = r#"
 import { dlopen, readMemory } from 'rt:ffi'
 
 const adapter = await navigator.gpu.requestAdapter()
-if (adapter === null || adapter.info.backend !== 'Vulkan') {
-  console.log('jsrex gpu: no Vulkan adapter available, skipping upload test')
+if (adapter === null || adapter.info.backend !== 'Vulkan' || adapter.info.dmabuf !== true) {
+  console.log('jsrex gpu: no dma-buf capable Vulkan adapter available, skipping upload test')
 } else {
   const device = await adapter.requestDevice()
   const width = 5

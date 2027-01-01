@@ -24,7 +24,10 @@ if (navigator.gpu) {
 `adapter.limits` is the adapter's `GPUSupportedLimits` subset (buffer sizes,
 workgroup limits, bind groups, buffer-offset alignments) and `adapter.features`
 is a `Set` of the WebGPU feature names the adapter reports (`shader-f16`,
-`timestamp-query`, `subgroups`). A device inherits both, plus `device.lost`, a
+`timestamp-query`, `subgroups`). `adapter.info` reports `name`, `vendor`,
+`device`, `driver`, `backend`, `description`, `architecture` and `dmabuf`
+(whether the Vulkan adapter can allocate linear external-memory images and
+export them as Linux dma-bufs). A device inherits both, plus `device.lost`, a
 promise that never settles until the device is destroyed, and a minimal
 `addEventListener`/`removeEventListener` pair so runtimes that listen for
 `uncapturederror` do not throw.

@@ -5,6 +5,33 @@ use ash::vk;
 use crate::texture::{usage, TextureDescriptor};
 use crate::Error;
 
+pub(crate) fn export_supported(adapter: &wgpu::Adapter) -> bool {
+    // SAFETY: the adapter is alive for this borrow and this crate requests Vulkan only.
+    let Some(hal) = (unsafe { adapter.as_hal::<wgpu::hal::vulkan::Api>() }) else {
+        return false;
+    };
+    let instance = hal.shared_instance().raw_instance();
+    let mut external = vk::PhysicalDeviceExternalImageFormatInfo::default()
+        .handle_type(vk::ExternalMemoryHandleTypeFlags::DMA_BUF_EXT);
+    let info = vk::PhysicalDeviceImageFormatInfo2::default()
+        .format(vk::Format::B8G8R8A8_UNORM)
+        .ty(vk::ImageType::TYPE_2D)
+        .tiling(vk::ImageTiling::LINEAR)
+        .usage(vk::ImageUsageFlags::TRANSFER_DST | vk::ImageUsageFlags::TRANSFER_SRC)
+        .push_next(&mut external);
+    let mut properties = vk::ExternalImageFormatProperties::default();
+    let mut result = vk::ImageFormatProperties2::default().push_next(&mut properties);
+    // SAFETY: the physical device belongs to the instance and all pointers live for the call.
+    let ok = unsafe {
+        instance.get_physical_device_image_format_properties2(hal.raw_physical_device(), &info, &mut result)
+    };
+    ok.is_ok()
+        && properties
+            .external_memory_properties
+            .external_memory_features
+            .contains(vk::ExternalMemoryFeatureFlags::EXPORTABLE)
+}
+
 /// A linear, externally-exportable VkImage and its dedicated memory. wgpu
 /// takes ownership of both once the image is wrapped with
 /// `create_texture_from_hal`.

@@ -79,6 +79,7 @@ pub(super) struct AdapterInfoReply {
     backend: String,
     description: String,
     architecture: String,
+    dmabuf: bool,
     limits: LimitsReply,
     features: Vec<String>,
 }
@@ -113,6 +114,7 @@ pub(super) fn adapter_info(adapter: u32) -> io::Result<AdapterInfoReply> {
             backend: info.backend,
             description: info.description,
             architecture: info.architecture,
+            dmabuf: info.dmabuf,
             limits: adapter.limits().into(),
             features: adapter.features(),
         })

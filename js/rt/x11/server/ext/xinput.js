@@ -1,6 +1,6 @@
 // XInputExtension 2.4 — XI1/XI2 devices, selections, grabs and the XI2 event path.
 
-import { XINPUT, XINPUT_ERROR } from 'rt:x11/server/protocol/xinput.js'
+import { XINPUT } from 'rt:x11/server/protocol/xinput.js'
 import { ERROR } from 'rt:x11/server/protocol/opcodes.js'
 import { apply_focus, resolve_warp } from 'rt:x11/server/core/input.js'
 import {
@@ -17,10 +17,10 @@ import {
   ungrab_keyboard,
   ungrab_pointer,
 } from 'rt:x11/server/grabs.js'
-import { KEYCODE_MAX, KEYCODE_MIN, TABLE } from 'rt:x11/server/keymap.js'
+
 import { absolute_position, child_at, is_viewable } from 'rt:x11/server/windows.js'
 import {
-  core_master, keyboard_of, master_for_keyboard, master_for_pointer, master_pointer_id, pointer_of,
+  core_master, keyboard_of, master_for_pointer, master_pointer_id, pointer_of,
 } from 'rt:x11/server/input/masters.js'
 import { fp1616, write_mods } from './xinput-wire.js'
 import { deliver_xi2 } from './xinput-events.js'
@@ -31,74 +31,12 @@ import {
   legacy_change_property, legacy_delete_property, legacy_get_property,
   legacy_list_properties, list_properties, select_events,
 } from './xinput-properties.js'
-
-const BAD_DEVICE = XINPUT_ERROR.BadDevice
-const bad_device = (ctx, id) => ctx.error(ctx.extension.firstError + BAD_DEVICE, id)
-const SERVER_MAJOR = 2
-const SERVER_MINOR = 4
-const ALL_DEVICES = 0
-const ALL_MASTER = 1
-const BUTTONS = 5
-const NEUTRAL_MODS = Object.freeze({ base: 0, latched: 0, locked: 0, effective: 0, group: 0, lockedGroup: 0 })
-const NO_INPUT = Object.freeze({
-  device_by_id: () => null,
-  sync_pointer_cursor: () => null,
-  warp: () => null,
-  allow_events: () => null,
-  keyboard_mods: () => NEUTRAL_MODS,
-})
-
-const input_of = (state) => state.hooks.ext?.input ?? NO_INPUT
-const device_by_id = (state, id) => input_of(state).device_by_id(state, id)
-const sync_pointer_cursor = (state, master = null) => input_of(state).sync_pointer_cursor(state, null, master)
-const warp = (state, x, y, master = null) => input_of(state).warp(state, x, y, master)
-const allow_input_events = (state, client, mode, device, master = null) =>
-  input_of(state).allow_events(state, client, mode, device, master)
-const keyboard_mods = (state, master = null) => input_of(state).keyboard_mods(state, master)
-const change_pointer_cursor = (state, master, window, cursor, deviceid) => {
-  const hook = input_of(state).change_cursor
-  if (typeof hook === 'function') return hook(state, master, window, cursor, deviceid)
-  const pair = master ?? core_master(state)
-  if (pair !== null && pair !== undefined) {
-    pair.cursor.xi = { window, cursor, deviceid }
-    pair.cursor.resourceId = cursor
-  }
-  return null
-}
-
-const has_masters = (state) => state.input?.masters instanceof Map
-
-const pointer_target = (state, deviceid) => {
-  if (!has_masters(state)) {
-    const device = device_by_id(state, deviceid)
-    return device === null || device.type !== 'pointer' ? null : null
-  }
-  return master_for_pointer(state, deviceid)
-}
-
-const keyboard_target = (state, deviceid) => {
-  if (!has_masters(state)) {
-    const device = device_by_id(state, deviceid)
-    return device === null || device.type !== 'keyboard' ? null : null
-  }
-  return master_for_keyboard(state, deviceid)
-}
-
-const valid_pointer_target = (state, deviceid) => {
-  if (!has_masters(state)) {
-    const device = device_by_id(state, deviceid)
-    return device !== null && device.type === 'pointer'
-  }
-  return master_for_pointer(state, deviceid) !== null
-}
-
-const valid_keyboard_target = (state, deviceid) => {
-  if (!has_masters(state)) {
-    const device = device_by_id(state, deviceid)
-    return device !== null && device.type === 'keyboard'
-  }
-  return master_for_keyboard(state, deviceid) !== null
-}
+import { device_request, extension_version, list_devices, query_version } from './xinput-legacy.js'
+import {
+  ALL_DEVICES, ALL_MASTER, allow_input_events, bad_device, change_pointer_cursor, device_by_id, has_masters,
+  keyboard_mods, keyboard_target, pointer_target, sync_pointer_cursor, valid_keyboard_target,
+  valid_pointer_target, warp,
+} from './xinput-target.js'
 
 export const extension = {
   name: 'XInputExtension',
@@ -139,55 +77,6 @@ export const extension = {
       default: return ctx.bad()
     }
   },
-}
-
-const extension_version = (ctx) =>
-  ctx.reply(XINPUT.GetExtensionVersion, (w) => w.u16(SERVER_MAJOR).u16(SERVER_MINOR).u8(1).pad(3))
-
-const query_version = (ctx, r) => {
-  r.u16()
-  const client_minor = r.u16()
-  return ctx.reply(XINPUT.XIQueryVersion, (w) => w.u16(SERVER_MAJOR).u16(Math.min(client_minor, SERVER_MINOR)))
-}
-const legacy_use_of = (device) => {
-  if (device.use === 'master') return device.type === 'keyboard' ? 1 : 0
-  return device.type === 'keyboard' ? 3 : 2
-}
-const legacy_type_of = (ctx, device) =>
-  ctx.atom(device.type === 'keyboard' ? 'KEYBOARD' : device.type === 'tablet' ? 'TABLET' : 'MOUSE')
-const legacy_class_count = (device) => (device.type === 'keyboard' ? 1 : 2)
-const write_legacy_key = (w) => {
-  const count = TABLE.size
-  w.u8(0).u8(8).u8(KEYCODE_MIN).u8(KEYCODE_MAX).u16(count).pad(2)
-}
-const write_legacy_button = (w, device) => w.u8(1).u8(4).u16(device.buttons ?? BUTTONS)
-const write_legacy_valuator = (w, state) => {
-  w.u8(2).u8(32).u8(2).u8(0).u32(0)
-  w.u32(1).i32(0).i32(state.screen.width)
-  w.u32(1).i32(0).i32(state.screen.height)
-}
-const write_legacy_classes = (w, state, device) => {
-  if (device.type === 'keyboard') return write_legacy_key(w)
-  write_legacy_button(w, device)
-  write_legacy_valuator(w, state)
-}
-const LIST_DEVICES_REPLY_TYPE = 2
-const list_devices = (ctx) => {
-  const devices = ctx.state.input.devices
-  return ctx.reply(LIST_DEVICES_REPLY_TYPE, (w) => {
-    w.u8(devices.length).pad(23)
-    for (const device of devices)
-      w.u32(legacy_type_of(ctx, device)).u8(device.id).u8(legacy_class_count(device)).u8(legacy_use_of(device)).u8(0)
-    for (const device of devices) write_legacy_classes(w, ctx.state, device)
-    for (const device of devices) w.u8(device.name.length).string8(device.name)
-    w.u8(0)
-  })
-}
-const device_request = (ctx, r, reply) => {
-  const id = r.u8()
-  r.pad(1)
-  if (device_by_id(ctx.state, id) === null) return bad_device(ctx, id)
-  return reply ? ctx.reply(XINPUT.OpenDevice) : null
 }
 
 const masters = (device) => device.use === 'master'

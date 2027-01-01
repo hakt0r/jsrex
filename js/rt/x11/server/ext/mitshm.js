@@ -2,12 +2,14 @@
 import { MIT_SHM, MIT_SHM_ERROR, completion_event } from 'rt:x11/server/protocol/mitshm.js'
 import { ERROR } from 'rt:x11/server/protocol/opcodes.js'
 import { add_resource, client_owns, free_resource } from 'rt:x11/server/resources.js'
-import { isPointer, pointerHandle, readMemory, writeMemory } from 'rt:ffi'
+import { readMemory, writeMemory } from 'rt:ffi'
 import { mark_damage } from 'rt:x11/server/damage.js'
 import { close_fd, close_fds, shim_or_null } from '../fds.js'
 import { BPP, XYBITMAP, abandon, bitmap_line, clipped_regions, empty_pixels, encode, shade_bits, union_box, unpack_bits } from './mitshm-pixels.js'
-const SHM_READ_WRITE = 0
-const PROT_READ = 1, PROT_WRITE = 2, MAP_SHARED = 1, ZPIXMAP = 2
+import {
+  bind_segment, fd_mapping, forget_mapping, live_pointer, mapping_for, mapping_pointer, try_unmap,
+} from './mitshm-segments.js'
+const ZPIXMAP = 2
 const the_null = () => null, the_error = (error) => error, the_minus_one = () => -1
 const render_of = (state) => state.hooks.render
 const drawables_of = (state) => state.hooks.drawables
@@ -36,43 +38,10 @@ const query_version = (ctx) => {
   const [major, minor] = ctx.extension.version
   return ctx.reply(1, (w) => w.u16(major).u16(minor).u16(0).u16(0).u8(2).pad(15))
 }
-const live_pointer = (pointer) => isPointer(pointer) && pointerHandle(pointer) !== 0
 const ptr_at = async (state, pointer, offset) => {
   const at = await shim_or_null(state).then((shim) => shim?.ptr_offset(pointer, offset)).catch(the_null)
   return live_pointer(at) ? at : null
 }
-const mapping_for = (state, client, shmid) => {
-  const table = client.shmMappings ?? (client.shmMappings = new Map())
-  const mapping = table.get(shmid) ?? { kind: 'sysv', shmid, size: 0, pointer: null, attaches: 0, refs: 0, errorSent: false }
-  if (table.has(shmid)) return mapping
-  table.set(shmid, mapping)
-  mapping.promise = map_sysv(state, mapping)
-  return mapping
-}
-const map_sysv = async (state, mapping) => {
-  const shim = await shim_or_null(state)
-  if (shim === null) return null
-  const size = await shim.shm_size(mapping.shmid).catch(the_minus_one)
-  const pointer = size > 0 ? await shim.shmat_flags(mapping.shmid, SHM_READ_WRITE).catch(the_null) : null
-  if (!live_pointer(pointer)) return null
-  mapping.size = size, mapping.pointer = pointer
-  if (mapping.attaches === 0 && mapping.refs === 0) try_unmap(state, mapping)
-  return pointer
-}
-const forget_mapping = (client, mapping) => {
-  const table = client.shmMappings
-  if (mapping.kind === 'sysv' && table !== undefined && table.get(mapping.shmid) === mapping) table.delete(mapping.shmid)
-}
-const try_unmap = (state, mapping) => {
-  if (mapping.attaches > 0 || mapping.refs > 0 || mapping.pointer === null) return
-  const pointer = mapping.pointer
-  mapping.pointer = null
-  shim_or_null(state).then((shim) =>
-    shim === null ? null : mapping.kind === 'mmap' ? shim.munmap(pointer, mapping.size) : shim.shmdt(pointer),
-  ).catch(the_error)
-}
-const mapping_pointer = async (state, mapping) =>
-  mapping.pointer !== null || mapping.promise === undefined ? mapping.pointer : mapping.promise.catch(the_null)
 const watch_mapping = (ctx, record) => {
   record.mapping.promise.then((pointer) => {
     if (pointer !== null || record.mapping.errorSent) return null
@@ -92,19 +61,6 @@ const add_segment = (ctx, shmseg, mapping, readOnly) => {
   mapping.attaches += 1
   watch_mapping(ctx, record)
   return record
-}
-const release_drawable = (state, drawable, mapping) => {
-  if (mapping === undefined || drawable.shmMapping !== mapping) return
-  drawable.shmMapping = undefined
-  mapping.refs = Math.max(0, mapping.refs - 1)
-  try_unmap(state, mapping)
-}
-const bind_segment = (state, drawable, mapping) => {
-  if (drawable.shmMapping === mapping) return
-  release_drawable(state, drawable, drawable.shmMapping)
-  drawable.shmMapping = mapping
-  mapping.refs += 1
-  drawable.release = () => release_drawable(state, drawable, mapping)
 }
 const attach = (ctx, r) => {
   const shmseg = r.u32(), shmid = r.u32()
@@ -315,32 +271,6 @@ const create_pixmap = (ctx, r) => {
     drawable: pixmap, target, byteOffset: offset, length, stride, x: 0, y: 0, width, height, bitmap, sourceOffset: offset,
   }])
   return null
-}
-const fd_mapping = (state, fd) => {
-  const mapping = { kind: 'mmap', shmid: 0, size: 0, pointer: null, attaches: 0, refs: 0, errorSent: false }
-  mapping.promise = map_fd(state, mapping, fd)
-  return mapping
-}
-const map_fd = async (state, mapping, fd) => {
-  const shim = await shim_or_null(state)
-  if (shim === null) return close_fd(state, fd)
-  let pointer = null
-  let size = 0
-  try {
-    size = await Promise.resolve().then(() => shim.fd_size(fd)).catch(the_minus_one)
-    pointer = size > 0
-      ? await Promise.resolve()
-        .then(() => shim.mmap(size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0))
-        .catch(the_null)
-      : null
-  } finally {
-    await Promise.resolve().then(() => shim.close(fd)).catch(the_error)
-  }
-  if (!live_pointer(pointer)) return null
-  mapping.size = size
-  mapping.pointer = pointer
-  if (mapping.attaches === 0 && mapping.refs === 0) try_unmap(state, mapping)
-  return pointer
 }
 const claim_fds = (ctx, count) => {
   const fds = ctx.req.fds ?? []

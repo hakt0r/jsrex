@@ -13,6 +13,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: toolchain
         run: rustup show active-toolchain
+      - name: system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config \
+            libasound2-dev libpipewire-0.3-dev libspa-0.2-dev \
+            libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev \
+            libfontconfig1-dev libfreetype-dev libwayland-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libxcb1-dev libudev-dev \
+            libvulkan1 mesa-vulkan-drivers
       - name: test (engine-free)
         run: cargo test --workspace --exclude rt-cli -- --test-threads=1
 
@@ -26,6 +35,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: toolchain
         run: rustup show active-toolchain
+      - name: system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config \
+            libasound2-dev libpipewire-0.3-dev libspa-0.2-dev \
+            libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev \
+            libfontconfig1-dev libfreetype-dev libwayland-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libxcb1-dev libudev-dev \
+            libvulkan1 mesa-vulkan-drivers
       - name: rt-core headless
         run: cargo test -p rt-core --features headless -- --test-threads=1
       - name: rt-workers engine
@@ -43,6 +61,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: toolchain
         run: rustup show active-toolchain
+      - name: system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config \
+            libasound2-dev libpipewire-0.3-dev libspa-0.2-dev \
+            libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev \
+            libfontconfig1-dev libfreetype-dev libwayland-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libxcb1-dev libudev-dev \
+            libvulkan1 mesa-vulkan-drivers
       - name: rt-core headless-quickjs
         run: cargo test -p rt-core --features headless-quickjs -- --test-threads=1
       - name: js tests on quickjs
@@ -72,4 +99,6 @@ jobs:
       - name: api reference and links
         run: node tasks/docs/check-api.mjs
 
-# Desktop (GTK/WebKitGTK, PipeWire, X11) is not built in CI; verify it manually.
+# Desktop system libraries (GTK/WebKitGTK, PipeWire, Wayland, Vulkan, ALSA) are
+# installed with apt in the test jobs; interactive desktop behavior is still
+# verified manually.

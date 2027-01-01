@@ -147,5 +147,6 @@ pub fn close_fd(fd: RawFd) -> io::Result<()> {
 mod connect;
 mod dgram;
 mod socket;
+mod socket_tx;
 
 pub use dgram::{UnixDatagram, UnixDatagramMessage};

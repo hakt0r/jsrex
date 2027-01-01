@@ -36,11 +36,14 @@ export const deliver_to_client = (client, bytes) => {
 
 const parent_of = (state, window) => (window.parent === 0 ? null : state.resources.get(window.parent))
 
-const structure = (state, window, build, { substructure = true } = {}) => {
-  dispatch_masked(state, window, EVENT_MASK.StructureNotify, build)
+const structure = (state, window, build, options = {}) => {
+  const { substructure = true } = options
+  dispatch_masked(state, window, EVENT_MASK.StructureNotify, (client, seq) => build(window.id, client, seq))
   if (!substructure) return
   const parent = parent_of(state, window)
-  if (parent !== null) dispatch_masked(state, parent, EVENT_MASK.SubstructureNotify, build)
+  if (parent !== null) {
+    dispatch_masked(state, parent, EVENT_MASK.SubstructureNotify, (client, seq) => build(parent.id, client, seq))
+  }
 }
 
 export const notify_create = (state, parent, window) =>
@@ -48,17 +51,17 @@ export const notify_create = (state, parent, window) =>
     create_notify_event(seq, { parent: parent.id, window: window.id, x: window.x, y: window.y, width: window.width, height: window.height, border: window.borderWidth, overrideRedirect: window.attributes.overrideRedirect }, client.little))
 
 export const notify_destroy = (state, window) =>
-  structure(state, window, (client, seq) => destroy_notify_event(seq, { event: window.id, window: window.id }, client.little))
+  structure(state, window, (event, client, seq) => destroy_notify_event(seq, { event, window: window.id }, client.little))
 
 export const notify_map = (state, window) =>
-  structure(state, window, (client, seq) => map_notify_event(seq, { event: window.id, window: window.id, overrideRedirect: window.attributes.overrideRedirect }, client.little), { substructure: !window.attributes.overrideRedirect })
+  structure(state, window, (event, client, seq) => map_notify_event(seq, { event, window: window.id, overrideRedirect: window.attributes.overrideRedirect }, client.little), { substructure: !window.attributes.overrideRedirect })
 
 export const notify_unmap = (state, window) =>
-  structure(state, window, (client, seq) => unmap_notify_event(seq, { event: window.id, window: window.id }, client.little), { substructure: !window.attributes.overrideRedirect })
+  structure(state, window, (event, client, seq) => unmap_notify_event(seq, { event, window: window.id }, client.little), { substructure: !window.attributes.overrideRedirect })
 
 export const notify_configure = (state, window) =>
-  structure(state, window, (client, seq) => configure_notify_event(seq, {
-    event: window.id,
+  structure(state, window, (event, client, seq) => configure_notify_event(seq, {
+    event,
     window: window.id,
     aboveSibling: 0,
     x: window.x,
@@ -70,20 +73,22 @@ export const notify_configure = (state, window) =>
   }, client.little))
 
 export const notify_reparent = (state, window, oldParent) => {
-  structure(state, window, (client, seq) => reparent_notify_event(seq, {
-    event: window.parent,
+  structure(state, window, (event, client, seq) => reparent_notify_event(seq, {
+    event,
     window: window.id,
     parent: window.parent,
     x: window.x,
     y: window.y,
     overrideRedirect: window.attributes.overrideRedirect,
   }, client.little))
-  if (oldParent !== null) dispatch_masked(state, oldParent, EVENT_MASK.SubstructureNotify, (client, seq) =>
-    reparent_notify_event(seq, { event: oldParent.id, window: window.id, parent: window.parent, x: window.x, y: window.y, overrideRedirect: window.attributes.overrideRedirect }, client.little))
+  if (oldParent !== null) {
+    dispatch_masked(state, oldParent, EVENT_MASK.SubstructureNotify, (client, seq) =>
+      reparent_notify_event(seq, { event: oldParent.id, window: window.id, parent: window.parent, x: window.x, y: window.y, overrideRedirect: window.attributes.overrideRedirect }, client.little))
+  }
 }
 
 export const notify_circulate = (state, window, place) =>
-  structure(state, window, (client, seq) => circulate_notify_event(seq, { event: window.id, window: window.id, place }, client.little))
+  structure(state, window, (event, client, seq) => circulate_notify_event(seq, { event, window: window.id, place }, client.little))
 
 export const notify_property = (state, window, atom, time, deleted) =>
   dispatch_masked(state, window, EVENT_MASK.PropertyChange, (client, seq) =>

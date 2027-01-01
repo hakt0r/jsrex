@@ -170,6 +170,7 @@ const free_window = (state, window, emit = true) => {
   if (emit) capture_pointer_focus(state)
   const box = emit ? window_box(state, window) : null
   const was_viewable = emit && windows.is_viewable(state, window)
+  if (emit && window.mapped === true) notify_unmap(state, window)
   release_focus(state, window, { force: true })
   clear_owner_of(state, window.id)
   for (const child of [...window.children]) {

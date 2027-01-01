@@ -4,6 +4,18 @@ Newest first, one line per user-visible change. Rationale that matters after the
 commit lives in [`docs/internals/decisions.md`](./docs/internals/decisions.md); measured numbers live
 in [`docs/benchmarks/bench-tls.md`](./docs/benchmarks/bench-tls.md).
 
+## 0.4.6 — structure events and unmap on destroy
+
+### X11 server
+
+- `StructureNotify` and `SubstructureNotify` events now carry the correct
+`event` window id for each target (window for `StructureNotify`, parent for
+`SubstructureNotify`) across create, destroy, map, unmap, configure, reparent
+and circulate.
+- Destroying a mapped top-level window emits `UnmapNotify` before
+`DestroyNotify`, matching Xorg/Xvfb and unblocking clients such as `scrot -s`
+that wait for both events.
+
 ## 0.4.5 — batched XRender glyph and fill draws
 
 ### X11 rendering
